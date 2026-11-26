@@ -32,7 +32,7 @@ h1 {
 }
 
 #grid {
-  --size: min(100vw - 32px, 100vh - 180px, 480px);
+  --size: min(100vw - 32px, 100vh - 220px, 480px);
   width: var(--size);
   height: var(--size);
   display: grid;
@@ -52,6 +52,12 @@ h1 {
 .floor  { color: #333; }
 .player { color: #ffd34d; font-weight: 700; }
 .goblin { color: #ff5a4d; font-weight: 700; }
+
+#hp {
+  margin: 0;
+  font-size: 15px;
+  color: #7fd47f;
+}
 
 #msg {
   margin: 0;
