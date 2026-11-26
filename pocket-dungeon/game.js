@@ -1,12 +1,15 @@
-// Pocket Dungeon: random floors with stairs, a goblin per floor, permadeath restart.
+// Pocket Dungeon: random floors with stairs, more goblins each floor, permadeath restart.
 
 const SIZE = 8;
 const INNER_WALLS = 8;
 const STAIRS_MIN_STEPS = 4;
 const GOBLIN_MIN_STEPS = 3;
+const FLOORS_PER_GOBLIN = 3; // 1 goblin on floors 1-3, 2 on 4-6, 3 from floor 7
+const MAX_GOBLINS = 3;
+const STAIRS_HEAL = 3;
 const PLAYER_MAX_HP = 10;
 
-let map, player, goblin, dead, floor;
+let map, player, goblins, dead, floor;
 const gridEl = document.getElementById('grid');
 const msgEl = document.getElementById('msg');
 const hpEl = document.getElementById('hp');
@@ -38,7 +41,7 @@ function distances(m, sx, sy) {
 }
 
 // Build a random floor. Retry until every open tile connects and
-// the stairs and goblin can sit far enough from the player.
+// the stairs and goblins can sit far enough from the player.
 function newFloor() {
   for (;;) {
     const m = [];
@@ -67,13 +70,17 @@ function newFloor() {
     const stairs = pick(stairsSpots);
     const goblinSpots = open.filter((t) =>
       dist[t.y][t.x] >= GOBLIN_MIN_STEPS && !(t.x === stairs.x && t.y === stairs.y));
-    if (!goblinSpots.length) continue;
-    const g = pick(goblinSpots);
+    const count = Math.min(Math.ceil(floor / FLOORS_PER_GOBLIN), MAX_GOBLINS);
+    if (goblinSpots.length < count) continue;
+    goblins = [];
+    for (let i = 0; i < count; i++) {
+      const g = goblinSpots.splice(rand(goblinSpots.length), 1)[0];
+      goblins.push({ x: g.x, y: g.y, hp: 3 });
+    }
     m[stairs.y][stairs.x] = '>';
     map = m;
     player.x = start.x;
     player.y = start.y;
-    goblin = { x: g.x, y: g.y, hp: 3 };
     return;
   }
 }
@@ -91,6 +98,10 @@ function say(text) {
   msgEl.textContent = text;
 }
 
+function goblinAt(x, y) {
+  return goblins.find((g) => g.x === x && g.y === y);
+}
+
 function isWall(x, y) {
   return map[y][x] === '#';
 }
@@ -105,7 +116,7 @@ function render() {
       if (x === player.x && y === player.y) {
         ch = dead ? '%' : '@';
         cls = 'player';
-      } else if (goblin && x === goblin.x && y === goblin.y) {
+      } else if (goblinAt(x, y)) {
         ch = 'g';
         cls = 'goblin';
       }
@@ -121,10 +132,11 @@ function playerAct(dx, dy) {
   const nx = player.x + dx;
   const ny = player.y + dy;
   if (isWall(nx, ny)) return null;
-  if (goblin && nx === goblin.x && ny === goblin.y) {
-    goblin.hp -= 1;
-    if (goblin.hp > 0) return `You hit the goblin (${goblin.hp} HP left).`;
-    goblin = null;
+  const target = goblinAt(nx, ny);
+  if (target) {
+    target.hp -= 1;
+    if (target.hp > 0) return `You hit the goblin (${target.hp} HP left).`;
+    goblins = goblins.filter((g) => g !== target);
     return 'The goblin dies.';
   }
   player.x = nx;
@@ -132,29 +144,35 @@ function playerAct(dx, dy) {
   return '';
 }
 
-// Goblin turn: hit if next to the player (no diagonals), else step toward them.
-function goblinAct() {
-  if (!goblin) return '';
-  const dx = player.x - goblin.x;
-  const dy = player.y - goblin.y;
-  if (Math.abs(dx) + Math.abs(dy) === 1) {
-    player.hp -= 1;
-    return 'The goblin hits you.';
+// Goblins' turn, one at a time: each hits if next to the player (no diagonals),
+// else steps toward them. Goblins never share a tile.
+function goblinsAct() {
+  let hits = 0;
+  for (const g of goblins) {
+    const dx = player.x - g.x;
+    const dy = player.y - g.y;
+    if (Math.abs(dx) + Math.abs(dy) === 1) {
+      player.hp -= 1;
+      hits++;
+      continue;
+    }
+    // Try the longer axis first, then the other one.
+    const steps = Math.abs(dx) >= Math.abs(dy)
+      ? [[Math.sign(dx), 0], [0, Math.sign(dy)]]
+      : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
+    for (const [sx, sy] of steps) {
+      if (sx === 0 && sy === 0) continue;
+      const nx = g.x + sx;
+      const ny = g.y + sy;
+      if (isWall(nx, ny) || (nx === player.x && ny === player.y) || goblinAt(nx, ny)) continue;
+      g.x = nx;
+      g.y = ny;
+      break;
+    }
   }
-  // Try the longer axis first, then the other one.
-  const steps = Math.abs(dx) >= Math.abs(dy)
-    ? [[Math.sign(dx), 0], [0, Math.sign(dy)]]
-    : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
-  for (const [sx, sy] of steps) {
-    if (sx === 0 && sy === 0) continue;
-    const nx = goblin.x + sx;
-    const ny = goblin.y + sy;
-    if (isWall(nx, ny) || (nx === player.x && ny === player.y)) continue;
-    goblin.x = nx;
-    goblin.y = ny;
-    break;
-  }
-  return '';
+  if (hits === 0) return '';
+  if (hits === 1) return 'The goblin hits you.';
+  return `${hits} goblins hit you (−${hits}).`;
 }
 
 function turn(dx, dy) {
@@ -163,12 +181,14 @@ function turn(dx, dy) {
   if (mine === null) return;
   if (map[player.y][player.x] === '>') {
     floor++;
+    const healed = Math.min(STAIRS_HEAL, PLAYER_MAX_HP - player.hp);
+    player.hp += healed;
     newFloor();
-    say(`You go down to Floor ${floor}.`);
+    say(`You go down to Floor ${floor}.` + (healed ? ` (+${healed} HP)` : ''));
     render();
     return;
   }
-  const theirs = goblinAct();
+  const theirs = goblinsAct();
   if (player.hp <= 0) {
     player.hp = 0;
     dead = true;
