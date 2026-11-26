@@ -1,0 +1,15 @@
+# Game Ideas
+
+## Quick wins (one evening each)
+
+- [ ] **Daily Word Ladder**: change one letter at a time to get from one word to another (COLD → WARM). A seeded puzzle each day, with the word list bundled in the app so it works offline.
+
+## Medium builds (a weekend)
+
+- [ ] **Pocket Dungeon**: a turn-based roguelike on a small grid. You swipe to move and bump into monsters to fight them. Floors are generated randomly, and you get permadeath plus unlockable starting perks.
+- [ ] **Trail Ultra Manager**: a light strategy game where you pace a runner through a mountain ultra. You manage effort, food and water against weather and terrain, and each run is a new randomly generated route. It ties in nicely with your running.
+- [ ] **Hawker Rush**: a time-management game where you run a food stall, take orders, cook dishes in the right order and keep a queue moving. It has a Malaysian street-food theme, and your recipes unlock over time.
+
+## Bigger (if you want something to keep growing)
+
+- [ ] **Idle Kampung**: an incremental builder. You grow a village from one hut, and your progress keeps building while the app is closed.

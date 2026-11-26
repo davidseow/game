@@ -1,0 +1,31 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+A monorepo for small games that run on a phone. The game ideas live in `README.md` as a todo list, grouped by how long each takes (one evening, a weekend, or longer). Tick a game off there when it ships.
+
+The repo has no code, build tooling, package manager or tests yet. Don't assume a stack. Ask before you choose one, then add the build, lint and test commands to this file.
+
+Requirements in the README that affect design:
+- Daily Word Ladder must work offline, with the word list bundled in the app and a seeded puzzle each day.
+- Idle Kampung needs progress to keep building while the app is closed.
+
+## Development principles
+
+- **Grill first.** For any feature build or change, run the `grill-me` skill (`.claude/skills/grill-me/SKILL.md`) before you write code.
+- **Thin slices.** Make one small, playable change at a time. Each slice ends with a UAT step the user can do on their phone. Don't start the next slice until the user confirms this one.
+- **Stop at UAT.** After a slice, tell the user how to test it, then wait. Don't keep building on work that hasn't been tested.
+- **Read narrowly.** Open only the files the slice touches. Use grep and line ranges, not whole-repo reads.
+- **Small diffs.** Change only what the slice needs: no drive-by refactors, no speculative abstractions, no shared code until a second game actually needs it.
+- **One game per folder.** Keep each game self-contained so context stays small.
+- **Commit per slice** once the user passes UAT, so a bad slice is a cheap revert.
+- **Fix, don't flail.** If a fix fails twice, stop and explain what you tried instead of trying more guesses.
+
+## Communication style
+
+- **Be concise.** No padding, and no recap of what was just said. Get to the point.
+- **Use plain language.**
+- **Cite concrete sources.** Give file paths with line numbers (`path:line`), command output or links.
+- **Ask if unclear.**
