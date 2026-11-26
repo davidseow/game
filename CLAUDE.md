@@ -6,7 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A monorepo for small games that run on a phone. The game ideas live in `README.md` as a todo list, grouped by how long each takes (one evening, a weekend, or longer). Tick a game off there when it ships.
 
-The repo has no code, build tooling, package manager or tests yet. Don't assume a stack. Ask before you choose one, then add the build, lint and test commands to this file.
+Each game picks its own stack. Ask before you choose one for a new game, then record it below.
+
+### Games
+
+- **Pocket Dungeon** (`pocket-dungeon/`): plain HTML, CSS and JS. No build step, no dependencies, no tests yet.
+  - Run: `cd pocket-dungeon && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on a phone on the same Wi-Fi (`ipconfig getifaddr en0` prints the Mac's IP).
 
 Requirements in the README that affect design:
 - Daily Word Ladder must work offline, with the word list bundled in the app and a seeded puzzle each day.

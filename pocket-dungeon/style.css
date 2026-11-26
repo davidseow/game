@@ -1,0 +1,59 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #111;
+  color: #ddd;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  /* Block scroll, pull-to-refresh, double-tap zoom and text selection. */
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+main {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+#grid {
+  --size: min(100vw - 32px, 100vh - 140px, 480px);
+  width: var(--size);
+  height: var(--size);
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  font-size: calc(var(--size) / 8 * 0.7);
+  line-height: 1;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wall   { color: #666; }
+.floor  { color: #333; }
+.player { color: #ffd34d; font-weight: 700; }
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: #666;
+}
