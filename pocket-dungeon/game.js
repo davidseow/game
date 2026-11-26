@@ -1,27 +1,88 @@
-// Pocket Dungeon: one room, a goblin that fights back, permadeath restart.
+// Pocket Dungeon: random floors with stairs, a goblin per floor, permadeath restart.
 
-const MAP = [
-  '########',
-  '#......#',
-  '#..##..#',
-  '#......#',
-  '#.#..#.#',
-  '#......#',
-  '#......#',
-  '########',
-];
-
+const SIZE = 8;
+const INNER_WALLS = 8;
+const STAIRS_MIN_STEPS = 4;
+const GOBLIN_MIN_STEPS = 3;
 const PLAYER_MAX_HP = 10;
 
-let player, goblin, dead;
+let map, player, goblin, dead, floor;
 const gridEl = document.getElementById('grid');
 const msgEl = document.getElementById('msg');
 const hpEl = document.getElementById('hp');
 
+function rand(n) {
+  return Math.floor(Math.random() * n);
+}
+
+function pick(list) {
+  return list[rand(list.length)];
+}
+
+// Walking distance (no diagonals) from (sx, sy) to every reachable open tile.
+function distances(m, sx, sy) {
+  const dist = m.map((row) => row.map(() => -1));
+  dist[sy][sx] = 0;
+  const queue = [[sx, sy]];
+  while (queue.length) {
+    const [x, y] = queue.shift();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (m[ny][nx] === '#' || dist[ny][nx] !== -1) continue;
+      dist[ny][nx] = dist[y][x] + 1;
+      queue.push([nx, ny]);
+    }
+  }
+  return dist;
+}
+
+// Build a random floor. Retry until every open tile connects and
+// the stairs and goblin can sit far enough from the player.
+function newFloor() {
+  for (;;) {
+    const m = [];
+    for (let y = 0; y < SIZE; y++) {
+      const row = [];
+      for (let x = 0; x < SIZE; x++) {
+        const edge = x === 0 || y === 0 || x === SIZE - 1 || y === SIZE - 1;
+        row.push(edge ? '#' : '.');
+      }
+      m.push(row);
+    }
+    for (let placed = 0; placed < INNER_WALLS;) {
+      const x = 1 + rand(SIZE - 2);
+      const y = 1 + rand(SIZE - 2);
+      if (m[y][x] === '.') { m[y][x] = '#'; placed++; }
+    }
+    const open = [];
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) if (m[y][x] === '.') open.push({ x, y });
+    }
+    const start = pick(open);
+    const dist = distances(m, start.x, start.y);
+    if (open.some((t) => dist[t.y][t.x] === -1)) continue; // walled-off pocket
+    const stairsSpots = open.filter((t) => dist[t.y][t.x] >= STAIRS_MIN_STEPS);
+    if (!stairsSpots.length) continue;
+    const stairs = pick(stairsSpots);
+    const goblinSpots = open.filter((t) =>
+      dist[t.y][t.x] >= GOBLIN_MIN_STEPS && !(t.x === stairs.x && t.y === stairs.y));
+    if (!goblinSpots.length) continue;
+    const g = pick(goblinSpots);
+    m[stairs.y][stairs.x] = '>';
+    map = m;
+    player.x = start.x;
+    player.y = start.y;
+    goblin = { x: g.x, y: g.y, hp: 3 };
+    return;
+  }
+}
+
 function reset() {
-  player = { x: 1, y: 1, hp: PLAYER_MAX_HP };
-  goblin = { x: 5, y: 5, hp: 3 };
+  player = { x: 0, y: 0, hp: PLAYER_MAX_HP };
+  floor = 1;
   dead = false;
+  newFloor();
   say('');
   render();
 }
@@ -31,16 +92,16 @@ function say(text) {
 }
 
 function isWall(x, y) {
-  return MAP[y][x] === '#';
+  return map[y][x] === '#';
 }
 
 function render() {
-  hpEl.textContent = `HP ${player.hp}/${PLAYER_MAX_HP}`;
+  hpEl.textContent = `HP ${player.hp}/${PLAYER_MAX_HP} · Floor ${floor}`;
   const cells = [];
-  for (let y = 0; y < MAP.length; y++) {
-    for (let x = 0; x < MAP[y].length; x++) {
-      let ch = MAP[y][x];
-      let cls = ch === '#' ? 'wall' : 'floor';
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      let ch = map[y][x];
+      let cls = ch === '#' ? 'wall' : ch === '>' ? 'stairs' : 'floor';
       if (x === player.x && y === player.y) {
         ch = dead ? '%' : '@';
         cls = 'player';
@@ -100,6 +161,13 @@ function turn(dx, dy) {
   if (dead) return;
   const mine = playerAct(dx, dy);
   if (mine === null) return;
+  if (map[player.y][player.x] === '>') {
+    floor++;
+    newFloor();
+    say(`You go down to Floor ${floor}.`);
+    render();
+    return;
+  }
   const theirs = goblinAct();
   if (player.hp <= 0) {
     player.hp = 0;

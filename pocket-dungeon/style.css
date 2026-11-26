@@ -49,9 +49,10 @@ h1 {
 }
 
 .wall   { color: #666; }
-.floor  { color: #333; }
+.floor  { color: #555; }
 .player { color: #ffd34d; font-weight: 700; }
 .goblin { color: #ff5a4d; font-weight: 700; }
+.stairs { color: #6cc4ff; font-weight: 700; }
 
 #hp {
   margin: 0;
