@@ -55,6 +55,11 @@ const hpEl = document.getElementById('hp');
 const relicsEl = document.getElementById('relics');
 const soundEl = document.getElementById('sound');
 const modesEl = document.getElementById('modes');
+const cardEl = document.getElementById('card');
+const cardImg = document.getElementById('card-img');
+const cardMsg = document.getElementById('card-msg');
+let cardCanvas = null;
+let cardRecord = null;
 
 // Best floor lives in localStorage. If storage is blocked (e.g. private
 // browsing), the game still works; the best just won't survive a reload.
@@ -185,8 +190,41 @@ function saveDaily(d) {
 }
 
 // Record daily progress after every floor, so leaving mid-run still counts.
+// The map snapshot and relics are kept for the result card.
 function recordDaily(done) {
-  saveDaily({ date: todayKey(), floor, kills: player.kills, turns: player.turns, done });
+  saveDaily({
+    date: todayKey(), floor, kills: player.kills, turns: player.turns, done,
+    relics: relics.filter(Boolean),
+    map: map.map((row) => row.join('')),
+    goblins: goblins.map((g) => [g.x, g.y]),
+    at: [player.x, player.y],
+  });
+}
+
+// A plain room, for results saved before cards existed.
+const EMPTY_ROOM = ['########', ...Array(6).fill('#......#'), '########'];
+
+function showCard(d) {
+  cardRecord = { map: EMPTY_ROOM, goblins: [], at: [3, 3], relics: [], ...d, label: todayLabel() };
+  cardCanvas = Card.draw(cardRecord);
+  cardImg.src = cardCanvas.toDataURL('image/png');
+  cardMsg.textContent = 'Long-press the card to save it, or copy it below.';
+  cardEl.hidden = false;
+}
+
+function hideCard() {
+  cardEl.hidden = true;
+  if (mode === 'daily') switchMode('endless');
+}
+
+async function copyCard() {
+  const got = await Card.copy(cardCanvas, cardRecord);
+  cardMsg.textContent = {
+    both: 'Copied! Paste it into WhatsApp.',
+    image: 'Image copied! Paste it into WhatsApp.',
+    text: "Caption and link copied. Long-press the card to copy the picture.",
+    none: 'Copying is blocked here. Long-press the card to copy or save it.',
+  }[got];
 }
 
 function pick(list) {
@@ -309,11 +347,11 @@ function dailyDoneText(d) {
 
 function switchMode(next) {
   if (next === mode) return;
-  if (next === 'daily' && !stashed.daily) {
+  if (next === 'daily') {
     const d = loadDaily();
-    if (d) { // already played (or started and left) today
-      say(dailyDoneText({ ...d, done: true }));
+    if (d && (d.done || !stashed.daily)) { // finished, or started and left earlier
       if (!d.done) saveDaily({ ...d, done: true });
+      showCard({ ...d, done: true });
       return;
     }
   }
@@ -581,7 +619,9 @@ function turn(dx, dy) {
     Sound.play('death');
     if (mode === 'daily') {
       recordDaily(true);
-      say(dailyDoneText(loadDaily() || { floor, kills: player.kills, turns: player.turns }));
+      const d = loadDaily() || { date: todayKey(), floor, kills: player.kills, turns: player.turns };
+      say(dailyDoneText(d));
+      showCard(d);
     } else {
       say('You died. Tap to restart.');
     }
@@ -626,6 +666,12 @@ document.addEventListener('touchend', (e) => {
   start = null;
   e.preventDefault(); // stop the synthetic click and double-tap zoom
   const isTap = Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN;
+  if (!cardEl.hidden) { // result card open: only its buttons respond
+    const btn = isTap && e.target.closest && e.target.closest('#card-copy, #card-close');
+    if (btn && btn.id === 'card-copy') copyCard();
+    else if (btn) hideCard();
+    return;
+  }
   if (isTap && e.target.closest && e.target.closest('#sound')) {
     toggleSound(); // no turn used
     return;
@@ -646,6 +692,11 @@ const KEYS = {
   w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
 };
 document.addEventListener('keydown', (e) => {
+  if (!cardEl.hidden) {
+    if (e.key === 'Escape') hideCard();
+    if (e.key === 'c') copyCard();
+    return;
+  }
   if (e.key === 'm') {
     toggleSound();
     return;

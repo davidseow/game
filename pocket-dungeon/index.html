@@ -21,8 +21,17 @@
     <p id="msg" aria-live="polite"></p>
     <p class="hint">Swipe to move · tap a relic to drop it</p>
   </main>
+  <div id="card" class="card" hidden>
+    <img id="card-img" alt="Your Daily result card">
+    <p id="card-msg" class="card-msg"></p>
+    <div class="card-buttons">
+      <button id="card-copy" class="card-copy" type="button">Copy for WhatsApp</button>
+      <button id="card-close" type="button">Back to Endless</button>
+    </div>
+  </div>
   <script src="sound.js"></script>
   <script src="sprites.js"></script>
+  <script src="card.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

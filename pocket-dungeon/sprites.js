@@ -138,14 +138,15 @@ const Sprites = (() => {
   };
 
   // Draw one sprite with its top-left at pixel (px, py). `flash` draws it all white.
-  function drawAt(ctx, name, px, py, flash = false) {
+  // `scale` makes each art pixel a scale×scale block (used by the result card).
+  function drawAt(ctx, name, px, py, flash = false, scale = 1) {
     const rows = ART[name];
     for (let y = 0; y < TILE; y++) {
       for (let x = 0; x < TILE; x++) {
         const c = rows[y][x];
         if (c === '.') continue;
         ctx.fillStyle = flash ? '#ffffff' : PALETTE[c];
-        ctx.fillRect(px + x, py + y, 1, 1);
+        ctx.fillRect(px + x * scale, py + y * scale, scale, scale);
       }
     }
   }

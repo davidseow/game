@@ -132,3 +132,60 @@ h1 {
   color: #111;
   font-weight: 700;
 }
+
+/* Daily result card overlay. */
+.card {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  background: rgba(0, 0, 0, 0.88);
+}
+
+.card[hidden] {
+  display: none;
+}
+
+#card-img {
+  width: min(100vw - 32px, 100vh - 220px, 540px);
+  height: auto;
+  border-radius: 6px;
+  /* Allow long-press to copy or save the image. */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+.card-msg {
+  margin: 0;
+  font-size: 13px;
+  color: #aaa;
+  text-align: center;
+}
+
+.card-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.card-buttons button {
+  padding: 12px 16px;
+  border: 1px solid #555;
+  border-radius: 8px;
+  background: #1c1c1c;
+  color: #ddd;
+  font: inherit;
+  font-size: 14px;
+}
+
+.card-buttons .card-copy {
+  background: #ffd34d;
+  border-color: #ffd34d;
+  color: #111;
+  font-weight: 700;
+}
