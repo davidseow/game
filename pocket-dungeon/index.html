@@ -12,12 +12,13 @@
     <button id="sound" class="sound-toggle" type="button">Sound: on</button>
     <h1>Pocket Dungeon</h1>
     <p id="hp"></p>
-    <div id="grid" aria-label="Dungeon map"></div>
+    <canvas id="grid" width="64" height="64" aria-label="Dungeon map"></canvas>
     <div id="relics" aria-label="Relics (tap to drop)"></div>
     <p id="msg" aria-live="polite"></p>
     <p class="hint">Swipe to move · tap a relic to drop it</p>
   </main>
   <script src="sound.js"></script>
+  <script src="sprites.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

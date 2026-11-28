@@ -31,30 +31,30 @@ h1 {
   letter-spacing: 0.05em;
 }
 
+/* The map is a 64x64 canvas (8x8 tiles of 8x8 pixels), scaled up with hard edges. */
 #grid {
   --size: min(100vw - 32px, 100vh - 290px, 480px);
   width: var(--size);
   height: var(--size);
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(8, 1fr);
-  font-size: calc(var(--size) / 8 * 0.7);
-  line-height: 1;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
 }
 
-.cell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* Where supported, snap to a whole multiple of 64px so every art pixel is the same size. */
+@supports (width: round(down, 100px, 64px)) {
+  #grid {
+    width: round(down, var(--size), 64px);
+    height: round(down, var(--size), 64px);
+  }
 }
 
-.wall   { color: #666; }
-.wall.cracked { color: #a8743f; }
-.floor  { color: #555; }
-.player { color: #ffd34d; font-weight: 700; }
-.goblin { color: #ff5a4d; font-weight: 700; }
-.stairs { color: #6cc4ff; font-weight: 700; }
-.relic  { color: #d78cff; font-weight: 700; }
+.slot-icon {
+  width: 24px;
+  height: 24px;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
 
 #relics {
   display: flex;

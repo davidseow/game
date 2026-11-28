@@ -32,6 +32,7 @@ let relics = loadRelics(); // carried relic ids per slot, or null
 let earKills = loadEarKills(); // kills while carrying the Goblin Ear
 let cracks; // set of "x,y" walls cracked by the Pick on this floor
 const gridEl = document.getElementById('grid');
+const gfx = gridEl.getContext('2d');
 const msgEl = document.getElementById('msg');
 const hpEl = document.getElementById('hp');
 const relicsEl = document.getElementById('relics');
@@ -226,28 +227,23 @@ function isWall(x, y) {
 
 function render() {
   hpEl.textContent = `HP ${player.hp}/${maxHp()} · Floor ${floor} · Best ${best}`;
-  const cells = [];
+  gfx.clearRect(0, 0, gridEl.width, gridEl.height);
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
-      let ch = map[y][x];
-      let cls = ch === '#' ? (cracks.has(`${x},${y}`) ? 'wall cracked' : 'wall')
-        : ch === '>' ? 'stairs' : 'floor';
-      if (x === player.x && y === player.y) {
-        ch = dead ? '%' : '@';
-        cls = 'player';
-      } else if (goblinAt(x, y)) {
-        ch = 'g';
-        cls = 'goblin';
-      } else if (itemAt(x, y)) {
-        ch = RELICS[itemAt(x, y).id].ch;
-        cls = 'relic';
+      if (map[y][x] === '#') {
+        Sprites.draw(gfx, 'wall', x, y);
+        if (cracks.has(`${x},${y}`)) Sprites.draw(gfx, 'crack', x, y);
+        continue;
       }
-      cells.push(`<div class="cell ${cls}">${ch}</div>`);
+      Sprites.draw(gfx, 'floor', x, y);
+      if (map[y][x] === '>') Sprites.draw(gfx, 'stairs', x, y);
+      if (x === player.x && y === player.y) Sprites.draw(gfx, dead ? 'dead' : 'player', x, y);
+      else if (goblinAt(x, y)) Sprites.draw(gfx, 'goblin', x, y);
+      else if (itemAt(x, y)) Sprites.draw(gfx, itemAt(x, y).id, x, y);
     }
   }
-  gridEl.innerHTML = cells.join('');
   relicsEl.innerHTML = relics.map((id, i) => (id
-    ? `<button class="slot" data-slot="${i}">${RELICS[id].ch} ${slotLabel(id)}</button>`
+    ? `<button class="slot" data-slot="${i}"><img class="slot-icon" src="${Sprites.url(id)}" alt=""> ${slotLabel(id)}</button>`
     : `<button class="slot empty" data-slot="${i}">empty</button>`)).join('');
 }
 
