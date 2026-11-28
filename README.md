@@ -6,7 +6,7 @@
 
 ## Medium builds (a weekend)
 
-- [ ] **Pocket Dungeon**: a turn-based roguelike on a small grid. You swipe to move and bump into monsters to fight them. Floors are generated randomly, and you get permadeath plus unlockable starting perks.
+- [x] **Pocket Dungeon**: a turn-based roguelike on a small grid. You swipe to move and bump into monsters to fight them. Floors are generated randomly, and you get permadeath plus unlockable starting perks.
 - [ ] **Trail Ultra Manager**: a light strategy game where you pace a runner through a mountain ultra. You manage effort, food and water against weather and terrain, and each run is a new randomly generated route. It ties in nicely with your running.
 - [ ] **Hawker Rush**: a time-management game where you run a food stall, take orders, cook dishes in the right order and keep a queue moving. It has a Malaysian street-food theme, and your recipes unlock over time.
 
