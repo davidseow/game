@@ -35,6 +35,7 @@ const gridEl = document.getElementById('grid');
 const msgEl = document.getElementById('msg');
 const hpEl = document.getElementById('hp');
 const relicsEl = document.getElementById('relics');
+const soundEl = document.getElementById('sound');
 
 // Best floor lives in localStorage. If storage is blocked (e.g. private
 // browsing), the game still works; the best just won't survive a reload.
@@ -264,6 +265,7 @@ function pickUp() {
   const free = relics.indexOf(null);
   if (free === -1) return 'Slots full: tap a relic to swap it.';
   relics[free] = it.id;
+  Sound.play('pickup');
   items = items.filter((o) => o !== it);
   saveRelics();
   return `You pick up the ${RELICS[it.id].name}: ${RELICS[it.id].desc}.`;
@@ -279,11 +281,13 @@ function dropSlot(i) {
     relics[i] = under.id;
     under.id = id;
     afterRelicLost(id);
+    Sound.play('pickup');
     say(`You swap the ${RELICS[id].name} for the ${RELICS[relics[i]].name}: ${RELICS[relics[i]].desc}.`);
   } else {
     relics[i] = null;
     items.push({ x: player.x, y: player.y, id });
     afterRelicLost(id);
+    Sound.play('drop');
     say(`You drop the ${RELICS[id].name}.`);
   }
   saveRelics();
@@ -299,15 +303,18 @@ function dig(x, y) {
   const key = `${x},${y}`;
   if (!cracks.has(key)) {
     cracks.add(key);
+    Sound.play('crack');
     return 'You crack the wall.';
   }
   cracks.delete(key);
   map[y][x] = '.';
+  Sound.play('crumble');
   return 'The wall crumbles.';
 }
 
 // A goblin died: count it for the Ear, then apply healing relics.
 function onKill() {
+  Sound.play('kill');
   const parts = ['The goblin dies.'];
   if (has('ear')) {
     const before = earBonus();
@@ -315,6 +322,7 @@ function onKill() {
     saveEarKills();
     if (earBonus() > before) {
       player.hp += 1;
+      Sound.play('grow');
       parts.push(`Your Ear grows: +1 max HP!`);
     }
   }
@@ -337,12 +345,14 @@ function playerAct(dx, dy) {
   const target = goblinAt(nx, ny);
   if (target) {
     target.hp -= 1;
+    Sound.play('hit');
     if (target.hp > 0) return `You hit the goblin (${target.hp} HP left).`;
     goblins = goblins.filter((g) => g !== target);
     return onKill();
   }
   player.x = nx;
   player.y = ny;
+  if (!itemAt(nx, ny)) Sound.play('step');
   return pickUp();
 }
 
@@ -377,6 +387,8 @@ function goblinsAct() {
       break;
     }
   }
+  if (blocks) Sound.play('block');
+  if (hits) Sound.play('hurt');
   const parts = [];
   if (blocks) parts.push(blocks === 1 ? 'Your shield blocks.' : `Your shield blocks ${blocks} hits.`);
   if (hits === 1) parts.push('The goblin hits you.');
@@ -394,6 +406,7 @@ function turn(dx, dy) {
     const healed = Math.min(STAIRS_HEAL, maxHp() - player.hp);
     player.hp += healed;
     newFloor();
+    Sound.play('stairs');
     say(`You go down to Floor ${floor}.` + (healed ? ` (+${healed} HP)` : '')
       + (unlocked ? ` Perk unlocked: +${HP_PERK_BONUS} max HP from your next run!` : ''));
     render();
@@ -403,11 +416,21 @@ function turn(dx, dy) {
   if (player.hp <= 0) {
     player.hp = 0;
     dead = true;
+    Sound.play('death');
     say('You died. Tap to restart.');
   } else {
     say([mine, theirs].filter(Boolean).join(' '));
   }
   render();
+}
+
+function renderSoundButton() {
+  soundEl.textContent = Sound.isOn() ? 'Sound: on' : 'Sound: off';
+}
+
+function toggleSound() {
+  Sound.toggle();
+  renderSoundButton();
 }
 
 function tap() {
@@ -435,6 +458,11 @@ document.addEventListener('touchend', (e) => {
   start = null;
   e.preventDefault(); // stop the synthetic click and double-tap zoom
   const isTap = Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN;
+  if (isTap && e.target.closest && e.target.closest('#sound')) {
+    toggleSound(); // no turn used
+    return;
+  }
+  Sound.unlock(); // phones allow audio only from a user gesture
   const slot = e.target.closest && e.target.closest('.slot');
   if (isTap && slot) dropSlot(Number(slot.dataset.slot));
   else if (isTap) tap();
@@ -448,6 +476,11 @@ const KEYS = {
   w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
 };
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'm') {
+    toggleSound();
+    return;
+  }
+  Sound.unlock();
   if (e.key === ' ') {
     e.preventDefault();
     tap();
@@ -463,4 +496,5 @@ document.addEventListener('keydown', (e) => {
   turn(dir[0], dir[1]);
 });
 
+renderSoundButton();
 reset();
