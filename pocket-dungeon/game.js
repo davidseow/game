@@ -7,12 +7,34 @@ const GOBLIN_MIN_STEPS = 3;
 const FLOORS_PER_GOBLIN = 3; // 1 goblin on floors 1-3, 2 on 4-6, 3 from floor 7
 const MAX_GOBLINS = 3;
 const STAIRS_HEAL = 3;
+const BEST_KEY = 'pocket-dungeon.bestFloor';
 const PLAYER_MAX_HP = 10;
 
 let map, player, goblins, dead, floor;
+let best = loadBest();
 const gridEl = document.getElementById('grid');
 const msgEl = document.getElementById('msg');
 const hpEl = document.getElementById('hp');
+
+// Best floor lives in localStorage. If storage is blocked (e.g. private
+// browsing), the game still works; the best just won't survive a reload.
+function loadBest() {
+  try {
+    return Math.max(1, parseInt(localStorage.getItem(BEST_KEY), 10) || 1);
+  } catch {
+    return 1;
+  }
+}
+
+function saveBest() {
+  if (floor <= best) return;
+  best = floor;
+  try {
+    localStorage.setItem(BEST_KEY, String(best));
+  } catch {
+    // ignore: storage unavailable
+  }
+}
 
 function rand(n) {
   return Math.floor(Math.random() * n);
@@ -107,7 +129,7 @@ function isWall(x, y) {
 }
 
 function render() {
-  hpEl.textContent = `HP ${player.hp}/${PLAYER_MAX_HP} · Floor ${floor}`;
+  hpEl.textContent = `HP ${player.hp}/${PLAYER_MAX_HP} · Floor ${floor} · Best ${best}`;
   const cells = [];
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
@@ -181,6 +203,7 @@ function turn(dx, dy) {
   if (mine === null) return;
   if (map[player.y][player.x] === '>') {
     floor++;
+    saveBest();
     const healed = Math.min(STAIRS_HEAL, PLAYER_MAX_HP - player.hp);
     player.hp += healed;
     newFloor();
