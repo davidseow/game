@@ -13,17 +13,24 @@ const BASE_MAX_HP = 10;
 const HP_PERK_FLOOR = 5; // best floor that unlocks the perk
 const HP_PERK_BONUS = 2;
 const RELICS_KEY = 'pocket-dungeon.relics';
+const EAR_KILLS_KEY = 'pocket-dungeon.earKills';
+const EAR_KILLS_PER_HP = 10;
+const EAR_MAX_BONUS = 5;
 const RELIC_SLOTS = 2;
 const RELIC_CHANCE = 1 / 3; // chance a floor has a relic on it
 const SHIELD_BLOCK_CHANCE = 0.25;
 const RELICS = {
   fang: { ch: 'f', name: 'Fang', desc: 'heal 1 HP per kill' },
   shield: { ch: 's', name: 'Iron Shield', desc: 'blocks 1 in 4 goblin hits' },
+  pick: { ch: 'p', name: "Miner's Pick", desc: 'bump an inner wall twice to break it' },
+  ear: { ch: 'e', name: 'Goblin Ear', desc: '+1 max HP per 10 kills, lost if dropped' },
 };
 
 let map, player, goblins, items, dead, floor;
 let best = loadBest();
 let relics = loadRelics(); // carried relic ids per slot, or null
+let earKills = loadEarKills(); // kills while carrying the Goblin Ear
+let cracks; // set of "x,y" walls cracked by the Pick on this floor
 const gridEl = document.getElementById('grid');
 const msgEl = document.getElementById('msg');
 const hpEl = document.getElementById('hp');
@@ -71,6 +78,39 @@ function saveRelics() {
   } catch {
     // ignore: storage unavailable
   }
+}
+
+function loadEarKills() {
+  try {
+    return Math.max(0, parseInt(localStorage.getItem(EAR_KILLS_KEY), 10) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function saveEarKills() {
+  try {
+    localStorage.setItem(EAR_KILLS_KEY, String(earKills));
+  } catch {
+    // ignore: storage unavailable
+  }
+}
+
+function earBonus() {
+  return has('ear') ? Math.min(EAR_MAX_BONUS, Math.floor(earKills / EAR_KILLS_PER_HP)) : 0;
+}
+
+function maxHp() {
+  return player.baseMax + earBonus();
+}
+
+// Called after a relic leaves the slots: losing the Ear resets its growth.
+function afterRelicLost(id) {
+  if (id === 'ear' && !has('ear')) {
+    earKills = 0;
+    saveEarKills();
+  }
+  player.hp = Math.min(player.hp, maxHp());
 }
 
 function has(id) {
@@ -141,6 +181,7 @@ function newFloor() {
       goblins.push({ x: g.x, y: g.y, hp: 3 });
     }
     items = [];
+    cracks = new Set();
     if (Math.random() < RELIC_CHANCE) {
       const spots = open.filter((t) => t !== start && t !== stairs && !goblinAt(t.x, t.y));
       const r = pick(spots);
@@ -156,8 +197,9 @@ function newFloor() {
 
 function reset() {
   // Max HP is fixed for the whole run, from the best floor at run start.
-  const maxHp = BASE_MAX_HP + (best >= HP_PERK_FLOOR ? HP_PERK_BONUS : 0);
-  player = { x: 0, y: 0, hp: maxHp, maxHp };
+  const baseMax = BASE_MAX_HP + (best >= HP_PERK_FLOOR ? HP_PERK_BONUS : 0);
+  player = { x: 0, y: 0, hp: 0, baseMax };
+  player.hp = maxHp();
   floor = 1;
   dead = false;
   newFloor();
@@ -182,12 +224,13 @@ function isWall(x, y) {
 }
 
 function render() {
-  hpEl.textContent = `HP ${player.hp}/${player.maxHp} · Floor ${floor} · Best ${best}`;
+  hpEl.textContent = `HP ${player.hp}/${maxHp()} · Floor ${floor} · Best ${best}`;
   const cells = [];
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       let ch = map[y][x];
-      let cls = ch === '#' ? 'wall' : ch === '>' ? 'stairs' : 'floor';
+      let cls = ch === '#' ? (cracks.has(`${x},${y}`) ? 'wall cracked' : 'wall')
+        : ch === '>' ? 'stairs' : 'floor';
       if (x === player.x && y === player.y) {
         ch = dead ? '%' : '@';
         cls = 'player';
@@ -203,8 +246,15 @@ function render() {
   }
   gridEl.innerHTML = cells.join('');
   relicsEl.innerHTML = relics.map((id, i) => (id
-    ? `<button class="slot" data-slot="${i}">${RELICS[id].ch} ${RELICS[id].name}</button>`
+    ? `<button class="slot" data-slot="${i}">${RELICS[id].ch} ${slotLabel(id)}</button>`
     : `<button class="slot empty" data-slot="${i}">empty</button>`)).join('');
+}
+
+function slotLabel(id) {
+  if (id !== 'ear') return RELICS[id].name;
+  const bonus = earBonus();
+  const progress = bonus >= EAR_MAX_BONUS ? 'max' : `${earKills % EAR_KILLS_PER_HP}/${EAR_KILLS_PER_HP}`;
+  return `Ear +${bonus} (${progress})`;
 }
 
 // Step onto a relic: take it if a slot is free.
@@ -228,14 +278,51 @@ function dropSlot(i) {
   if (under) {
     relics[i] = under.id;
     under.id = id;
+    afterRelicLost(id);
     say(`You swap the ${RELICS[id].name} for the ${RELICS[relics[i]].name}: ${RELICS[relics[i]].desc}.`);
   } else {
     relics[i] = null;
     items.push({ x: player.x, y: player.y, id });
+    afterRelicLost(id);
     say(`You drop the ${RELICS[id].name}.`);
   }
   saveRelics();
   render();
+}
+
+function isOuterWall(x, y) {
+  return x === 0 || y === 0 || x === SIZE - 1 || y === SIZE - 1;
+}
+
+// Bump a wall with the Pick: first bump cracks it, second breaks it.
+function dig(x, y) {
+  const key = `${x},${y}`;
+  if (!cracks.has(key)) {
+    cracks.add(key);
+    return 'You crack the wall.';
+  }
+  cracks.delete(key);
+  map[y][x] = '.';
+  return 'The wall crumbles.';
+}
+
+// A goblin died: count it for the Ear, then apply healing relics.
+function onKill() {
+  const parts = ['The goblin dies.'];
+  if (has('ear')) {
+    const before = earBonus();
+    earKills++;
+    saveEarKills();
+    if (earBonus() > before) {
+      player.hp += 1;
+      parts.push(`Your Ear grows: +1 max HP!`);
+    }
+  }
+  if (has('fang') && player.hp < maxHp()) {
+    player.hp += 1;
+    parts.push('Your Fang heals you (+1 HP).');
+  }
+  return parts.join(' ');
 }
 
 // Player turn. Returns a message, or null if no turn was used (bumped a wall).
@@ -243,17 +330,16 @@ function playerAct(dx, dy) {
   if (dx === 0 && dy === 0) return 'You wait.';
   const nx = player.x + dx;
   const ny = player.y + dy;
-  if (isWall(nx, ny)) return null;
+  if (isWall(nx, ny)) {
+    if (has('pick') && !isOuterWall(nx, ny)) return dig(nx, ny);
+    return null;
+  }
   const target = goblinAt(nx, ny);
   if (target) {
     target.hp -= 1;
     if (target.hp > 0) return `You hit the goblin (${target.hp} HP left).`;
     goblins = goblins.filter((g) => g !== target);
-    if (has('fang') && player.hp < player.maxHp) {
-      player.hp += 1;
-      return 'The goblin dies. Your Fang heals you (+1 HP).';
-    }
-    return 'The goblin dies.';
+    return onKill();
   }
   player.x = nx;
   player.y = ny;
@@ -305,7 +391,7 @@ function turn(dx, dy) {
   if (map[player.y][player.x] === '>') {
     floor++;
     const unlocked = saveBest();
-    const healed = Math.min(STAIRS_HEAL, player.maxHp - player.hp);
+    const healed = Math.min(STAIRS_HEAL, maxHp() - player.hp);
     player.hp += healed;
     newFloor();
     say(`You go down to Floor ${floor}.` + (healed ? ` (+${healed} HP)` : '')
