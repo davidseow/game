@@ -2,7 +2,7 @@
 
 const Card = (() => {
   const SIZE = 1080;
-  const GAME_LINK = 'https://claude.ai/artifact/A4hRTFnQ32bMnyogoS7MJg';
+  const GAME_LINK = 'https://davidseow.github.io/game/pocket-dungeon/';
   const SHOWN_LINK = GAME_LINK.replace('https://', '');
   const FONT = 'ui-monospace, Menlo, Consolas, monospace';
   const COLORS = { bg: '#111111', panel: '#1b1d24', gold: '#ffd34d', text: '#f2f2f2', dim: '#9aa0ad', ink: '#111111' };
