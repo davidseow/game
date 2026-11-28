@@ -8,7 +8,9 @@ const FLOORS_PER_GOBLIN = 3; // 1 goblin on floors 1-3, 2 on 4-6, 3 from floor 7
 const MAX_GOBLINS = 3;
 const STAIRS_HEAL = 3;
 const BEST_KEY = 'pocket-dungeon.bestFloor';
-const PLAYER_MAX_HP = 10;
+const BASE_MAX_HP = 10;
+const HP_PERK_FLOOR = 5; // best floor that unlocks the perk
+const HP_PERK_BONUS = 2;
 
 let map, player, goblins, dead, floor;
 let best = loadBest();
@@ -26,14 +28,17 @@ function loadBest() {
   }
 }
 
+// Returns true if this new best just unlocked the max HP perk.
 function saveBest() {
-  if (floor <= best) return;
+  if (floor <= best) return false;
+  const unlocked = best < HP_PERK_FLOOR && floor >= HP_PERK_FLOOR;
   best = floor;
   try {
     localStorage.setItem(BEST_KEY, String(best));
   } catch {
     // ignore: storage unavailable
   }
+  return unlocked;
 }
 
 function rand(n) {
@@ -108,7 +113,9 @@ function newFloor() {
 }
 
 function reset() {
-  player = { x: 0, y: 0, hp: PLAYER_MAX_HP };
+  // Max HP is fixed for the whole run, from the best floor at run start.
+  const maxHp = BASE_MAX_HP + (best >= HP_PERK_FLOOR ? HP_PERK_BONUS : 0);
+  player = { x: 0, y: 0, hp: maxHp, maxHp };
   floor = 1;
   dead = false;
   newFloor();
@@ -129,7 +136,7 @@ function isWall(x, y) {
 }
 
 function render() {
-  hpEl.textContent = `HP ${player.hp}/${PLAYER_MAX_HP} · Floor ${floor} · Best ${best}`;
+  hpEl.textContent = `HP ${player.hp}/${player.maxHp} · Floor ${floor} · Best ${best}`;
   const cells = [];
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
@@ -203,11 +210,12 @@ function turn(dx, dy) {
   if (mine === null) return;
   if (map[player.y][player.x] === '>') {
     floor++;
-    saveBest();
-    const healed = Math.min(STAIRS_HEAL, PLAYER_MAX_HP - player.hp);
+    const unlocked = saveBest();
+    const healed = Math.min(STAIRS_HEAL, player.maxHp - player.hp);
     player.hp += healed;
     newFloor();
-    say(`You go down to Floor ${floor}.` + (healed ? ` (+${healed} HP)` : ''));
+    say(`You go down to Floor ${floor}.` + (healed ? ` (+${healed} HP)` : '')
+      + (unlocked ? ` Perk unlocked: +${HP_PERK_BONUS} max HP from your next run!` : ''));
     render();
     return;
   }
