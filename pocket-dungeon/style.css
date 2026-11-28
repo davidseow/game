@@ -32,7 +32,7 @@ h1 {
 }
 
 #grid {
-  --size: min(100vw - 32px, 100vh - 220px, 480px);
+  --size: min(100vw - 32px, 100vh - 290px, 480px);
   width: var(--size);
   height: var(--size);
   display: grid;
@@ -53,6 +53,28 @@ h1 {
 .player { color: #ffd34d; font-weight: 700; }
 .goblin { color: #ff5a4d; font-weight: 700; }
 .stairs { color: #6cc4ff; font-weight: 700; }
+.relic  { color: #d78cff; font-weight: 700; }
+
+#relics {
+  display: flex;
+  gap: 8px;
+}
+
+.slot {
+  min-width: 120px;
+  padding: 10px 12px;
+  border: 1px solid #555;
+  border-radius: 8px;
+  background: #1c1c1c;
+  color: #d78cff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.slot.empty {
+  color: #666;
+  border-style: dashed;
+}
 
 #hp {
   margin: 0;

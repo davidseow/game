@@ -1,4 +1,5 @@
-// Pocket Dungeon: random floors with stairs, more goblins each floor, permadeath restart.
+// Pocket Dungeon: random floors with stairs, more goblins each floor, permadeath restart,
+// and relics you find and keep across runs.
 
 const SIZE = 8;
 const INNER_WALLS = 8;
@@ -11,12 +12,22 @@ const BEST_KEY = 'pocket-dungeon.bestFloor';
 const BASE_MAX_HP = 10;
 const HP_PERK_FLOOR = 5; // best floor that unlocks the perk
 const HP_PERK_BONUS = 2;
+const RELICS_KEY = 'pocket-dungeon.relics';
+const RELIC_SLOTS = 2;
+const RELIC_CHANCE = 1 / 3; // chance a floor has a relic on it
+const SHIELD_BLOCK_CHANCE = 0.25;
+const RELICS = {
+  fang: { ch: 'f', name: 'Fang', desc: 'heal 1 HP per kill' },
+  shield: { ch: 's', name: 'Iron Shield', desc: 'blocks 1 in 4 goblin hits' },
+};
 
-let map, player, goblins, dead, floor;
+let map, player, goblins, items, dead, floor;
 let best = loadBest();
+let relics = loadRelics(); // carried relic ids per slot, or null
 const gridEl = document.getElementById('grid');
 const msgEl = document.getElementById('msg');
 const hpEl = document.getElementById('hp');
+const relicsEl = document.getElementById('relics');
 
 // Best floor lives in localStorage. If storage is blocked (e.g. private
 // browsing), the game still works; the best just won't survive a reload.
@@ -39,6 +50,31 @@ function saveBest() {
     // ignore: storage unavailable
   }
   return unlocked;
+}
+
+// Carried relics live in localStorage, kept through death until dropped.
+function loadRelics() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RELICS_KEY));
+    if (Array.isArray(saved)) {
+      return Array.from({ length: RELIC_SLOTS }, (_, i) => (RELICS[saved[i]] ? saved[i] : null));
+    }
+  } catch {
+    // fall through: storage unavailable or bad data
+  }
+  return Array(RELIC_SLOTS).fill(null);
+}
+
+function saveRelics() {
+  try {
+    localStorage.setItem(RELICS_KEY, JSON.stringify(relics));
+  } catch {
+    // ignore: storage unavailable
+  }
+}
+
+function has(id) {
+  return relics.includes(id);
 }
 
 function rand(n) {
@@ -104,6 +140,12 @@ function newFloor() {
       const g = goblinSpots.splice(rand(goblinSpots.length), 1)[0];
       goblins.push({ x: g.x, y: g.y, hp: 3 });
     }
+    items = [];
+    if (Math.random() < RELIC_CHANCE) {
+      const spots = open.filter((t) => t !== start && t !== stairs && !goblinAt(t.x, t.y));
+      const r = pick(spots);
+      items.push({ x: r.x, y: r.y, id: pick(Object.keys(RELICS)) });
+    }
     m[stairs.y][stairs.x] = '>';
     map = m;
     player.x = start.x;
@@ -131,6 +173,10 @@ function goblinAt(x, y) {
   return goblins.find((g) => g.x === x && g.y === y);
 }
 
+function itemAt(x, y) {
+  return items.find((it) => it.x === x && it.y === y);
+}
+
 function isWall(x, y) {
   return map[y][x] === '#';
 }
@@ -148,11 +194,48 @@ function render() {
       } else if (goblinAt(x, y)) {
         ch = 'g';
         cls = 'goblin';
+      } else if (itemAt(x, y)) {
+        ch = RELICS[itemAt(x, y).id].ch;
+        cls = 'relic';
       }
       cells.push(`<div class="cell ${cls}">${ch}</div>`);
     }
   }
   gridEl.innerHTML = cells.join('');
+  relicsEl.innerHTML = relics.map((id, i) => (id
+    ? `<button class="slot" data-slot="${i}">${RELICS[id].ch} ${RELICS[id].name}</button>`
+    : `<button class="slot empty" data-slot="${i}">empty</button>`)).join('');
+}
+
+// Step onto a relic: take it if a slot is free.
+function pickUp() {
+  const it = itemAt(player.x, player.y);
+  if (!it) return '';
+  const free = relics.indexOf(null);
+  if (free === -1) return 'Slots full: tap a relic to swap it.';
+  relics[free] = it.id;
+  items = items.filter((o) => o !== it);
+  saveRelics();
+  return `You pick up the ${RELICS[it.id].name}: ${RELICS[it.id].desc}.`;
+}
+
+// Tap a slot: drop that relic on your tile (no turn used). If a relic is
+// already there, swap the two. A relic left behind is gone with the floor.
+function dropSlot(i) {
+  if (dead || !relics[i]) return;
+  const id = relics[i];
+  const under = itemAt(player.x, player.y);
+  if (under) {
+    relics[i] = under.id;
+    under.id = id;
+    say(`You swap the ${RELICS[id].name} for the ${RELICS[relics[i]].name}: ${RELICS[relics[i]].desc}.`);
+  } else {
+    relics[i] = null;
+    items.push({ x: player.x, y: player.y, id });
+    say(`You drop the ${RELICS[id].name}.`);
+  }
+  saveRelics();
+  render();
 }
 
 // Player turn. Returns a message, or null if no turn was used (bumped a wall).
@@ -166,23 +249,32 @@ function playerAct(dx, dy) {
     target.hp -= 1;
     if (target.hp > 0) return `You hit the goblin (${target.hp} HP left).`;
     goblins = goblins.filter((g) => g !== target);
+    if (has('fang') && player.hp < player.maxHp) {
+      player.hp += 1;
+      return 'The goblin dies. Your Fang heals you (+1 HP).';
+    }
     return 'The goblin dies.';
   }
   player.x = nx;
   player.y = ny;
-  return '';
+  return pickUp();
 }
 
 // Goblins' turn, one at a time: each hits if next to the player (no diagonals),
 // else steps toward them. Goblins never share a tile.
 function goblinsAct() {
   let hits = 0;
+  let blocks = 0;
   for (const g of goblins) {
     const dx = player.x - g.x;
     const dy = player.y - g.y;
     if (Math.abs(dx) + Math.abs(dy) === 1) {
-      player.hp -= 1;
-      hits++;
+      if (has('shield') && Math.random() < SHIELD_BLOCK_CHANCE) {
+        blocks++;
+      } else {
+        player.hp -= 1;
+        hits++;
+      }
       continue;
     }
     // Try the longer axis first, then the other one.
@@ -199,9 +291,11 @@ function goblinsAct() {
       break;
     }
   }
-  if (hits === 0) return '';
-  if (hits === 1) return 'The goblin hits you.';
-  return `${hits} goblins hit you (−${hits}).`;
+  const parts = [];
+  if (blocks) parts.push(blocks === 1 ? 'Your shield blocks.' : `Your shield blocks ${blocks} hits.`);
+  if (hits === 1) parts.push('The goblin hits you.');
+  else if (hits > 1) parts.push(`${hits} goblins hit you (−${hits}).`);
+  return parts.join(' ');
 }
 
 function turn(dx, dy) {
@@ -254,7 +348,10 @@ document.addEventListener('touchend', (e) => {
   const dy = t.clientY - start.y;
   start = null;
   e.preventDefault(); // stop the synthetic click and double-tap zoom
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) tap();
+  const isTap = Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN;
+  const slot = e.target.closest && e.target.closest('.slot');
+  if (isTap && slot) dropSlot(Number(slot.dataset.slot));
+  else if (isTap) tap();
   else if (Math.abs(dx) > Math.abs(dy)) turn(Math.sign(dx), 0);
   else turn(0, Math.sign(dy));
 }, { passive: false });
@@ -268,6 +365,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === ' ') {
     e.preventDefault();
     tap();
+    return;
+  }
+  if (e.key === '1' || e.key === '2') {
+    dropSlot(Number(e.key) - 1);
     return;
   }
   const dir = KEYS[e.key];
