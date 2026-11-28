@@ -33,6 +33,15 @@ let earKills = loadEarKills(); // kills while carrying the Goblin Ear
 let cracks; // set of "x,y" walls cracked by the Pick on this floor
 const gridEl = document.getElementById('grid');
 const gfx = gridEl.getContext('2d');
+
+// Animation: units glide from (fx, fy) to (x, y) after each turn, flash white
+// when hurt, and bob 1px when idle. Reduce Motion turns off glide and bob.
+const SLIDE_MS = 100;
+const FLASH_MS = 130;
+const BOB_MS = 450; // time per bob step
+const reduceMotion = window.matchMedia
+  && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let animStart = 0;
 const msgEl = document.getElementById('msg');
 const hpEl = document.getElementById('hp');
 const relicsEl = document.getElementById('relics');
@@ -193,6 +202,7 @@ function newFloor() {
     map = m;
     player.x = start.x;
     player.y = start.y;
+    snapAll();
     return;
   }
 }
@@ -225,8 +235,30 @@ function isWall(x, y) {
   return map[y][x] === '#';
 }
 
-function render() {
-  hpEl.textContent = `HP ${player.hp}/${maxHp()} · Floor ${floor} · Best ${best}`;
+// Finish any glide in progress: every unit now starts from where it stands.
+function snapAll() {
+  for (const u of [player, ...goblins]) {
+    u.fx = u.x;
+    u.fy = u.y;
+  }
+  animStart = performance.now();
+}
+
+function flash(unit) {
+  unit.flashUntil = performance.now() + FLASH_MS;
+}
+
+// Pixel position of a unit right now, including glide and bob.
+function unitPixel(u, now, phase) {
+  const t = reduceMotion ? 1 : Math.min(1, (now - animStart) / SLIDE_MS);
+  const ease = 1 - (1 - t) * (1 - t);
+  const px = (u.fx + (u.x - u.fx) * ease) * Sprites.TILE;
+  let py = (u.fy + (u.y - u.fy) * ease) * Sprites.TILE;
+  if (!reduceMotion && t === 1 && Math.floor(now / BOB_MS + phase) % 2) py -= 1;
+  return [Math.round(px), Math.round(py)];
+}
+
+function drawMap(now) {
   gfx.clearRect(0, 0, gridEl.width, gridEl.height);
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
@@ -237,11 +269,30 @@ function render() {
       }
       Sprites.draw(gfx, 'floor', x, y);
       if (map[y][x] === '>') Sprites.draw(gfx, 'stairs', x, y);
-      if (x === player.x && y === player.y) Sprites.draw(gfx, dead ? 'dead' : 'player', x, y);
-      else if (goblinAt(x, y)) Sprites.draw(gfx, 'goblin', x, y);
-      else if (itemAt(x, y)) Sprites.draw(gfx, itemAt(x, y).id, x, y);
+      const it = itemAt(x, y);
+      if (it) Sprites.draw(gfx, it.id, x, y);
     }
   }
+  goblins.forEach((g, i) => {
+    const [px, py] = unitPixel(g, now, i * 0.5 + 0.5);
+    Sprites.drawAt(gfx, 'goblin', px, py, now < (g.flashUntil || 0));
+  });
+  if (dead) {
+    Sprites.draw(gfx, 'dead', player.x, player.y);
+  } else {
+    const [px, py] = unitPixel(player, now, 0);
+    Sprites.drawAt(gfx, 'player', px, py, now < (player.flashUntil || 0));
+  }
+}
+
+function frame(now) {
+  drawMap(now);
+  requestAnimationFrame(frame);
+}
+
+function render() {
+  hpEl.textContent = `HP ${player.hp}/${maxHp()} · Floor ${floor} · Best ${best}`;
+  drawMap(performance.now());
   relicsEl.innerHTML = relics.map((id, i) => (id
     ? `<button class="slot" data-slot="${i}"><img class="slot-icon" src="${Sprites.url(id)}" alt=""> ${slotLabel(id)}</button>`
     : `<button class="slot empty" data-slot="${i}">empty</button>`)).join('');
@@ -341,6 +392,7 @@ function playerAct(dx, dy) {
   const target = goblinAt(nx, ny);
   if (target) {
     target.hp -= 1;
+    flash(target);
     Sound.play('hit');
     if (target.hp > 0) return `You hit the goblin (${target.hp} HP left).`;
     goblins = goblins.filter((g) => g !== target);
@@ -365,6 +417,7 @@ function goblinsAct() {
         blocks++;
       } else {
         player.hp -= 1;
+        flash(player);
         hits++;
       }
       continue;
@@ -394,6 +447,7 @@ function goblinsAct() {
 
 function turn(dx, dy) {
   if (dead) return;
+  snapAll();
   const mine = playerAct(dx, dy);
   if (mine === null) return;
   if (map[player.y][player.x] === '>') {
@@ -494,3 +548,4 @@ document.addEventListener('keydown', (e) => {
 
 renderSoundButton();
 reset();
+requestAnimationFrame(frame);

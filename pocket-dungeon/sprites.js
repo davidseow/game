@@ -137,17 +137,22 @@ const Sprites = (() => {
     ],
   };
 
-  // Draw one sprite with its top-left at tile (tx, ty).
-  function draw(ctx, name, tx, ty) {
+  // Draw one sprite with its top-left at pixel (px, py). `flash` draws it all white.
+  function drawAt(ctx, name, px, py, flash = false) {
     const rows = ART[name];
     for (let y = 0; y < TILE; y++) {
       for (let x = 0; x < TILE; x++) {
         const c = rows[y][x];
         if (c === '.') continue;
-        ctx.fillStyle = PALETTE[c];
-        ctx.fillRect(tx * TILE + x, ty * TILE + y, 1, 1);
+        ctx.fillStyle = flash ? '#ffffff' : PALETTE[c];
+        ctx.fillRect(px + x, py + y, 1, 1);
       }
     }
+  }
+
+  // Draw one sprite with its top-left at tile (tx, ty).
+  function draw(ctx, name, tx, ty) {
+    drawAt(ctx, name, tx * TILE, ty * TILE);
   }
 
   // A data: URL of one sprite, for <img> icons (cached).
@@ -163,5 +168,5 @@ const Sprites = (() => {
     return urls[name];
   }
 
-  return { TILE, draw, url };
+  return { TILE, draw, drawAt, url };
 })();
