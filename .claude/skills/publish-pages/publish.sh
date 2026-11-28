@@ -83,10 +83,15 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   echo "Pushed $game @ $sha to gh-pages."
 fi
 
-# Turn on Pages (serving gh-pages from the root) the first time.
+# Turn on Pages (serving gh-pages from the root) the first time. GitHub may
+# already have turned it on by itself when gh-pages first appeared (HTTP 409).
 if ! gh api "repos/$repo/pages" >/dev/null 2>&1; then
-  gh api -X POST "repos/$repo/pages" -f 'source[branch]=gh-pages' -f 'source[path]=/' >/dev/null
-  echo "Turned on GitHub Pages for $repo."
+  if out="$(gh api -X POST "repos/$repo/pages" -f 'source[branch]=gh-pages' -f 'source[path]=/' 2>&1)"; then
+    echo "Turned on GitHub Pages for $repo."
+  elif ! grep -q 'already enabled' <<<"$out"; then
+    echo "$out" >&2
+    exit 1
+  fi
 fi
 
 echo "$url"
