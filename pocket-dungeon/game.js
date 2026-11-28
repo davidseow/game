@@ -1,5 +1,5 @@
 // Pocket Dungeon: random floors with stairs, more goblins each floor, permadeath restart,
-// and relics you find and keep across runs.
+// relics you find and keep across runs, and a Daily run that is the same for everyone.
 
 const SIZE = 8;
 const INNER_WALLS = 8;
@@ -19,6 +19,7 @@ const EAR_MAX_BONUS = 5;
 const RELIC_SLOTS = 2;
 const RELIC_CHANCE = 1 / 3; // chance a floor has a relic on it
 const SHIELD_BLOCK_CHANCE = 0.25;
+const DAILY_KEY = 'pocket-dungeon.daily'; // today's daily result: { date, floor, kills, turns, done }
 const RELICS = {
   fang: { ch: 'f', name: 'Fang', desc: 'heal 1 HP per kill' },
   shield: { ch: 's', name: 'Iron Shield', desc: 'blocks 1 in 4 goblin hits' },
@@ -31,6 +32,13 @@ let best = loadBest();
 let relics = loadRelics(); // carried relic ids per slot, or null
 let earKills = loadEarKills(); // kills while carrying the Goblin Ear
 let cracks; // set of "x,y" walls cracked by the Pick on this floor
+
+// Modes: 'endless' (normal, saves Best/relics) or 'daily' (seeded, clean start,
+// saves nothing but today's result). Each mode's run is kept while you switch.
+let mode = 'endless';
+const stashed = { endless: null, daily: null };
+let floorRandom = Math.random; // map layout, goblins, relics
+let combatRandom = Math.random; // shield blocks
 const gridEl = document.getElementById('grid');
 const gfx = gridEl.getContext('2d');
 
@@ -46,6 +54,7 @@ const msgEl = document.getElementById('msg');
 const hpEl = document.getElementById('hp');
 const relicsEl = document.getElementById('relics');
 const soundEl = document.getElementById('sound');
+const modesEl = document.getElementById('modes');
 
 // Best floor lives in localStorage. If storage is blocked (e.g. private
 // browsing), the game still works; the best just won't survive a reload.
@@ -59,7 +68,7 @@ function loadBest() {
 
 // Returns true if this new best just unlocked the max HP perk.
 function saveBest() {
-  if (floor <= best) return false;
+  if (mode !== 'endless' || floor <= best) return false;
   const unlocked = best < HP_PERK_FLOOR && floor >= HP_PERK_FLOOR;
   best = floor;
   try {
@@ -84,6 +93,7 @@ function loadRelics() {
 }
 
 function saveRelics() {
+  if (mode !== 'endless') return;
   try {
     localStorage.setItem(RELICS_KEY, JSON.stringify(relics));
   } catch {
@@ -100,6 +110,7 @@ function loadEarKills() {
 }
 
 function saveEarKills() {
+  if (mode !== 'endless') return;
   try {
     localStorage.setItem(EAR_KILLS_KEY, String(earKills));
   } catch {
@@ -129,7 +140,53 @@ function has(id) {
 }
 
 function rand(n) {
-  return Math.floor(Math.random() * n);
+  return Math.floor(floorRandom() * n);
+}
+
+// Seeded random numbers (mulberry32), so a seed always gives the same sequence.
+function seeded(text) {
+  let a = 2166136261;
+  for (let i = 0; i < text.length; i++) a = Math.imul(a ^ text.charCodeAt(i), 16777619);
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Today's date on this phone, e.g. "2026-11-28".
+function todayKey() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function todayLabel() {
+  return new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+function loadDaily() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DAILY_KEY));
+    if (d && d.date === todayKey()) return d;
+  } catch {
+    // fall through
+  }
+  return null;
+}
+
+function saveDaily(d) {
+  try {
+    localStorage.setItem(DAILY_KEY, JSON.stringify(d));
+  } catch {
+    // ignore: storage unavailable
+  }
+}
+
+// Record daily progress after every floor, so leaving mid-run still counts.
+function recordDaily(done) {
+  saveDaily({ date: todayKey(), floor, kills: player.kills, turns: player.turns, done });
 }
 
 function pick(list) {
@@ -157,6 +214,7 @@ function distances(m, sx, sy) {
 // Build a random floor. Retry until every open tile connects and
 // the stairs and goblins can sit far enough from the player.
 function newFloor() {
+  floorRandom = mode === 'daily' ? seeded(`${todayKey()}:floor:${floor}`) : Math.random;
   for (;;) {
     const m = [];
     for (let y = 0; y < SIZE; y++) {
@@ -193,7 +251,7 @@ function newFloor() {
     }
     items = [];
     cracks = new Set();
-    if (Math.random() < RELIC_CHANCE) {
+    if (floorRandom() < RELIC_CHANCE) {
       const spots = open.filter((t) => t !== start && t !== stairs && !goblinAt(t.x, t.y));
       const r = pick(spots);
       items.push({ x: r.x, y: r.y, id: pick(Object.keys(RELICS)) });
@@ -210,13 +268,59 @@ function newFloor() {
 function reset() {
   // Max HP is fixed for the whole run, from the best floor at run start.
   const baseMax = BASE_MAX_HP + (best >= HP_PERK_FLOOR ? HP_PERK_BONUS : 0);
-  player = { x: 0, y: 0, hp: 0, baseMax };
+  player = { x: 0, y: 0, hp: 0, baseMax, kills: 0, turns: 0 };
   player.hp = maxHp();
   floor = 1;
   dead = false;
   newFloor();
-  say('');
+  say(loadDaily() ? '' : "Today's Daily is ready.");
   render();
+}
+
+// Start today's daily: 10 HP, no relics, no perk, seeded floors.
+function startDaily() {
+  relics = Array(RELIC_SLOTS).fill(null);
+  earKills = 0;
+  player = { x: 0, y: 0, hp: BASE_MAX_HP, baseMax: BASE_MAX_HP, kills: 0, turns: 0 };
+  floor = 1;
+  dead = false;
+  combatRandom = seeded(`${todayKey()}:combat`);
+  newFloor();
+  recordDaily(false);
+  say(`Daily ${todayLabel()}: one try. Good luck!`);
+  render();
+}
+
+function captureRun() {
+  return { map, player, goblins, items, dead, floor, cracks, relics, earKills, combatRandom,
+    msg: msgEl.textContent };
+}
+
+function restoreRun(r) {
+  ({ map, player, goblins, items, dead, floor, cracks, relics, earKills, combatRandom } = r);
+  snapAll();
+  say(r.msg);
+  render();
+}
+
+function dailyDoneText(d) {
+  return `Daily done: Floor ${d.floor}, ${d.kills} kills, ${d.turns} turns. New one tomorrow!`;
+}
+
+function switchMode(next) {
+  if (next === mode) return;
+  if (next === 'daily' && !stashed.daily) {
+    const d = loadDaily();
+    if (d) { // already played (or started and left) today
+      say(dailyDoneText({ ...d, done: true }));
+      if (!d.done) saveDaily({ ...d, done: true });
+      return;
+    }
+  }
+  stashed[mode] = captureRun();
+  mode = next;
+  if (stashed[mode]) restoreRun(stashed[mode]);
+  else startDaily();
 }
 
 function say(text) {
@@ -291,7 +395,12 @@ function frame(now) {
 }
 
 function render() {
-  hpEl.textContent = `HP ${player.hp}/${maxHp()} · Floor ${floor} · Best ${best}`;
+  hpEl.textContent = mode === 'daily'
+    ? `Daily ${todayLabel()} · HP ${player.hp}/${maxHp()} · Floor ${floor}`
+    : `HP ${player.hp}/${maxHp()} · Floor ${floor} · Best ${best}`;
+  for (const b of modesEl.querySelectorAll('.mode')) {
+    b.classList.toggle('active', b.dataset.mode === mode);
+  }
   drawMap(performance.now());
   relicsEl.innerHTML = relics.map((id, i) => (id
     ? `<button class="slot" data-slot="${i}"><img class="slot-icon" src="${Sprites.url(id)}" alt=""> ${slotLabel(id)}</button>`
@@ -361,6 +470,7 @@ function dig(x, y) {
 
 // A goblin died: count it for the Ear, then apply healing relics.
 function onKill() {
+  player.kills++;
   Sound.play('kill');
   const parts = ['The goblin dies.'];
   if (has('ear')) {
@@ -413,7 +523,7 @@ function goblinsAct() {
     const dx = player.x - g.x;
     const dy = player.y - g.y;
     if (Math.abs(dx) + Math.abs(dy) === 1) {
-      if (has('shield') && Math.random() < SHIELD_BLOCK_CHANCE) {
+      if (has('shield') && combatRandom() < SHIELD_BLOCK_CHANCE) {
         blocks++;
       } else {
         player.hp -= 1;
@@ -450,8 +560,10 @@ function turn(dx, dy) {
   snapAll();
   const mine = playerAct(dx, dy);
   if (mine === null) return;
+  player.turns++;
   if (map[player.y][player.x] === '>') {
     floor++;
+    if (mode === 'daily') recordDaily(false);
     const unlocked = saveBest();
     const healed = Math.min(STAIRS_HEAL, maxHp() - player.hp);
     player.hp += healed;
@@ -467,7 +579,12 @@ function turn(dx, dy) {
     player.hp = 0;
     dead = true;
     Sound.play('death');
-    say('You died. Tap to restart.');
+    if (mode === 'daily') {
+      recordDaily(true);
+      say(dailyDoneText(loadDaily() || { floor, kills: player.kills, turns: player.turns }));
+    } else {
+      say('You died. Tap to restart.');
+    }
   } else {
     say([mine, theirs].filter(Boolean).join(' '));
   }
@@ -484,6 +601,7 @@ function toggleSound() {
 }
 
 function tap() {
+  if (dead && mode === 'daily') return; // one try: switch back to Endless to play on
   if (dead) reset();
   else turn(0, 0);
 }
@@ -514,7 +632,9 @@ document.addEventListener('touchend', (e) => {
   }
   Sound.unlock(); // phones allow audio only from a user gesture
   const slot = e.target.closest && e.target.closest('.slot');
-  if (isTap && slot) dropSlot(Number(slot.dataset.slot));
+  const modeBtn = e.target.closest && e.target.closest('.mode');
+  if (isTap && modeBtn) switchMode(modeBtn.dataset.mode);
+  else if (isTap && slot) dropSlot(Number(slot.dataset.slot));
   else if (isTap) tap();
   else if (Math.abs(dx) > Math.abs(dy)) turn(Math.sign(dx), 0);
   else turn(0, Math.sign(dy));
@@ -536,6 +656,10 @@ document.addEventListener('keydown', (e) => {
     tap();
     return;
   }
+  if (e.key === 'E' || e.key === 'D') { // Shift+E / Shift+D switch mode
+    switchMode(e.key === 'E' ? 'endless' : 'daily');
+    return;
+  }
   if (e.key === '1' || e.key === '2') {
     dropSlot(Number(e.key) - 1);
     return;
@@ -546,6 +670,11 @@ document.addEventListener('keydown', (e) => {
   turn(dir[0], dir[1]);
 });
 
+// A daily left unfinished (closed or reloaded mid-run) counts as done.
+{
+  const d = loadDaily();
+  if (d && !d.done) saveDaily({ ...d, done: true });
+}
 renderSoundButton();
 reset();
 requestAnimationFrame(frame);
