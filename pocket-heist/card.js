@@ -112,7 +112,7 @@ const Card = (() => {
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = COLORS.accent;
     ctx.font = `bold 76px ${FONT}`;
-    ctx.fillText('GATOR GRAB AUTO', SIZE / 2, 150);
+    ctx.fillText('GATOR GRAB AUTO 6', SIZE / 2, 150);
     ctx.fillStyle = COLORS.dim;
     ctx.font = `bold 36px ${FONT}`;
     ctx.fillText(['DAILY', r.label, r.rule].filter(Boolean).join(' · ').toUpperCase(), SIZE / 2, 205);
@@ -187,7 +187,7 @@ const Card = (() => {
   }
 
   function caption(r) {
-    return `${lines(r).dare} Today's Gator Grab Auto Daily 👉 ${GAME_LINK}`;
+    return `${lines(r).dare} Today's Gator Grab Auto 6 Daily 👉 ${GAME_LINK}`;
   }
 
   // Copy image + caption. Must be called straight from a tap. Resolves to
