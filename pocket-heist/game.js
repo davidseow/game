@@ -42,6 +42,9 @@ const RELICS = {
 };
 
 let map, player, goblins, items, dead, floor;
+// Birthday surprise for one friend: ?for=den on the URL.
+const FOR_DEN = (new URLSearchParams(location.search).get('for') || '').toLowerCase() === 'den';
+const bdayEl = document.getElementById('bday');
 let best = loadBest();
 let relics = loadRelics(); // carried relic ids per slot, or null
 let earKills = loadEarKills(); // kills while carrying the Goblin Ear
@@ -688,7 +691,7 @@ function turn(dx, dy) {
       say(dailyDoneText(d));
       showCard(d);
     } else {
-      say('BUSTED. Tap to post bail.');
+      say(FOR_DEN ? 'BUSTED on your birthday, Den? Tap to post bail. Birthday boy discount.' : 'BUSTED. Tap to post bail.');
     }
   } else {
     say([mine, theirs].filter(Boolean).join(' '));
@@ -735,6 +738,10 @@ document.addEventListener('touchend', (e) => {
     const btn = isTap && e.target.closest && e.target.closest('#card-copy, #card-close');
     if (btn && btn.id === 'card-copy') copyCard();
     else if (btn) hideCard();
+    return;
+  }
+  if (!bdayEl.hidden) { // birthday banner open: a tap closes it, nothing else
+    if (isTap) bdayEl.hidden = true;
     return;
   }
   if (isTap && e.target.closest && e.target.closest('#sound')) {
@@ -793,4 +800,9 @@ document.addEventListener('keydown', (e) => {
 }
 renderSoundButton();
 reset();
+if (FOR_DEN) {
+  bdayEl.hidden = false;
+  bdayEl.addEventListener('click', () => { bdayEl.hidden = true; }); // desktop
+  say("Den, the mall cops heard it's your birthday. They're bringing the taser candles.");
+}
 requestAnimationFrame(frame);
