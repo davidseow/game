@@ -12,7 +12,7 @@ Each game picks its own stack. Ask before you choose one for a new game, then re
 
 - **Pocket Dungeon** (`pocket-dungeon/`): plain HTML, CSS and JS. No build step, no dependencies, no tests yet.
   - Run: `cd pocket-dungeon && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on a phone on the same Wi-Fi (`ipconfig getifaddr en0` prints the Mac's IP).
-- **Gator Grab Auto** (`pocket-heist/`): a Florida-crime parody re-skin of Pocket Dungeon. Same stack: plain HTML, CSS and JS, no build step. Its storage keys start `pocket-heist.`, kept separate from Pocket Dungeon's.
+- **Gator Grab Auto 6** (`pocket-heist/`): a Florida-crime parody re-skin of Pocket Dungeon. Same stack: plain HTML, CSS and JS, no build step. Its storage keys start `pocket-heist.`, kept separate from Pocket Dungeon's.
   - Run: `cd pocket-heist && python3 -m http.server 8000`, then open it on a phone the same way.
 
 Requirements in the README that affect design:
