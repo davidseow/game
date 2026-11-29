@@ -55,16 +55,16 @@ const Sprites = (() => {
       'ffffffff',
       'ffffFfff',
     ],
-    // the "stairs": a getaway car
+    // the "stairs": a getaway car, seen from above
     stairs: [
-      '........',
-      '........',
+      '..eXXe..',
+      '.KXXXXK.',
+      '.KggggK.',
       '..XXXX..',
-      '.XgXXgX.',
-      'XXXXXXXe',
-      'xXXXXXXx',
-      '.kk..kk.',
-      '........',
+      '..XXXX..',
+      '.KggggK.',
+      '.KXXXXK.',
+      '..xXXx..',
     ],
     // Florida Man: backwards cap, shades, tank top, flip-flops
     player: [

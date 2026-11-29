@@ -2,10 +2,11 @@
 
 const Card = (() => {
   const SIZE = 1080;
-  const GAME_LINK = 'https://davidseow.github.io/game/pocket-dungeon/';
+  const GAME_LINK = 'https://davidseow.github.io/game/pocket-heist/';
   const SHOWN_LINK = GAME_LINK.replace('https://', '');
   const FONT = 'ui-monospace, Menlo, Consolas, monospace';
-  const COLORS = { bg: '#111111', panel: '#1b1d24', gold: '#ffd34d', text: '#f2f2f2', dim: '#9aa0ad', ink: '#111111' };
+  // Neon night: deep purple with hot-pink accents.
+  const COLORS = { bg: '#1a0b2e', panel: '#2a1450', accent: '#ff4fa3', text: '#f7f2ff', dim: '#b9a3d9', ink: '#1a0b2e' };
 
   // Fake news headlines about the run.
   const PUNS = [
@@ -109,7 +110,7 @@ const Card = (() => {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = COLORS.gold;
+    ctx.fillStyle = COLORS.accent;
     ctx.font = `bold 76px ${FONT}`;
     ctx.fillText('GATOR GRAB AUTO', SIZE / 2, 150);
     ctx.fillStyle = COLORS.dim;
@@ -159,7 +160,7 @@ const Card = (() => {
       ctx.fillText('NO LOOT', COL_X, 665);
     }
 
-    // Laid out from the bottom up: link, gold challenge banner above it, and the
+    // Laid out from the bottom up: link, pink challenge banner above it, and the
     // pun centred in the space between the map and the banner.
     const { pun, dare } = lines(r);
     ctx.textAlign = 'center';
@@ -167,7 +168,7 @@ const Card = (() => {
     const dareLines = wrap(ctx, dare, 840);
     const bannerH = 36 + dareLines.length * 42;
     const bannerTop = SIZE - 100 - bannerH;
-    ctx.fillStyle = COLORS.gold;
+    ctx.fillStyle = COLORS.accent;
     ctx.fillRect(80, bannerTop, SIZE - 160, bannerH);
     ctx.fillStyle = COLORS.ink;
     dareLines.forEach((l, i) => ctx.fillText(l, SIZE / 2, bannerTop + 48 + i * 42));
