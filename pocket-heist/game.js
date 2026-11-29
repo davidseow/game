@@ -532,12 +532,12 @@ function dig(x, y) {
   if (!cracks.has(key)) {
     cracks.add(key);
     Sound.play('crack');
-    return 'Your flamingo dents the wall.';
+    return 'Your flamingo chips the bricks.';
   }
   cracks.delete(key);
   map[y][x] = '.';
   Sound.play('crumble');
-  return 'The wall gives up. Flamingo wins.';
+  return 'The bricks give way. Flamingo wins.';
 }
 
 // A goblin died: count it for the Ear, then apply healing relics.

@@ -5,35 +5,35 @@ const Sprites = (() => {
   const TILE = 8;
 
   const PALETTE = {
-    k: '#0d0d12', // outline / eyes
-    // stone walls
-    W: '#8d98ad', w: '#5f6a80', v: '#363c4c',
+    k: '#0d0d12', // outline / eyes / shades
+    // red brick: brick, highlight, mortar
+    W: '#c4452f', w: '#e0674c', v: '#e8d8c4',
     // cracks
-    c: '#c8894a',
-    // floor
-    f: '#262a35', F: '#3a4050',
-    // hero (gold)
-    Y: '#fff0a8', y: '#ffd34d', o: '#b07d12',
-    // goblin (red)
-    R: '#ff9a8f', r: '#ff5a4d', d: '#a3291f', e: '#ffe14d',
-    // stairs (blue)
-    B: '#b8e4ff', b: '#6cc4ff', n: '#2c5f86',
-    // relics (purple)
-    P: '#f0c8ff', p: '#d78cff', q: '#7c3fa6',
-    // bones
-    G: '#d8d8d0', g: '#8c8c86',
+    c: '#1a0d05',
+    // asphalt
+    f: '#2b2b35', F: '#3d3d4a',
+    // Florida Man: teal cap, sunburn, white tank top, blue shorts
+    C: '#21d4c4', S: '#ff9b80', s: '#d9614a', A: '#f4f4f4', U: '#3a7bff',
+    // mall cop: navy cap and pants, pale-blue shirt, gold badge, big mustache
+    N: '#24305e', H: '#f2c79b', L: '#9ec5ff', e: '#ffe14d', m: '#5a3418',
+    // getaway car (neon red) with cyan glass
+    X: '#ff3b5c', x: '#a3173a', g: '#7ff6ff',
+    // loot
+    K: '#8a8a99', Z: '#3fae4a', O: '#ff9f1c', o: '#ffd27a', P: '#ff5fa2', M: '#c8c8d0',
+    // chalk outline
+    G: '#e8e8e0',
   };
 
   const ART = {
     wall: [
-      'WWWvWWWW',
-      'wwwvwwww',
-      'wwwvwwww',
+      'wwwvwwwv',
+      'WWWvWWWv',
       'vvvvvvvv',
-      'WWWWWWWv',
-      'wwwwwwwv',
-      'wwwwwwwv',
+      'wvwwwvww',
+      'WvWWWvWW',
       'vvvvvvvv',
+      'wwwvwwwv',
+      'WWWvWWWv',
     ],
     crack: [
       '........',
@@ -55,87 +55,95 @@ const Sprites = (() => {
       'ffffffff',
       'ffffFfff',
     ],
+    // the "stairs": a getaway car
     stairs: [
-      'BBBBBBBB',
-      'bbbbbbbb',
-      'nnBBBBBB',
-      'nnbbbbbb',
-      'nnnnBBBB',
-      'nnnnbbbb',
-      'nnnnnnBB',
-      'nnnnnnbb',
+      '........',
+      '........',
+      '..XXXX..',
+      '.XgXXgX.',
+      'XXXXXXXe',
+      'xXXXXXXx',
+      '.kk..kk.',
+      '........',
     ],
+    // Florida Man: backwards cap, shades, tank top, flip-flops
     player: [
-      '..oyyo..',
-      '.oyYYyo.',
-      '.ykyyky.',
-      '..yyyy..',
-      '.oyyyyo.',
-      'oyoyyoyo',
-      '..yooy..',
-      '..o..o..',
+      '..CCCC..',
+      '.CCCCCCC',
+      '..kkkk..',
+      '..SssS..',
+      '.SAAAAS.',
+      'S.AAAA.S',
+      '..UUUU..',
+      '..s..s..',
     ],
+    // chalk outline
     dead: [
-      '........',
       '...GG...',
-      '..GkkG..',
-      '..GGGG..',
-      '...gg...',
-      '........',
-      '.G.GG.G.',
-      'G..gg..G',
+      '..G..G..',
+      '...GG...',
+      '.GG..GG.',
+      'G.G..G.G',
+      '..G..G..',
+      '..G..G..',
+      '.GG..GG.',
     ],
+    // mall cop on a Segway
     goblin: [
-      '........',
-      'r.rrrr.r',
-      'rrerrerr',
-      '.rrrrrr.',
-      '..rkkr..',
-      '.drRRrd.',
-      '..rddr..',
-      '..d..d..',
+      '..NeNN..',
+      '.NNNNNN.',
+      '..HkHk.M',
+      '..mmmmMM',
+      '.LLeLLM.',
+      '..LLL.M.',
+      '.MMMMMM.',
+      '.KK..KK.',
     ],
+    // Gator Tooth
     fang: [
-      '.qPPq...',
-      '.Pppp...',
-      '.Ppppq..',
-      '..pppq..',
-      '...ppq..',
-      '...ppq..',
-      '....pq..',
-      '.....q..',
+      '........',
+      '.ZZZZZZ.',
+      '.AAAAAA.',
+      '..AAAA..',
+      '..AAAM..',
+      '...AA...',
+      '...AM...',
+      '........',
     ],
+    // Pool Noodle
     shield: [
-      '.qqqqqq.',
-      'qPPPpppq',
-      'qPPPpppq',
-      'qpppPPPq',
-      'qpppPPPq',
-      '.qpppPq.',
-      '..qppq..',
-      '...qq...',
+      '.....OOk',
+      '....OoOO',
+      '...OoOO.',
+      '..OoOO..',
+      '.OoOO...',
+      'OoOO....',
+      'OOO.....',
+      '........',
     ],
+    // Lawn Flamingo
     pick: [
+      '....PP..',
+      '...kP...',
+      '....P...',
+      '...P....',
       '..PPPP..',
-      '.P..q.P.',
-      'P...q..P',
-      '....q...',
-      '....q...',
-      '....q...',
-      '....q...',
-      '....q...',
+      '.PPPPP..',
+      '...k....',
+      '...k....',
     ],
+    // Clip-on Mustache
     ear: [
-      '..ppp...',
-      '.pPPPp..',
-      'pPqqqPp.',
-      'pPq..Pp.',
-      'pPqq.Pp.',
-      '.pPPPp..',
-      '..ppPp..',
-      '...pp...',
+      '........',
+      '........',
+      'm......m',
+      'mm.MM.mm',
+      '.mmmmmm.',
+      '..mm.mm.',
+      '........',
+      '........',
     ],
-    // Drawn over a goblin's head: stunned (yellow) or just un-stunned (grey).
+    // Drawn over a mall cop's head: stunned (yellow) or just un-stunned (grey).
     stars: [
       '.e....e.',
       'eee..eee',
@@ -147,9 +155,9 @@ const Sprites = (() => {
       '........',
     ],
     starsDim: [
-      '.g....g.',
-      'g.g..g.g',
-      '.g....g.',
+      '.M....M.',
+      'M.M..M.M',
+      '.M....M.',
       '........',
       '........',
       '........',
