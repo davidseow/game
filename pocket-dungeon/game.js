@@ -19,6 +19,20 @@ const EAR_MAX_BONUS = 5;
 const RELIC_SLOTS = 2;
 const RELIC_CHANCE = 1 / 3; // chance a floor has a relic on it
 const SHIELD_BLOCK_CHANCE = 0.25;
+const STUN_IMMUNE_TURNS = 2; // after a stun wears off, no new stun for this many goblin turns
+const STUN_STARS_MS = 700; // how long the yellow stun stars show after a slam
+
+// Daily rules: one twist per weekday (0 = Sunday). Endless uses NO_RULE.
+const NO_RULE = { name: '', desc: '' };
+const DAILY_RULES = [
+  { name: 'Shove Sunday', desc: 'crunches deal +2', crunch: 2 },
+  { name: 'Monday Mayhem', desc: '+1 goblin on every floor', extraGoblins: 1 },
+  { name: 'Treasure Tuesday', desc: 'a relic on every floor', relicEveryFloor: true },
+  { name: 'Wide-open Wednesday', desc: 'no inner walls', noInnerWalls: true },
+  { name: 'Thick-skull Thursday', desc: 'goblins have 4 HP, you have 14', goblinHp: 4, playerHp: 14 },
+  { name: 'Fang Friday', desc: 'everyone starts with a Fang', startRelics: ['fang'] },
+  { name: 'Slam Saturday', desc: 'wall stuns last 2 turns', stunTurns: 2 },
+];
 const DAILY_KEY = 'pocket-dungeon.daily'; // today's daily result: { date, floor, kills, turns, done }
 const RELICS = {
   fang: { ch: 'f', name: 'Fang', desc: 'heal 1 HP per kill' },
@@ -38,6 +52,17 @@ let cracks; // set of "x,y" walls cracked by the Pick on this floor
 let mode = 'endless';
 const stashed = { endless: null, daily: null };
 let floorRandom = Math.random; // map layout, goblins, relics
+let dailyRule = NO_RULE; // fixed when the daily starts
+
+function rule() {
+  return mode === 'daily' ? dailyRule : NO_RULE;
+}
+
+// The rule for a date key like "2026-11-29", by its weekday.
+function ruleFor(dateKey) {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return DAILY_RULES[new Date(y, m - 1, d).getDay()];
+}
 let combatRandom = Math.random; // shield blocks
 const gridEl = document.getElementById('grid');
 const gfx = gridEl.getContext('2d');
@@ -55,6 +80,7 @@ const hpEl = document.getElementById('hp');
 const relicsEl = document.getElementById('relics');
 const soundEl = document.getElementById('sound');
 const modesEl = document.getElementById('modes');
+const ruleEl = document.getElementById('rule');
 const cardEl = document.getElementById('card');
 const cardImg = document.getElementById('card-img');
 const cardMsg = document.getElementById('card-msg');
@@ -193,7 +219,7 @@ function saveDaily(d) {
 // The map snapshot and relics are kept for the result card.
 function recordDaily(done) {
   saveDaily({
-    date: todayKey(), floor, kills: player.kills, turns: player.turns, done,
+    date: todayKey(), floor, kills: player.kills, turns: player.turns, done, rule: dailyRule.name,
     relics: relics.filter(Boolean),
     map: map.map((row) => row.join('')),
     goblins: goblins.map((g) => [g.x, g.y]),
@@ -263,7 +289,7 @@ function newFloor() {
       }
       m.push(row);
     }
-    for (let placed = 0; placed < INNER_WALLS;) {
+    for (let placed = 0; placed < (rule().noInnerWalls ? 0 : INNER_WALLS);) {
       const x = 1 + rand(SIZE - 2);
       const y = 1 + rand(SIZE - 2);
       if (m[y][x] === '.') { m[y][x] = '#'; placed++; }
@@ -280,16 +306,16 @@ function newFloor() {
     const stairs = pick(stairsSpots);
     const goblinSpots = open.filter((t) =>
       dist[t.y][t.x] >= GOBLIN_MIN_STEPS && !(t.x === stairs.x && t.y === stairs.y));
-    const count = Math.min(Math.ceil(floor / FLOORS_PER_GOBLIN), MAX_GOBLINS);
+    const count = Math.min(Math.ceil(floor / FLOORS_PER_GOBLIN), MAX_GOBLINS) + (rule().extraGoblins || 0);
     if (goblinSpots.length < count) continue;
     goblins = [];
     for (let i = 0; i < count; i++) {
       const g = goblinSpots.splice(rand(goblinSpots.length), 1)[0];
-      goblins.push({ x: g.x, y: g.y, hp: 3 });
+      goblins.push({ x: g.x, y: g.y, hp: rule().goblinHp || 3 });
     }
     items = [];
     cracks = new Set();
-    if (floorRandom() < RELIC_CHANCE) {
+    if (floorRandom() < RELIC_CHANCE || rule().relicEveryFloor) {
       const spots = open.filter((t) => t !== start && t !== stairs && !goblinAt(t.x, t.y));
       const r = pick(spots);
       items.push({ x: r.x, y: r.y, id: pick(Object.keys(RELICS)) });
@@ -315,17 +341,20 @@ function reset() {
   render();
 }
 
-// Start today's daily: 10 HP, no relics, no perk, seeded floors.
+// Start today's daily: 10 HP, no relics, no perk, seeded floors, today's rule.
 function startDaily() {
-  relics = Array(RELIC_SLOTS).fill(null);
+  dailyRule = ruleFor(todayKey());
+  const start = dailyRule.startRelics || [];
+  relics = Array.from({ length: RELIC_SLOTS }, (_, i) => start[i] || null);
   earKills = 0;
-  player = { x: 0, y: 0, hp: BASE_MAX_HP, baseMax: BASE_MAX_HP, kills: 0, turns: 0 };
+  const hp = dailyRule.playerHp || BASE_MAX_HP;
+  player = { x: 0, y: 0, hp, baseMax: hp, kills: 0, turns: 0 };
   floor = 1;
   dead = false;
   combatRandom = seeded(`${todayKey()}:combat`);
   newFloor();
   recordDaily(false);
-  say(`Daily ${todayLabel()}: one try. Good luck!`);
+  say(`Daily ${todayLabel()} · ${dailyRule.name}: ${dailyRule.desc}. One try. Good luck!`);
   render();
 }
 
@@ -391,12 +420,12 @@ function flash(unit) {
 }
 
 // Pixel position of a unit right now, including glide and bob.
-function unitPixel(u, now, phase) {
+function unitPixel(u, now, phase, bob = true) {
   const t = reduceMotion ? 1 : Math.min(1, (now - animStart) / SLIDE_MS);
   const ease = 1 - (1 - t) * (1 - t);
   const px = (u.fx + (u.x - u.fx) * ease) * Sprites.TILE;
   let py = (u.fy + (u.y - u.fy) * ease) * Sprites.TILE;
-  if (!reduceMotion && t === 1 && Math.floor(now / BOB_MS + phase) % 2) py -= 1;
+  if (bob && !reduceMotion && t === 1 && Math.floor(now / BOB_MS + phase) % 2) py -= 1;
   return [Math.round(px), Math.round(py)];
 }
 
@@ -416,8 +445,11 @@ function drawMap(now) {
     }
   }
   goblins.forEach((g, i) => {
-    const [px, py] = unitPixel(g, now, i * 0.5 + 0.5);
+    const dazed = now < (g.starsUntil || 0) || g.stun > 0;
+    const [px, py] = unitPixel(g, now, i * 0.5 + 0.5, !dazed);
     Sprites.drawAt(gfx, 'goblin', px, py, now < (g.flashUntil || 0));
+    if (dazed) Sprites.drawAt(gfx, 'stars', px, py - 3);
+    else if (g.immune) Sprites.drawAt(gfx, 'starsDim', px, py - 3);
   });
   if (dead) {
     Sprites.draw(gfx, 'dead', player.x, player.y);
@@ -436,6 +468,8 @@ function render() {
   hpEl.textContent = mode === 'daily'
     ? `Daily ${todayLabel()} · HP ${player.hp}/${maxHp()} · Floor ${floor}`
     : `HP ${player.hp}/${maxHp()} · Floor ${floor} · Best ${best}`;
+  ruleEl.hidden = mode !== 'daily';
+  ruleEl.textContent = mode === 'daily' ? `${dailyRule.name}: ${dailyRule.desc}` : '';
   for (const b of modesEl.querySelectorAll('.mode')) {
     b.classList.toggle('active', b.dataset.mode === mode);
   }
@@ -528,6 +562,38 @@ function onKill() {
   return parts.join(' ');
 }
 
+// Bump a goblin. What is behind it matters: a wall stuns it (unless it was
+// stunned just now), another goblin means both take an extra hit.
+function attack(target, dx, dy) {
+  const bx = target.x + dx;
+  const by = target.y + dy;
+  const behind = goblinAt(bx, by);
+  const parts = [];
+  const crunch = rule().crunch || 1;
+  target.hp -= behind ? 1 + crunch : 1;
+  flash(target);
+  Sound.play('hit');
+  if (behind) {
+    behind.hp -= crunch;
+    flash(behind);
+    Sound.play('crunch');
+    parts.push('Crunch! You smash two goblins together.');
+  } else if (isWall(bx, by) && target.hp > 0 && !target.stun && !target.immune) {
+    target.stun = rule().stunTurns || 1;
+    target.starsUntil = performance.now() + STUN_STARS_MS;
+    Sound.play('stun');
+    parts.push(`You slam the goblin into the wall: stunned! (${target.hp} HP left)`);
+  } else if (target.hp > 0) {
+    parts.push(`You hit the goblin (${target.hp} HP left).`);
+  }
+  for (const g of [target, behind]) {
+    if (!g || g.hp > 0) continue;
+    goblins = goblins.filter((o) => o !== g);
+    parts.push(onKill());
+  }
+  return parts.join(' ');
+}
+
 // Player turn. Returns a message, or null if no turn was used (bumped a wall).
 function playerAct(dx, dy) {
   if (dx === 0 && dy === 0) return 'You wait.';
@@ -538,14 +604,7 @@ function playerAct(dx, dy) {
     return null;
   }
   const target = goblinAt(nx, ny);
-  if (target) {
-    target.hp -= 1;
-    flash(target);
-    Sound.play('hit');
-    if (target.hp > 0) return `You hit the goblin (${target.hp} HP left).`;
-    goblins = goblins.filter((g) => g !== target);
-    return onKill();
-  }
+  if (target) return attack(target, dx, dy);
   player.x = nx;
   player.y = ny;
   if (!itemAt(nx, ny)) Sound.play('step');
@@ -558,6 +617,12 @@ function goblinsAct() {
   let hits = 0;
   let blocks = 0;
   for (const g of goblins) {
+    if (g.stun) { // stunned: skip this turn; when it wears off, a short immunity
+      g.stun--;
+      if (!g.stun) g.immune = STUN_IMMUNE_TURNS;
+      continue;
+    }
+    if (g.immune) g.immune--;
     const dx = player.x - g.x;
     const dy = player.y - g.y;
     if (Math.abs(dx) + Math.abs(dy) === 1) {
