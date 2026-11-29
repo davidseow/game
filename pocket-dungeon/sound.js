@@ -90,6 +90,8 @@ const Sound = (() => {
     drop: () => arp('square', [880, 587], 0.05, 0.25),
     crack: () => noise('bandpass', 900, 0.09, 0.8),
     crumble: () => { noise('lowpass', 500, 0.35, 0.9); tone('triangle', 110, 55, 0.3, 0.4); },
+    stun: () => { tone('square', 1568, 1568, 0.06, 0.3); tone('square', 1175, 1175, 0.08, 0.3, 0.07); tone('square', 1568, 1568, 0.1, 0.25, 0.15); },
+    crunch: () => { noise('lowpass', 900, 0.15, 0.9); tone('square', 120, 60, 0.12, 0.5); },
     death: () => { tone('sawtooth', 330, 55, 0.9, 0.5); tone('square', 165, 40, 0.9, 0.2, 0.05); },
   };
 

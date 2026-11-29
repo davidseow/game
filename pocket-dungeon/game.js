@@ -19,6 +19,8 @@ const EAR_MAX_BONUS = 5;
 const RELIC_SLOTS = 2;
 const RELIC_CHANCE = 1 / 3; // chance a floor has a relic on it
 const SHIELD_BLOCK_CHANCE = 0.25;
+const STUN_IMMUNE_TURNS = 2; // after a stun wears off, no new stun for this many goblin turns
+const STUN_STARS_MS = 700; // how long the yellow stun stars show after a slam
 const DAILY_KEY = 'pocket-dungeon.daily'; // today's daily result: { date, floor, kills, turns, done }
 const RELICS = {
   fang: { ch: 'f', name: 'Fang', desc: 'heal 1 HP per kill' },
@@ -391,12 +393,12 @@ function flash(unit) {
 }
 
 // Pixel position of a unit right now, including glide and bob.
-function unitPixel(u, now, phase) {
+function unitPixel(u, now, phase, bob = true) {
   const t = reduceMotion ? 1 : Math.min(1, (now - animStart) / SLIDE_MS);
   const ease = 1 - (1 - t) * (1 - t);
   const px = (u.fx + (u.x - u.fx) * ease) * Sprites.TILE;
   let py = (u.fy + (u.y - u.fy) * ease) * Sprites.TILE;
-  if (!reduceMotion && t === 1 && Math.floor(now / BOB_MS + phase) % 2) py -= 1;
+  if (bob && !reduceMotion && t === 1 && Math.floor(now / BOB_MS + phase) % 2) py -= 1;
   return [Math.round(px), Math.round(py)];
 }
 
@@ -416,8 +418,11 @@ function drawMap(now) {
     }
   }
   goblins.forEach((g, i) => {
-    const [px, py] = unitPixel(g, now, i * 0.5 + 0.5);
+    const dazed = now < (g.starsUntil || 0);
+    const [px, py] = unitPixel(g, now, i * 0.5 + 0.5, !dazed);
     Sprites.drawAt(gfx, 'goblin', px, py, now < (g.flashUntil || 0));
+    if (dazed) Sprites.drawAt(gfx, 'stars', px, py - 3);
+    else if (g.immune) Sprites.drawAt(gfx, 'starsDim', px, py - 3);
   });
   if (dead) {
     Sprites.draw(gfx, 'dead', player.x, player.y);
@@ -528,6 +533,37 @@ function onKill() {
   return parts.join(' ');
 }
 
+// Bump a goblin. What is behind it matters: a wall stuns it (unless it was
+// stunned just now), another goblin means both take an extra hit.
+function attack(target, dx, dy) {
+  const bx = target.x + dx;
+  const by = target.y + dy;
+  const behind = goblinAt(bx, by);
+  const parts = [];
+  target.hp -= behind ? 2 : 1;
+  flash(target);
+  Sound.play('hit');
+  if (behind) {
+    behind.hp -= 1;
+    flash(behind);
+    Sound.play('crunch');
+    parts.push('Crunch! You smash two goblins together.');
+  } else if (isWall(bx, by) && target.hp > 0 && !target.stun && !target.immune) {
+    target.stun = 1;
+    target.starsUntil = performance.now() + STUN_STARS_MS;
+    Sound.play('stun');
+    parts.push(`You slam the goblin into the wall: stunned! (${target.hp} HP left)`);
+  } else if (target.hp > 0) {
+    parts.push(`You hit the goblin (${target.hp} HP left).`);
+  }
+  for (const g of [target, behind]) {
+    if (!g || g.hp > 0) continue;
+    goblins = goblins.filter((o) => o !== g);
+    parts.push(onKill());
+  }
+  return parts.join(' ');
+}
+
 // Player turn. Returns a message, or null if no turn was used (bumped a wall).
 function playerAct(dx, dy) {
   if (dx === 0 && dy === 0) return 'You wait.';
@@ -538,14 +574,7 @@ function playerAct(dx, dy) {
     return null;
   }
   const target = goblinAt(nx, ny);
-  if (target) {
-    target.hp -= 1;
-    flash(target);
-    Sound.play('hit');
-    if (target.hp > 0) return `You hit the goblin (${target.hp} HP left).`;
-    goblins = goblins.filter((g) => g !== target);
-    return onKill();
-  }
+  if (target) return attack(target, dx, dy);
   player.x = nx;
   player.y = ny;
   if (!itemAt(nx, ny)) Sound.play('step');
@@ -558,6 +587,12 @@ function goblinsAct() {
   let hits = 0;
   let blocks = 0;
   for (const g of goblins) {
+    if (g.stun) { // stunned: skip this turn, then a short immunity
+      g.stun = 0;
+      g.immune = STUN_IMMUNE_TURNS;
+      continue;
+    }
+    if (g.immune) g.immune--;
     const dx = player.x - g.x;
     const dy = player.y - g.y;
     if (Math.abs(dx) + Math.abs(dy) === 1) {

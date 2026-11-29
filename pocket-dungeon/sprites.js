@@ -135,6 +135,27 @@ const Sprites = (() => {
       '..ppPp..',
       '...pp...',
     ],
+    // Drawn over a goblin's head: stunned (yellow) or just un-stunned (grey).
+    stars: [
+      '.e....e.',
+      'eee..eee',
+      '.e....e.',
+      '........',
+      '........',
+      '........',
+      '........',
+      '........',
+    ],
+    starsDim: [
+      '.g....g.',
+      'g.g..g.g',
+      '.g....g.',
+      '........',
+      '........',
+      '........',
+      '........',
+      '........',
+    ],
   };
 
   // Draw one sprite with its top-left at pixel (px, py). `flash` draws it all white.
