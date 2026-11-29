@@ -33,7 +33,7 @@ h1 {
 
 /* The map is a 64x64 canvas (8x8 tiles of 8x8 pixels), scaled up with hard edges. */
 #grid {
-  --size: min(100vw - 32px, 100vh - 345px, 480px);
+  --size: min(100vw - 32px, 100vh - 375px, 480px);
   width: var(--size);
   height: var(--size);
   image-rendering: pixelated;
@@ -188,4 +188,15 @@ h1 {
   border-color: #ffd34d;
   color: #111;
   font-weight: 700;
+}
+
+.rule {
+  margin: 0;
+  font-size: 13px;
+  color: #ffd34d;
+  text-align: center;
+}
+
+.rule[hidden] {
+  display: none;
 }

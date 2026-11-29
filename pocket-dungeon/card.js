@@ -129,7 +129,7 @@ const Card = (() => {
     ctx.fillText('POCKET DUNGEON', SIZE / 2, 150);
     ctx.fillStyle = COLORS.dim;
     ctx.font = `bold 36px ${FONT}`;
-    ctx.fillText(`DAILY · ${r.label.toUpperCase()}`, SIZE / 2, 205);
+    ctx.fillText(['DAILY', r.label, r.rule].filter(Boolean).join(' · ').toUpperCase(), SIZE / 2, 205);
 
     // Mini map of the floor where the run ended, at 7x (448px).
     const MAP_X = 96;
