@@ -200,3 +200,36 @@ h1 {
 .rule[hidden] {
   display: none;
 }
+
+/* Birthday banner, shown only with ?for=den */
+.bday {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  width: calc(100vw - 32px);
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 360px;
+  padding: 16px;
+  border: 2px solid #ff4fa3;
+  border-radius: 8px;
+  background: #2a1450;
+  color: #f7f2ff;
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+}
+.bday strong {
+  color: #ff4fa3;
+  font-size: 17px;
+}
+.bday small {
+  color: #b9a3d9;
+}
+.bday[hidden] {
+  display: none;
+}
