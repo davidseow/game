@@ -15,7 +15,7 @@ if ! git cat-file -e "HEAD:$game/index.html" 2>/dev/null; then
 fi
 
 sha="$(git rev-parse --short HEAD)"
-repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+repo="$(gh api 'repos/{owner}/{repo}' -q .full_name)"
 owner="${repo%%/*}"
 name="${repo##*/}"
 url="https://${owner}.github.io/${name}/${game}/"
