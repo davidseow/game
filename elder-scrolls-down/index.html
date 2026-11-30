@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1428">
+  <title>Elder Scrolls Down</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="hud">
+    <div class="stats">
+      <span id="hearts"></span>
+      <span id="gold"></span>
+      <span id="floor"></span>
+    </div>
+    <div class="meter" aria-label="Scroll speed">
+      <div id="meter-fill"></div>
+      <div class="meter-mark"></div>
+      <span class="meter-label slow">creep</span>
+      <span class="meter-label fast">flick</span>
+    </div>
+  </header>
+
+  <div id="tower"></div>
+
+  <div id="wizard" aria-hidden="true">🧙</div>
+  <div id="popups" aria-hidden="true"></div>
+
+  <div id="overlay" hidden>
+    <div class="card">
+      <h1 id="end-title"></h1>
+      <p id="end-text"></p>
+      <p class="hint">Tap to play again</p>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
