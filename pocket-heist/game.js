@@ -57,6 +57,21 @@ const stashed = { endless: null, daily: null };
 let floorRandom = Math.random; // map layout, goblins, relics
 let dailyRule = NO_RULE; // fixed when the daily starts
 
+// Night: 7pm to 6am on the phone's clock, Endless only, checked as each block
+// loads. ?time=night or ?time=day on the URL forces it for testing.
+const NIGHT_FROM = 19;
+const NIGHT_UNTIL = 6;
+const NIGHT_TINT = 'rgba(10, 20, 70, 0.45)';
+const TIME_OVERRIDE = new URLSearchParams(location.search).get('time');
+let night = false;
+
+function isNightNow() {
+  if (TIME_OVERRIDE === 'night') return true;
+  if (TIME_OVERRIDE === 'day') return false;
+  const h = new Date().getHours();
+  return h >= NIGHT_FROM || h < NIGHT_UNTIL;
+}
+
 function rule() {
   return mode === 'daily' ? dailyRule : NO_RULE;
 }
@@ -281,6 +296,7 @@ function distances(m, sx, sy) {
 // Build a random floor. Retry until every open tile connects and
 // the stairs and goblins can sit far enough from the player.
 function newFloor() {
+  if (mode === 'endless') night = isNightNow(); // Daily keeps Endless's value untouched
   floorRandom = mode === 'daily' ? seeded(`${todayKey()}:floor:${floor}`) : Math.random;
   for (;;) {
     const m = [];
@@ -460,6 +476,10 @@ function drawMap(now) {
     const [px, py] = unitPixel(player, now, 0);
     Sprites.drawAt(gfx, 'player', px, py, now < (player.flashUntil || 0));
   }
+  if (night && mode === 'endless') {
+    gfx.fillStyle = NIGHT_TINT;
+    gfx.fillRect(0, 0, gridEl.width, gridEl.height);
+  }
 }
 
 function frame(now) {
@@ -470,7 +490,7 @@ function frame(now) {
 function render() {
   hpEl.textContent = mode === 'daily'
     ? `Daily ${todayLabel()} · HP ${player.hp}/${maxHp()} · Block ${floor}`
-    : `HP ${player.hp}/${maxHp()} · Block ${floor} · Best ${best}`;
+    : `${night && mode === 'endless' ? '🌙 ' : ''}HP ${player.hp}/${maxHp()} · Block ${floor} · Best ${best}`;
   ruleEl.hidden = mode !== 'daily';
   ruleEl.textContent = mode === 'daily' ? `${dailyRule.name}: ${dailyRule.desc}` : '';
   for (const b of modesEl.querySelectorAll('.mode')) {
