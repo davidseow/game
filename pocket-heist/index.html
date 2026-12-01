@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#111">
+  <title>Gator Grab Auto 6</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <button id="sound" class="sound-toggle" type="button">Sound: on</button>
+    <h1>Gator Grab Auto 6</h1>
+    <button id="bday" class="bday" type="button" hidden>
+      <strong>🎂 HAPPY BIRTHDAY DEN! 🎂</strong>
+      <span>BREAKING: DEN'S CONTROLLER FILES FOR OVERTIME. "I HAVEN'T SEEN DAYLIGHT SINCE LAUNCH DAY," SAYS PAD.</span>
+      <span>Today you're a wanted man. Wanted at your own party. Go grab that cake, Den.</span>
+      <small>tap to close</small>
+    </button>
+    <div id="modes" role="group" aria-label="Mode">
+      <button class="mode active" data-mode="endless" type="button">Endless</button>
+      <button class="mode" data-mode="daily" type="button">Daily</button>
+    </div>
+    <p id="rule" class="rule" hidden></p>
+    <p id="hp"></p>
+    <canvas id="grid" width="64" height="64" aria-label="Street map"></canvas>
+    <div id="relics" aria-label="Loot (tap to drop)"></div>
+    <p id="msg" aria-live="polite"></p>
+    <p class="hint">Swipe to move · tap loot to yeet it</p>
+  </main>
+  <div id="card" class="card" hidden>
+    <img id="card-img" alt="Your Daily result card">
+    <p id="card-msg" class="card-msg"></p>
+    <div class="card-buttons">
+      <button id="card-copy" class="card-copy" type="button">Copy for WhatsApp</button>
+      <button id="card-close" type="button">Back to Endless</button>
+    </div>
+  </div>
+  <script src="sound.js"></script>
+  <script src="sprites.js"></script>
+  <script src="card.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

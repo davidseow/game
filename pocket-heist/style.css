@@ -1,0 +1,235 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #111;
+  color: #ddd;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  /* Block scroll, pull-to-refresh, double-tap zoom and text selection. */
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+main {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+/* The map is a 64x64 canvas (8x8 tiles of 8x8 pixels), scaled up with hard edges. */
+#grid {
+  --size: min(100vw - 32px, 100vh - 375px, 480px);
+  width: var(--size);
+  height: var(--size);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+/* Where supported, snap to a whole multiple of 64px so every art pixel is the same size. */
+@supports (width: round(down, 100px, 64px)) {
+  #grid {
+    width: round(down, var(--size), 64px);
+    height: round(down, var(--size), 64px);
+  }
+}
+
+.slot-icon {
+  width: 24px;
+  height: 24px;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+
+#relics {
+  display: flex;
+  gap: 8px;
+}
+
+.slot {
+  min-width: 120px;
+  padding: 10px 12px;
+  border: 1px solid #555;
+  border-radius: 8px;
+  background: #1c1c1c;
+  color: #d78cff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.slot.empty {
+  color: #666;
+  border-style: dashed;
+}
+
+#hp {
+  margin: 0;
+  font-size: 15px;
+  color: #7fd47f;
+}
+
+#msg {
+  margin: 0;
+  min-height: 1.4em; /* keep layout steady when empty */
+  font-size: 15px;
+  color: #ccc;
+  text-align: center;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: #666;
+}
+
+.sound-toggle {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+  padding: 8px 12px;
+  border: 1px solid #555;
+  border-radius: 8px;
+  background: #1c1c1c;
+  color: #aaa;
+  font: inherit;
+  font-size: 13px;
+}
+
+#modes {
+  display: flex;
+  gap: 0;
+  border: 1px solid #555;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.mode {
+  padding: 8px 18px;
+  border: 0;
+  background: #1c1c1c;
+  color: #888;
+  font: inherit;
+  font-size: 14px;
+}
+
+.mode.active {
+  background: #ffd34d;
+  color: #111;
+  font-weight: 700;
+}
+
+/* Daily result card overlay. */
+.card {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  background: rgba(0, 0, 0, 0.88);
+}
+
+.card[hidden] {
+  display: none;
+}
+
+#card-img {
+  width: min(100vw - 32px, 100vh - 220px, 540px);
+  height: auto;
+  border-radius: 6px;
+  /* Allow long-press to copy or save the image. */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+.card-msg {
+  margin: 0;
+  font-size: 13px;
+  color: #aaa;
+  text-align: center;
+}
+
+.card-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.card-buttons button {
+  padding: 12px 16px;
+  border: 1px solid #555;
+  border-radius: 8px;
+  background: #1c1c1c;
+  color: #ddd;
+  font: inherit;
+  font-size: 14px;
+}
+
+.card-buttons .card-copy {
+  background: #ffd34d;
+  border-color: #ffd34d;
+  color: #111;
+  font-weight: 700;
+}
+
+.rule {
+  margin: 0;
+  font-size: 13px;
+  color: #ffd34d;
+  text-align: center;
+}
+
+.rule[hidden] {
+  display: none;
+}
+
+/* Birthday banner, shown only with ?for=den */
+.bday {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  width: calc(100vw - 32px);
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 360px;
+  padding: 16px;
+  border: 2px solid #ff4fa3;
+  border-radius: 8px;
+  background: #2a1450;
+  color: #f7f2ff;
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+}
+.bday strong {
+  color: #ff4fa3;
+  font-size: 17px;
+}
+.bday small {
+  color: #b9a3d9;
+}
+.bday[hidden] {
+  display: none;
+}
