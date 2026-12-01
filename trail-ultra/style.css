@@ -1,0 +1,58 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #14201a;
+  color: #e4e8e2;
+  font-family: -apple-system, system-ui, sans-serif;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+main {
+  min-height: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+h1 { margin: 0; font-size: 20px; font-weight: 600; }
+h2 { margin: 0; font-size: 22px; }
+p { margin: 0; }
+
+.status { display: grid; grid-template-columns: 1fr auto; gap: 6px; font-size: 15px; }
+.status .bar { grid-column: 1 / -1; height: 10px; background: #2b3a31; border-radius: 5px; overflow: hidden; }
+#stamina-fill { height: 100%; background: #7bc47f; transition: width .3s; }
+#stamina-fill.low { background: #e0805a; }
+#stamina { grid-column: 1 / -1; color: #a9b5ab; font-size: 13px; }
+
+.leg { background: #1d2c24; border-radius: 12px; padding: 14px; }
+.leg .name { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+.leg .stats { color: #a9b5ab; }
+
+#log { min-height: 2.6em; color: #cfd8c8; }
+
+/* Push the buttons to the bottom so they sit under the thumb. */
+.efforts { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+button {
+  font: inherit;
+  color: inherit;
+  background: #2f4a3a;
+  border: 0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+button:active { background: #3d5f4b; }
+button .hint { color: #a9b5ab; font-size: 13px; }
+
+.end { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+.end[hidden] { display: none; }
+#again { justify-content: center; background: #4a7a5c; }

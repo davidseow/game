@@ -14,6 +14,8 @@ Each game picks its own stack. Ask before you choose one for a new game, then re
   - Run: `cd pocket-dungeon && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on a phone on the same Wi-Fi (`ipconfig getifaddr en0` prints the Mac's IP).
 - **Gator Grab Auto 6** (`pocket-heist/`): a Florida-crime parody re-skin of Pocket Dungeon. Same stack: plain HTML, CSS and JS, no build step. Its storage keys start `pocket-heist.`, kept separate from Pocket Dungeon's.
   - Run: `cd pocket-heist && python3 -m http.server 8000`, then open it on a phone the same way.
+- **Trail Ultra Manager** (`trail-ultra/`): plain HTML, CSS and JS, no build step. One effort choice per leg (Easy, Steady or Push) against stamina and a race cutoff. Storage keys (when added) start `trail-ultra.`.
+  - Run: `cd trail-ultra && python3 -m http.server 8000`, then open it on a phone the same way.
 
 Requirements in the README that affect design:
 - Daily Word Ladder must work offline, with the word list bundled in the app and a seeded puzzle each day.

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14201a">
+  <title>Trail Ultra Manager</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Trail Ultra Manager</h1>
+    <section class="status">
+      <p id="leg-count"></p>
+      <p id="clock"></p>
+      <div class="bar" aria-label="Stamina"><div id="stamina-fill"></div></div>
+      <p id="stamina"></p>
+    </section>
+    <section id="leg" class="leg"></section>
+    <p id="log" aria-live="polite"></p>
+    <div id="efforts" class="efforts"></div>
+    <div id="end" class="end" hidden>
+      <h2 id="end-title"></h2>
+      <p id="end-text"></p>
+      <button id="again" type="button">Run again</button>
+    </div>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
