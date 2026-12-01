@@ -7,6 +7,10 @@ const STAIRS_MIN_STEPS = 4;
 const GOBLIN_MIN_STEPS = 3;
 const FLOORS_PER_GOBLIN = 3; // 1 goblin on floors 1-3, 2 on 4-6, 3 from floor 7
 const MAX_GOBLINS = 3;
+// Wanted stars: +1 per KO, -1 for a block cleared with no KOs. At
+// STARS_FOR_COP or more, the next block gets +1 cop (never past MAX_GOBLINS).
+const MAX_STARS = 5;
+const STARS_FOR_COP = 3;
 const STAIRS_HEAL = 3;
 const BEST_KEY = 'pocket-heist.bestFloor';
 const BASE_MAX_HP = 10;
@@ -324,7 +328,8 @@ function newFloor() {
     const stairs = pick(stairsSpots);
     const goblinSpots = open.filter((t) =>
       dist[t.y][t.x] >= GOBLIN_MIN_STEPS && !(t.x === stairs.x && t.y === stairs.y));
-    const count = Math.min(Math.ceil(floor / FLOORS_PER_GOBLIN), MAX_GOBLINS) + (rule().extraGoblins || 0);
+    const heat = player.stars >= STARS_FOR_COP ? 1 : 0;
+    const count = Math.min(Math.ceil(floor / FLOORS_PER_GOBLIN) + heat, MAX_GOBLINS) + (rule().extraGoblins || 0);
     if (goblinSpots.length < count) continue;
     goblins = [];
     for (let i = 0; i < count; i++) {
@@ -350,7 +355,7 @@ function newFloor() {
 function reset() {
   // Max HP is fixed for the whole run, from the best floor at run start.
   const baseMax = BASE_MAX_HP + (best >= HP_PERK_FLOOR ? HP_PERK_BONUS : 0);
-  player = { x: 0, y: 0, hp: 0, baseMax, kills: 0, turns: 0 };
+  player = { x: 0, y: 0, hp: 0, baseMax, kills: 0, turns: 0, stars: 0, blockKills: 0 };
   player.hp = maxHp();
   floor = 1;
   dead = false;
@@ -366,7 +371,7 @@ function startDaily() {
   relics = Array.from({ length: RELIC_SLOTS }, (_, i) => start[i] || null);
   earKills = 0;
   const hp = dailyRule.playerHp || BASE_MAX_HP;
-  player = { x: 0, y: 0, hp, baseMax: hp, kills: 0, turns: 0 };
+  player = { x: 0, y: 0, hp, baseMax: hp, kills: 0, turns: 0, stars: 0, blockKills: 0 };
   floor = 1;
   dead = false;
   combatRandom = seeded(`${todayKey()}:combat`);
@@ -484,9 +489,10 @@ function frame(now) {
 }
 
 function render() {
+  const stars = player.stars ? ` · ⭐${player.stars}` : '';
   hpEl.textContent = mode === 'daily'
-    ? `Daily ${todayLabel()} · HP ${player.hp}/${maxHp()} · Block ${floor}`
-    : `${night && mode === 'endless' ? '🌙 ' : ''}HP ${player.hp}/${maxHp()} · Block ${floor} · Best ${best}`;
+    ? `Daily ${todayLabel()} · HP ${player.hp}/${maxHp()}${stars} · Block ${floor}`
+    : `${night && mode === 'endless' ? '🌙 ' : ''}HP ${player.hp}/${maxHp()}${stars} · Block ${floor} · Best ${best}`;
   ruleEl.hidden = mode !== 'daily';
   ruleEl.textContent = mode === 'daily' ? `${dailyRule.name}: ${dailyRule.desc}` : '';
   for (const b of modesEl.querySelectorAll('.mode')) {
@@ -564,6 +570,11 @@ function onKill() {
   player.kills++;
   Sound.play('kill');
   const parts = ['The mall cop faints dramatically.'];
+  player.blockKills++;
+  if (player.stars < MAX_STARS) {
+    player.stars++;
+    parts.push(`Wanted level up! ${'⭐'.repeat(player.stars)}`);
+  }
   if (has('ear')) {
     const before = earBonus();
     earKills++;
@@ -685,6 +696,9 @@ function turn(dx, dy) {
   player.turns++;
   if (map[player.y][player.x] === '>') {
     floor++;
+    const cooled = player.blockKills === 0 && player.stars > 0;
+    if (cooled) player.stars--;
+    player.blockKills = 0;
     if (mode === 'daily') recordDaily(false);
     const unlocked = saveBest();
     const healed = Math.min(STAIRS_HEAL, maxHp() - player.hp);
@@ -692,7 +706,8 @@ function turn(dx, dy) {
     newFloor();
     Sound.play('stairs');
     say(`You floor it to Block ${floor}.` + (healed ? ` (+${healed} HP)` : '')
-      + (unlocked ? ` Street cred unlocked: +${HP_PERK_BONUS} max HP from your next run!` : ''));
+      + (unlocked ? ` Street cred unlocked: +${HP_PERK_BONUS} max HP from your next run!` : '')
+      + (cooled ? ' The heat dies down (−⭐).' : ''));
     render();
     return;
   }
