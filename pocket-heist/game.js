@@ -49,6 +49,14 @@ let map, player, goblins, items, dead, floor;
 // Birthday surprise for one friend: ?for=den on the URL.
 const FOR_DEN = (new URLSearchParams(location.search).get('for') || '').toLowerCase() === 'den';
 const bdayEl = document.getElementById('bday');
+
+// Analytics: a no-op if the GA tag is blocked or offline.
+function track(name, params) {
+  if (typeof gtag === 'function') gtag('event', name, params);
+}
+if (typeof gtag === 'function') gtag('set', 'user_properties', { is_den: FOR_DEN ? 'yes' : 'no' });
+let runStartedAt = 0; // ms, for run_end's run time
+
 let best = loadBest();
 let relics = loadRelics(); // carried relic ids per slot, or null
 let earKills = loadEarKills(); // kills while carrying the Goblin Ear
@@ -266,6 +274,7 @@ function hideCard() {
 
 async function copyCard() {
   const got = await Card.copy(cardCanvas, cardRecord);
+  track('share_copy', { result: got });
   cardMsg.textContent = {
     both: 'Copied! Paste it into WhatsApp.',
     image: 'Image copied! Paste it into WhatsApp.',
@@ -360,6 +369,8 @@ function reset() {
   floor = 1;
   dead = false;
   newFloor();
+  runStartedAt = Date.now();
+  track('run_start', { mode: 'endless', best_floor: best });
   say(loadDaily() ? '' : "Today's Daily heist is ready.");
   render();
 }
@@ -377,6 +388,9 @@ function startDaily() {
   combatRandom = seeded(`${todayKey()}:combat`);
   newFloor();
   recordDaily(false);
+  runStartedAt = Date.now();
+  track('run_start', { mode: 'daily', best_floor: best });
+  track('daily_start', { rule: dailyRule.name });
   say(`Daily ${todayLabel()} · ${dailyRule.name}: ${dailyRule.desc}. One try. No bail.`);
   render();
 }
@@ -474,6 +488,7 @@ function drawMap(now) {
     Sprites.drawAt(gfx, 'goblin', px, py, now < (g.flashUntil || 0));
     if (dazed) Sprites.drawAt(gfx, 'stars', px, py - 3);
     else if (g.immune) Sprites.drawAt(gfx, 'starsDim', px, py - 3);
+    if (!dazed && isNightRun() && !dead && canSee(g)) Sprites.drawAt(gfx, 'alert', px, py - 5);
   });
   if (dead) {
     Sprites.draw(gfx, 'dead', player.x, player.y);
@@ -643,6 +658,54 @@ function playerAct(dx, dy) {
 
 // Goblins' turn, one at a time: each hits if next to the player (no diagonals),
 // else steps toward them. Goblins never share a tile.
+function isNightRun() {
+  return night && mode === 'endless';
+}
+
+// At night a cop only sees you along its row or column with no wall between.
+// By day every cop always knows where you are.
+function canSee(g) {
+  if (!isNightRun()) return true;
+  if (g.x !== player.x && g.y !== player.y) return false;
+  const sx = Math.sign(player.x - g.x);
+  const sy = Math.sign(player.y - g.y);
+  for (let x = g.x + sx, y = g.y + sy; x !== player.x || y !== player.y; x += sx, y += sy) {
+    if (isWall(x, y)) return false;
+  }
+  return true;
+}
+
+// Step one tile toward (tx, ty), longer axis first. Returns false if blocked.
+function stepToward(g, tx, ty) {
+  const dx = tx - g.x;
+  const dy = ty - g.y;
+  const steps = Math.abs(dx) >= Math.abs(dy)
+    ? [[Math.sign(dx), 0], [0, Math.sign(dy)]]
+    : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
+  for (const [sx, sy] of steps) {
+    if (sx === 0 && sy === 0) continue;
+    const nx = g.x + sx;
+    const ny = g.y + sy;
+    if (isWall(nx, ny) || (nx === player.x && ny === player.y) || goblinAt(nx, ny)) continue;
+    g.x = nx;
+    g.y = ny;
+    return true;
+  }
+  return false;
+}
+
+function wander(g) {
+  const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([sx, sy]) => {
+    const nx = g.x + sx;
+    const ny = g.y + sy;
+    return !isWall(nx, ny) && !(nx === player.x && ny === player.y) && !goblinAt(nx, ny);
+  });
+  if (!open.length) return;
+  const [sx, sy] = open[Math.floor(combatRandom() * open.length)];
+  g.x += sx;
+  g.y += sy;
+}
+
 function goblinsAct() {
   let hits = 0;
   let blocks = 0;
@@ -655,6 +718,15 @@ function goblinsAct() {
     if (g.immune) g.immune--;
     const dx = player.x - g.x;
     const dy = player.y - g.y;
+    if (!canSee(g)) { // night only: go to where it last saw you, then wander
+      const going = g.lastSeen && (g.x !== g.lastSeen.x || g.y !== g.lastSeen.y);
+      if (!going || !stepToward(g, g.lastSeen.x, g.lastSeen.y)) {
+        g.lastSeen = null;
+        wander(g);
+      }
+      continue;
+    }
+    g.lastSeen = { x: player.x, y: player.y };
     if (Math.abs(dx) + Math.abs(dy) === 1) {
       if (has('shield') && combatRandom() < SHIELD_BLOCK_CHANCE) {
         blocks++;
@@ -665,19 +737,7 @@ function goblinsAct() {
       }
       continue;
     }
-    // Try the longer axis first, then the other one.
-    const steps = Math.abs(dx) >= Math.abs(dy)
-      ? [[Math.sign(dx), 0], [0, Math.sign(dy)]]
-      : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
-    for (const [sx, sy] of steps) {
-      if (sx === 0 && sy === 0) continue;
-      const nx = g.x + sx;
-      const ny = g.y + sy;
-      if (isWall(nx, ny) || (nx === player.x && ny === player.y) || goblinAt(nx, ny)) continue;
-      g.x = nx;
-      g.y = ny;
-      break;
-    }
+    stepToward(g, player.x, player.y);
   }
   if (blocks) Sound.play('block');
   if (hits) Sound.play('hurt');
@@ -701,6 +761,8 @@ function turn(dx, dy) {
     player.blockKills = 0;
     if (mode === 'daily') recordDaily(false);
     const unlocked = saveBest();
+    track('block_reached', { mode, floor });
+    if (unlocked) track('perk_unlocked', {});
     const healed = Math.min(STAIRS_HEAL, maxHp() - player.hp);
     player.hp += healed;
     newFloor();
@@ -716,7 +778,12 @@ function turn(dx, dy) {
     player.hp = 0;
     dead = true;
     Sound.play('death');
+    track('run_end', {
+      mode, floor, kills: player.kills, turns: player.turns, stars: player.stars,
+      run_seconds: Math.round((Date.now() - runStartedAt) / 1000),
+    });
     if (mode === 'daily') {
+      track('daily_end', { rule: dailyRule.name, floor, kills: player.kills });
       recordDaily(true);
       const d = loadDaily() || { date: todayKey(), floor, kills: player.kills, turns: player.turns };
       say(dailyDoneText(d));
@@ -741,8 +808,10 @@ function toggleSound() {
 
 function tap() {
   if (dead && mode === 'daily') return; // one try: switch back to Endless to play on
-  if (dead) reset();
-  else turn(0, 0);
+  if (dead) {
+    track('retry', { floor });
+    reset();
+  } else turn(0, 0);
 }
 
 // Touch input: a swipe moves one tile, a tap waits (or restarts when dead).

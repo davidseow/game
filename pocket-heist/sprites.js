@@ -22,6 +22,8 @@ const Sprites = (() => {
     K: '#8a8a99', Z: '#3fae4a', O: '#ff9f1c', o: '#ffd27a', P: '#ff5fa2', M: '#c8c8d0',
     // chalk outline
     G: '#e8e8e0',
+    // spotted "!"
+    R: '#ff2a2a',
   };
 
   // Night: only the streets change (neon-lit purple brick, inky asphalt), so
@@ -161,6 +163,16 @@ const Sprites = (() => {
       '.e....e.',
       '........',
       '........',
+      '........',
+      '........',
+      '........',
+    ],
+    alert: [
+      '...RR...',
+      '...RR...',
+      '...RR...',
+      '........',
+      '...RR...',
       '........',
       '........',
       '........',
