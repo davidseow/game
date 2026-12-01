@@ -274,6 +274,7 @@ function hideCard() {
 
 async function copyCard() {
   const got = await Card.copy(cardCanvas, cardRecord);
+  track('share_copy', { result: got });
   cardMsg.textContent = {
     both: 'Copied! Paste it into WhatsApp.',
     image: 'Image copied! Paste it into WhatsApp.',
@@ -389,6 +390,7 @@ function startDaily() {
   recordDaily(false);
   runStartedAt = Date.now();
   track('run_start', { mode: 'daily', best_floor: best });
+  track('daily_start', { rule: dailyRule.name });
   say(`Daily ${todayLabel()} · ${dailyRule.name}: ${dailyRule.desc}. One try. No bail.`);
   render();
 }
@@ -759,6 +761,8 @@ function turn(dx, dy) {
     player.blockKills = 0;
     if (mode === 'daily') recordDaily(false);
     const unlocked = saveBest();
+    track('block_reached', { mode, floor });
+    if (unlocked) track('perk_unlocked', {});
     const healed = Math.min(STAIRS_HEAL, maxHp() - player.hp);
     player.hp += healed;
     newFloor();
@@ -779,6 +783,7 @@ function turn(dx, dy) {
       run_seconds: Math.round((Date.now() - runStartedAt) / 1000),
     });
     if (mode === 'daily') {
+      track('daily_end', { rule: dailyRule.name, floor, kills: player.kills });
       recordDaily(true);
       const d = loadDaily() || { date: todayKey(), floor, kills: player.kills, turns: player.turns };
       say(dailyDoneText(d));
