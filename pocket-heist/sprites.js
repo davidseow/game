@@ -24,6 +24,17 @@ const Sprites = (() => {
     G: '#e8e8e0',
   };
 
+  // Night: only the streets change (neon-lit purple brick, inky asphalt), so
+  // people, cops and loot keep their daytime colours and pop against it.
+  const NIGHT = {
+    W: '#3b1f7a', w: '#5a32b8', v: '#9c3a9e',
+    f: '#12142e', F: '#262b5c',
+  };
+  let palette = PALETTE;
+  function setNight(on) {
+    palette = on ? { ...PALETTE, ...NIGHT } : PALETTE;
+  }
+
   const ART = {
     wall: [
       'wwwvwwwv',
@@ -174,7 +185,7 @@ const Sprites = (() => {
       for (let x = 0; x < TILE; x++) {
         const c = rows[y][x];
         if (c === '.') continue;
-        ctx.fillStyle = flash ? '#ffffff' : PALETTE[c];
+        ctx.fillStyle = flash ? '#ffffff' : palette[c];
         ctx.fillRect(px + x * scale, py + y * scale, scale, scale);
       }
     }
@@ -198,5 +209,5 @@ const Sprites = (() => {
     return urls[name];
   }
 
-  return { TILE, draw, drawAt, url };
+  return { TILE, draw, drawAt, url, setNight };
 })();
