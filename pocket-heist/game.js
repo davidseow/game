@@ -474,6 +474,7 @@ function drawMap(now) {
     Sprites.drawAt(gfx, 'goblin', px, py, now < (g.flashUntil || 0));
     if (dazed) Sprites.drawAt(gfx, 'stars', px, py - 3);
     else if (g.immune) Sprites.drawAt(gfx, 'starsDim', px, py - 3);
+    if (!dazed && isNightRun() && !dead && canSee(g)) Sprites.drawAt(gfx, 'alert', px, py - 5);
   });
   if (dead) {
     Sprites.draw(gfx, 'dead', player.x, player.y);
@@ -643,6 +644,54 @@ function playerAct(dx, dy) {
 
 // Goblins' turn, one at a time: each hits if next to the player (no diagonals),
 // else steps toward them. Goblins never share a tile.
+function isNightRun() {
+  return night && mode === 'endless';
+}
+
+// At night a cop only sees you along its row or column with no wall between.
+// By day every cop always knows where you are.
+function canSee(g) {
+  if (!isNightRun()) return true;
+  if (g.x !== player.x && g.y !== player.y) return false;
+  const sx = Math.sign(player.x - g.x);
+  const sy = Math.sign(player.y - g.y);
+  for (let x = g.x + sx, y = g.y + sy; x !== player.x || y !== player.y; x += sx, y += sy) {
+    if (isWall(x, y)) return false;
+  }
+  return true;
+}
+
+// Step one tile toward (tx, ty), longer axis first. Returns false if blocked.
+function stepToward(g, tx, ty) {
+  const dx = tx - g.x;
+  const dy = ty - g.y;
+  const steps = Math.abs(dx) >= Math.abs(dy)
+    ? [[Math.sign(dx), 0], [0, Math.sign(dy)]]
+    : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
+  for (const [sx, sy] of steps) {
+    if (sx === 0 && sy === 0) continue;
+    const nx = g.x + sx;
+    const ny = g.y + sy;
+    if (isWall(nx, ny) || (nx === player.x && ny === player.y) || goblinAt(nx, ny)) continue;
+    g.x = nx;
+    g.y = ny;
+    return true;
+  }
+  return false;
+}
+
+function wander(g) {
+  const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([sx, sy]) => {
+    const nx = g.x + sx;
+    const ny = g.y + sy;
+    return !isWall(nx, ny) && !(nx === player.x && ny === player.y) && !goblinAt(nx, ny);
+  });
+  if (!open.length) return;
+  const [sx, sy] = open[Math.floor(combatRandom() * open.length)];
+  g.x += sx;
+  g.y += sy;
+}
+
 function goblinsAct() {
   let hits = 0;
   let blocks = 0;
@@ -655,6 +704,15 @@ function goblinsAct() {
     if (g.immune) g.immune--;
     const dx = player.x - g.x;
     const dy = player.y - g.y;
+    if (!canSee(g)) { // night only: go to where it last saw you, then wander
+      const going = g.lastSeen && (g.x !== g.lastSeen.x || g.y !== g.lastSeen.y);
+      if (!going || !stepToward(g, g.lastSeen.x, g.lastSeen.y)) {
+        g.lastSeen = null;
+        wander(g);
+      }
+      continue;
+    }
+    g.lastSeen = { x: player.x, y: player.y };
     if (Math.abs(dx) + Math.abs(dy) === 1) {
       if (has('shield') && combatRandom() < SHIELD_BLOCK_CHANCE) {
         blocks++;
@@ -665,19 +723,7 @@ function goblinsAct() {
       }
       continue;
     }
-    // Try the longer axis first, then the other one.
-    const steps = Math.abs(dx) >= Math.abs(dy)
-      ? [[Math.sign(dx), 0], [0, Math.sign(dy)]]
-      : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
-    for (const [sx, sy] of steps) {
-      if (sx === 0 && sy === 0) continue;
-      const nx = g.x + sx;
-      const ny = g.y + sy;
-      if (isWall(nx, ny) || (nx === player.x && ny === player.y) || goblinAt(nx, ny)) continue;
-      g.x = nx;
-      g.y = ny;
-      break;
-    }
+    stepToward(g, player.x, player.y);
   }
   if (blocks) Sound.play('block');
   if (hits) Sound.play('hurt');
