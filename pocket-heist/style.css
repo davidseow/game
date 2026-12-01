@@ -79,7 +79,7 @@ h1 {
 
 #hp {
   margin: 0;
-  font-size: 15px;
+  font-size: clamp(12px, 3.9vw, 15px); /* shrinks to stay on one line on small phones */
   color: #7fd47f;
 }
 

@@ -7,6 +7,10 @@ const STAIRS_MIN_STEPS = 4;
 const GOBLIN_MIN_STEPS = 3;
 const FLOORS_PER_GOBLIN = 3; // 1 goblin on floors 1-3, 2 on 4-6, 3 from floor 7
 const MAX_GOBLINS = 3;
+// Wanted stars: +1 per KO, -1 for a block cleared with no KOs. At
+// STARS_FOR_COP or more, the next block gets +1 cop (never past MAX_GOBLINS).
+const MAX_STARS = 5;
+const STARS_FOR_COP = 3;
 const STAIRS_HEAL = 3;
 const BEST_KEY = 'pocket-heist.bestFloor';
 const BASE_MAX_HP = 10;
@@ -56,6 +60,20 @@ let mode = 'endless';
 const stashed = { endless: null, daily: null };
 let floorRandom = Math.random; // map layout, goblins, relics
 let dailyRule = NO_RULE; // fixed when the daily starts
+
+// Night: 7pm to 6am on the phone's clock, Endless only, checked as each block
+// loads. ?time=night or ?time=day on the URL forces it for testing.
+const NIGHT_FROM = 19;
+const NIGHT_UNTIL = 6;
+const TIME_OVERRIDE = new URLSearchParams(location.search).get('time');
+let night = false;
+
+function isNightNow() {
+  if (TIME_OVERRIDE === 'night') return true;
+  if (TIME_OVERRIDE === 'day') return false;
+  const h = new Date().getHours();
+  return h >= NIGHT_FROM || h < NIGHT_UNTIL;
+}
 
 function rule() {
   return mode === 'daily' ? dailyRule : NO_RULE;
@@ -281,6 +299,7 @@ function distances(m, sx, sy) {
 // Build a random floor. Retry until every open tile connects and
 // the stairs and goblins can sit far enough from the player.
 function newFloor() {
+  if (mode === 'endless') night = isNightNow(); // Daily keeps Endless's value untouched
   floorRandom = mode === 'daily' ? seeded(`${todayKey()}:floor:${floor}`) : Math.random;
   for (;;) {
     const m = [];
@@ -309,7 +328,8 @@ function newFloor() {
     const stairs = pick(stairsSpots);
     const goblinSpots = open.filter((t) =>
       dist[t.y][t.x] >= GOBLIN_MIN_STEPS && !(t.x === stairs.x && t.y === stairs.y));
-    const count = Math.min(Math.ceil(floor / FLOORS_PER_GOBLIN), MAX_GOBLINS) + (rule().extraGoblins || 0);
+    const heat = player.stars >= STARS_FOR_COP ? 1 : 0;
+    const count = Math.min(Math.ceil(floor / FLOORS_PER_GOBLIN) + heat, MAX_GOBLINS) + (rule().extraGoblins || 0);
     if (goblinSpots.length < count) continue;
     goblins = [];
     for (let i = 0; i < count; i++) {
@@ -335,7 +355,7 @@ function newFloor() {
 function reset() {
   // Max HP is fixed for the whole run, from the best floor at run start.
   const baseMax = BASE_MAX_HP + (best >= HP_PERK_FLOOR ? HP_PERK_BONUS : 0);
-  player = { x: 0, y: 0, hp: 0, baseMax, kills: 0, turns: 0 };
+  player = { x: 0, y: 0, hp: 0, baseMax, kills: 0, turns: 0, stars: 0, blockKills: 0 };
   player.hp = maxHp();
   floor = 1;
   dead = false;
@@ -351,7 +371,7 @@ function startDaily() {
   relics = Array.from({ length: RELIC_SLOTS }, (_, i) => start[i] || null);
   earKills = 0;
   const hp = dailyRule.playerHp || BASE_MAX_HP;
-  player = { x: 0, y: 0, hp, baseMax: hp, kills: 0, turns: 0 };
+  player = { x: 0, y: 0, hp, baseMax: hp, kills: 0, turns: 0, stars: 0, blockKills: 0 };
   floor = 1;
   dead = false;
   combatRandom = seeded(`${todayKey()}:combat`);
@@ -433,6 +453,7 @@ function unitPixel(u, now, phase, bob = true) {
 }
 
 function drawMap(now) {
+  Sprites.setNight(night && mode === 'endless');
   gfx.clearRect(0, 0, gridEl.width, gridEl.height);
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
@@ -453,6 +474,7 @@ function drawMap(now) {
     Sprites.drawAt(gfx, 'goblin', px, py, now < (g.flashUntil || 0));
     if (dazed) Sprites.drawAt(gfx, 'stars', px, py - 3);
     else if (g.immune) Sprites.drawAt(gfx, 'starsDim', px, py - 3);
+    if (!dazed && isNightRun() && !dead && canSee(g)) Sprites.drawAt(gfx, 'alert', px, py - 5);
   });
   if (dead) {
     Sprites.draw(gfx, 'dead', player.x, player.y);
@@ -468,9 +490,10 @@ function frame(now) {
 }
 
 function render() {
+  const stars = player.stars ? ` · ⭐${player.stars}` : '';
   hpEl.textContent = mode === 'daily'
-    ? `Daily ${todayLabel()} · HP ${player.hp}/${maxHp()} · Block ${floor}`
-    : `HP ${player.hp}/${maxHp()} · Block ${floor} · Best ${best}`;
+    ? `Daily ${todayLabel()} · HP ${player.hp}/${maxHp()}${stars} · Block ${floor}`
+    : `${night && mode === 'endless' ? '🌙 ' : ''}HP ${player.hp}/${maxHp()}${stars} · Block ${floor} · Best ${best}`;
   ruleEl.hidden = mode !== 'daily';
   ruleEl.textContent = mode === 'daily' ? `${dailyRule.name}: ${dailyRule.desc}` : '';
   for (const b of modesEl.querySelectorAll('.mode')) {
@@ -548,6 +571,11 @@ function onKill() {
   player.kills++;
   Sound.play('kill');
   const parts = ['The mall cop faints dramatically.'];
+  player.blockKills++;
+  if (player.stars < MAX_STARS) {
+    player.stars++;
+    parts.push(`Wanted level up! ${'⭐'.repeat(player.stars)}`);
+  }
   if (has('ear')) {
     const before = earBonus();
     earKills++;
@@ -616,6 +644,54 @@ function playerAct(dx, dy) {
 
 // Goblins' turn, one at a time: each hits if next to the player (no diagonals),
 // else steps toward them. Goblins never share a tile.
+function isNightRun() {
+  return night && mode === 'endless';
+}
+
+// At night a cop only sees you along its row or column with no wall between.
+// By day every cop always knows where you are.
+function canSee(g) {
+  if (!isNightRun()) return true;
+  if (g.x !== player.x && g.y !== player.y) return false;
+  const sx = Math.sign(player.x - g.x);
+  const sy = Math.sign(player.y - g.y);
+  for (let x = g.x + sx, y = g.y + sy; x !== player.x || y !== player.y; x += sx, y += sy) {
+    if (isWall(x, y)) return false;
+  }
+  return true;
+}
+
+// Step one tile toward (tx, ty), longer axis first. Returns false if blocked.
+function stepToward(g, tx, ty) {
+  const dx = tx - g.x;
+  const dy = ty - g.y;
+  const steps = Math.abs(dx) >= Math.abs(dy)
+    ? [[Math.sign(dx), 0], [0, Math.sign(dy)]]
+    : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
+  for (const [sx, sy] of steps) {
+    if (sx === 0 && sy === 0) continue;
+    const nx = g.x + sx;
+    const ny = g.y + sy;
+    if (isWall(nx, ny) || (nx === player.x && ny === player.y) || goblinAt(nx, ny)) continue;
+    g.x = nx;
+    g.y = ny;
+    return true;
+  }
+  return false;
+}
+
+function wander(g) {
+  const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([sx, sy]) => {
+    const nx = g.x + sx;
+    const ny = g.y + sy;
+    return !isWall(nx, ny) && !(nx === player.x && ny === player.y) && !goblinAt(nx, ny);
+  });
+  if (!open.length) return;
+  const [sx, sy] = open[Math.floor(combatRandom() * open.length)];
+  g.x += sx;
+  g.y += sy;
+}
+
 function goblinsAct() {
   let hits = 0;
   let blocks = 0;
@@ -628,6 +704,15 @@ function goblinsAct() {
     if (g.immune) g.immune--;
     const dx = player.x - g.x;
     const dy = player.y - g.y;
+    if (!canSee(g)) { // night only: go to where it last saw you, then wander
+      const going = g.lastSeen && (g.x !== g.lastSeen.x || g.y !== g.lastSeen.y);
+      if (!going || !stepToward(g, g.lastSeen.x, g.lastSeen.y)) {
+        g.lastSeen = null;
+        wander(g);
+      }
+      continue;
+    }
+    g.lastSeen = { x: player.x, y: player.y };
     if (Math.abs(dx) + Math.abs(dy) === 1) {
       if (has('shield') && combatRandom() < SHIELD_BLOCK_CHANCE) {
         blocks++;
@@ -638,19 +723,7 @@ function goblinsAct() {
       }
       continue;
     }
-    // Try the longer axis first, then the other one.
-    const steps = Math.abs(dx) >= Math.abs(dy)
-      ? [[Math.sign(dx), 0], [0, Math.sign(dy)]]
-      : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
-    for (const [sx, sy] of steps) {
-      if (sx === 0 && sy === 0) continue;
-      const nx = g.x + sx;
-      const ny = g.y + sy;
-      if (isWall(nx, ny) || (nx === player.x && ny === player.y) || goblinAt(nx, ny)) continue;
-      g.x = nx;
-      g.y = ny;
-      break;
-    }
+    stepToward(g, player.x, player.y);
   }
   if (blocks) Sound.play('block');
   if (hits) Sound.play('hurt');
@@ -669,6 +742,9 @@ function turn(dx, dy) {
   player.turns++;
   if (map[player.y][player.x] === '>') {
     floor++;
+    const cooled = player.blockKills === 0 && player.stars > 0;
+    if (cooled) player.stars--;
+    player.blockKills = 0;
     if (mode === 'daily') recordDaily(false);
     const unlocked = saveBest();
     const healed = Math.min(STAIRS_HEAL, maxHp() - player.hp);
@@ -676,7 +752,8 @@ function turn(dx, dy) {
     newFloor();
     Sound.play('stairs');
     say(`You floor it to Block ${floor}.` + (healed ? ` (+${healed} HP)` : '')
-      + (unlocked ? ` Street cred unlocked: +${HP_PERK_BONUS} max HP from your next run!` : ''));
+      + (unlocked ? ` Street cred unlocked: +${HP_PERK_BONUS} max HP from your next run!` : '')
+      + (cooled ? ' The heat dies down (−⭐).' : ''));
     render();
     return;
   }
