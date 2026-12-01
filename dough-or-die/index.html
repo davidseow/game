@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2a1610">
+  <title>Dough or Die</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <section id="arena">
+      <div id="enemy-box">
+        <div class="name">Burnt Crust</div>
+        <div class="bar"><div id="enemy-hp"></div></div>
+        <div id="enemy-hp-text"></div>
+        <div id="enemy">🍞</div>
+        <div class="bar small"><div id="windup"></div></div>
+      </div>
+
+      <div id="player-box">
+        <div id="pizza">🍕</div>
+        <div id="knight">🧑‍🍳</div>
+        <div id="hearts"></div>
+      </div>
+    </section>
+
+    <section id="pad" aria-label="Spin pad: draw circles, lift to fling">
+      <div class="ring"></div>
+      <div id="loops">Draw circles</div>
+    </section>
+  </main>
+
+  <div id="popups" aria-hidden="true"></div>
+
+  <div id="overlay" hidden>
+    <div class="card">
+      <h1 id="end-title"></h1>
+      <p class="hint">Tap to play again</p>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
