@@ -61,7 +61,6 @@ let dailyRule = NO_RULE; // fixed when the daily starts
 // loads. ?time=night or ?time=day on the URL forces it for testing.
 const NIGHT_FROM = 19;
 const NIGHT_UNTIL = 6;
-const NIGHT_TINT = 'rgba(10, 20, 70, 0.45)';
 const TIME_OVERRIDE = new URLSearchParams(location.search).get('time');
 let night = false;
 
@@ -449,6 +448,7 @@ function unitPixel(u, now, phase, bob = true) {
 }
 
 function drawMap(now) {
+  Sprites.setNight(night && mode === 'endless');
   gfx.clearRect(0, 0, gridEl.width, gridEl.height);
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
@@ -475,10 +475,6 @@ function drawMap(now) {
   } else {
     const [px, py] = unitPixel(player, now, 0);
     Sprites.drawAt(gfx, 'player', px, py, now < (player.flashUntil || 0));
-  }
-  if (night && mode === 'endless') {
-    gfx.fillStyle = NIGHT_TINT;
-    gfx.fillRect(0, 0, gridEl.width, gridEl.height);
   }
 }
 
