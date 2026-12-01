@@ -49,6 +49,14 @@ let map, player, goblins, items, dead, floor;
 // Birthday surprise for one friend: ?for=den on the URL.
 const FOR_DEN = (new URLSearchParams(location.search).get('for') || '').toLowerCase() === 'den';
 const bdayEl = document.getElementById('bday');
+
+// Analytics: a no-op if the GA tag is blocked or offline.
+function track(name, params) {
+  if (typeof gtag === 'function') gtag('event', name, params);
+}
+if (typeof gtag === 'function') gtag('set', 'user_properties', { is_den: FOR_DEN ? 'yes' : 'no' });
+let runStartedAt = 0; // ms, for run_end's run time
+
 let best = loadBest();
 let relics = loadRelics(); // carried relic ids per slot, or null
 let earKills = loadEarKills(); // kills while carrying the Goblin Ear
@@ -360,6 +368,8 @@ function reset() {
   floor = 1;
   dead = false;
   newFloor();
+  runStartedAt = Date.now();
+  track('run_start', { mode: 'endless', best_floor: best });
   say(loadDaily() ? '' : "Today's Daily heist is ready.");
   render();
 }
@@ -377,6 +387,8 @@ function startDaily() {
   combatRandom = seeded(`${todayKey()}:combat`);
   newFloor();
   recordDaily(false);
+  runStartedAt = Date.now();
+  track('run_start', { mode: 'daily', best_floor: best });
   say(`Daily ${todayLabel()} · ${dailyRule.name}: ${dailyRule.desc}. One try. No bail.`);
   render();
 }
@@ -762,6 +774,10 @@ function turn(dx, dy) {
     player.hp = 0;
     dead = true;
     Sound.play('death');
+    track('run_end', {
+      mode, floor, kills: player.kills, turns: player.turns, stars: player.stars,
+      run_seconds: Math.round((Date.now() - runStartedAt) / 1000),
+    });
     if (mode === 'daily') {
       recordDaily(true);
       const d = loadDaily() || { date: todayKey(), floor, kills: player.kills, turns: player.turns };
@@ -787,8 +803,10 @@ function toggleSound() {
 
 function tap() {
   if (dead && mode === 'daily') return; // one try: switch back to Endless to play on
-  if (dead) reset();
-  else turn(0, 0);
+  if (dead) {
+    track('retry', { floor });
+    reset();
+  } else turn(0, 0);
 }
 
 // Touch input: a swipe moves one tile, a tap waits (or restarts when dead).
