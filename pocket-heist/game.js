@@ -64,7 +64,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-11';
+const APP_VERSION = 'heist-12';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -82,6 +82,7 @@ function nextRunIndex() {
 }
 if (typeof gtag === 'function') gtag('set', 'user_properties', { is_den: FOR_DEN ? 'yes' : 'no' });
 let runStartedAt = 0; // ms, for run_end's run time
+let teased = false; // night tease shown this visit
 let bestAtStart = 1; // Endless best when this run began, for run_end's new_best
 
 let best = loadBest();
@@ -498,7 +499,11 @@ function reset() {
   runStartedAt = Date.now();
   bestAtStart = best;
   track('run_start', { mode: 'endless', best_floor: best, run_index: nextRunIndex() });
-  say(hasUnlock('starter') ? giveStarterLoot() : (loadDaily() ? '' : "Today's Daily heist is ready."));
+  const first = hasUnlock('starter') ? giveStarterLoot() : (loadDaily() ? '' : "Today's Daily heist is ready.");
+  // Once per visit, by day: tease night mode so people know to come back.
+  const tease = !teased && !night ? ' Night heists open at 7pm: cops only spot you in a straight line.' : '';
+  teased = true;
+  say((first + tease).trim());
   render();
 }
 
