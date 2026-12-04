@@ -50,12 +50,27 @@ let map, player, goblins, items, dead, floor;
 const FOR_DEN = (new URLSearchParams(location.search).get('for') || '').toLowerCase() === 'den';
 const bdayEl = document.getElementById('bday');
 
-// Analytics: a no-op if the GA tag is blocked or offline.
+// Analytics: a no-op if the GA tag is blocked or offline. Every event carries
+// APP_VERSION, so a slice can be compared with the one before. Bump it each slice.
+const APP_VERSION = 'heist-7';
+const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
-  if (typeof gtag === 'function') gtag('event', name, params);
+  if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
+}
+
+// Counts this run and returns its number (1 = first run on this phone).
+function nextRunIndex() {
+  try {
+    const n = (parseInt(localStorage.getItem(RUNS_KEY), 10) || 0) + 1;
+    localStorage.setItem(RUNS_KEY, String(n));
+    return n;
+  } catch {
+    return 0; // storage unavailable
+  }
 }
 if (typeof gtag === 'function') gtag('set', 'user_properties', { is_den: FOR_DEN ? 'yes' : 'no' });
 let runStartedAt = 0; // ms, for run_end's run time
+let bestAtStart = 1; // Endless best when this run began, for run_end's new_best
 
 let best = loadBest();
 let relics = loadRelics(); // carried relic ids per slot, or null
@@ -370,7 +385,8 @@ function reset() {
   dead = false;
   newFloor();
   runStartedAt = Date.now();
-  track('run_start', { mode: 'endless', best_floor: best });
+  bestAtStart = best;
+  track('run_start', { mode: 'endless', best_floor: best, run_index: nextRunIndex() });
   say(loadDaily() ? '' : "Today's Daily heist is ready.");
   render();
 }
@@ -389,7 +405,7 @@ function startDaily() {
   newFloor();
   recordDaily(false);
   runStartedAt = Date.now();
-  track('run_start', { mode: 'daily', best_floor: best });
+  track('run_start', { mode: 'daily', best_floor: best, run_index: nextRunIndex() });
   track('daily_start', { rule: dailyRule.name });
   say(`Daily ${todayLabel()} · ${dailyRule.name}: ${dailyRule.desc}. One try. No bail.`);
   render();
@@ -781,6 +797,7 @@ function turn(dx, dy) {
     track('run_end', {
       mode, floor, kills: player.kills, turns: player.turns, stars: player.stars,
       run_seconds: Math.round((Date.now() - runStartedAt) / 1000),
+      new_best: mode === 'endless' && floor > bestAtStart ? 'yes' : 'no',
     });
     if (mode === 'daily') {
       track('daily_end', { rule: dailyRule.name, floor, kills: player.kills });
