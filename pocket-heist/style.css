@@ -183,11 +183,25 @@ h1 {
   font-size: 14px;
 }
 
-.card-buttons .card-copy {
+.card-buttons .card-copy,
+.card.endless #card-close {
   background: #ffd34d;
   border-color: #ffd34d;
   color: #111;
   font-weight: 700;
+}
+
+/* Endless bust card: "Post bail" is the main button, first in the row. */
+.card.endless #card-close {
+  order: -1;
+  padding: 12px 28px;
+}
+
+.card.endless .card-copy {
+  background: #1c1c1c;
+  border-color: #555;
+  color: #ddd;
+  font-weight: normal;
 }
 
 .rule {

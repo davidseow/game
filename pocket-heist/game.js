@@ -50,12 +50,28 @@ let map, player, goblins, items, dead, floor;
 const FOR_DEN = (new URLSearchParams(location.search).get('for') || '').toLowerCase() === 'den';
 const bdayEl = document.getElementById('bday');
 
-// Analytics: a no-op if the GA tag is blocked or offline.
+// Analytics: a no-op if the GA tag is blocked or offline. Every event carries
+// APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
+// along with the ?v= on the script and CSS links in index.html (stops stale caches).
+const APP_VERSION = 'heist-8';
+const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
-  if (typeof gtag === 'function') gtag('event', name, params);
+  if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
+}
+
+// Counts this run and returns its number (1 = first run on this phone).
+function nextRunIndex() {
+  try {
+    const n = (parseInt(localStorage.getItem(RUNS_KEY), 10) || 0) + 1;
+    localStorage.setItem(RUNS_KEY, String(n));
+    return n;
+  } catch {
+    return 0; // storage unavailable
+  }
 }
 if (typeof gtag === 'function') gtag('set', 'user_properties', { is_den: FOR_DEN ? 'yes' : 'no' });
 let runStartedAt = 0; // ms, for run_end's run time
+let bestAtStart = 1; // Endless best when this run began, for run_end's new_best
 
 let best = loadBest();
 let relics = loadRelics(); // carried relic ids per slot, or null
@@ -113,6 +129,8 @@ const ruleEl = document.getElementById('rule');
 const cardEl = document.getElementById('card');
 const cardImg = document.getElementById('card-img');
 const cardMsg = document.getElementById('card-msg');
+const cardCloseEl = document.getElementById('card-close');
+const BUST_CARD_MS = 600; // let the chalk outline show before the card
 let cardCanvas = null;
 let cardRecord = null;
 
@@ -247,13 +265,18 @@ function saveDaily(d) {
 // Record daily progress after every floor, so leaving mid-run still counts.
 // The map snapshot and relics are kept for the result card.
 function recordDaily(done) {
-  saveDaily({
-    date: todayKey(), floor, kills: player.kills, turns: player.turns, done, rule: dailyRule.name,
+  saveDaily({ date: todayKey(), done, rule: dailyRule.name, ...snapshot() });
+}
+
+// What a result card needs: the run's numbers and the block where it ended.
+function snapshot() {
+  return {
+    floor, kills: player.kills, turns: player.turns,
     relics: relics.filter(Boolean),
     map: map.map((row) => row.join('')),
     goblins: goblins.map((g) => [g.x, g.y]),
     at: [player.x, player.y],
-  });
+  };
 }
 
 // A plain room, for results saved before cards existed.
@@ -264,17 +287,32 @@ function showCard(d) {
   cardCanvas = Card.draw(cardRecord);
   cardImg.src = cardCanvas.toDataURL('image/png');
   cardMsg.textContent = 'Long-press the card to save it, or copy it below.';
+  const endless = Boolean(d.endless);
+  cardEl.classList.toggle('endless', endless);
+  cardCloseEl.textContent = endless ? 'Post bail' : 'Back to Endless';
   cardEl.hidden = false;
 }
 
+// Endless bust card: how this run did against the best before it.
+function showBustCard() {
+  const newBest = floor > bestAtStart;
+  if (newBest) Sound.play('stairs'); // fanfare
+  showCard({ ...snapshot(), endless: true, best: bestAtStart, newBest, seed: `${Date.now()}` });
+}
+
+// Closing the card: Daily goes back to Endless; an Endless bust posts bail.
 function hideCard() {
   cardEl.hidden = true;
   if (mode === 'daily') switchMode('endless');
+  else if (dead && cardRecord.endless) {
+    track('retry', { floor });
+    reset();
+  }
 }
 
 async function copyCard() {
   const got = await Card.copy(cardCanvas, cardRecord);
-  track('share_copy', { result: got });
+  track('share_copy', { result: got, mode });
   cardMsg.textContent = {
     both: 'Copied! Paste it into WhatsApp.',
     image: 'Image copied! Paste it into WhatsApp.',
@@ -370,7 +408,8 @@ function reset() {
   dead = false;
   newFloor();
   runStartedAt = Date.now();
-  track('run_start', { mode: 'endless', best_floor: best });
+  bestAtStart = best;
+  track('run_start', { mode: 'endless', best_floor: best, run_index: nextRunIndex() });
   say(loadDaily() ? '' : "Today's Daily heist is ready.");
   render();
 }
@@ -389,7 +428,7 @@ function startDaily() {
   newFloor();
   recordDaily(false);
   runStartedAt = Date.now();
-  track('run_start', { mode: 'daily', best_floor: best });
+  track('run_start', { mode: 'daily', best_floor: best, run_index: nextRunIndex() });
   track('daily_start', { rule: dailyRule.name });
   say(`Daily ${todayLabel()} · ${dailyRule.name}: ${dailyRule.desc}. One try. No bail.`);
   render();
@@ -781,6 +820,7 @@ function turn(dx, dy) {
     track('run_end', {
       mode, floor, kills: player.kills, turns: player.turns, stars: player.stars,
       run_seconds: Math.round((Date.now() - runStartedAt) / 1000),
+      new_best: mode === 'endless' && floor > bestAtStart ? 'yes' : 'no',
     });
     if (mode === 'daily') {
       track('daily_end', { rule: dailyRule.name, floor, kills: player.kills });
@@ -789,7 +829,11 @@ function turn(dx, dy) {
       say(dailyDoneText(d));
       showCard(d);
     } else {
-      say(FOR_DEN ? 'BUSTED on your birthday, Den? Tap to post bail. Birthday boy discount.' : 'BUSTED. Tap to post bail.');
+      say(FOR_DEN ? 'BUSTED on your birthday, Den? Post bail. Birthday boy discount.' : 'BUSTED.');
+      const run = player;
+      setTimeout(() => { // only if still looking at this same dead run
+        if (mode === 'endless' && player === run && cardEl.hidden) showBustCard();
+      }, BUST_CARD_MS);
     }
   } else {
     say([mine, theirs].filter(Boolean).join(' '));
@@ -808,10 +852,8 @@ function toggleSound() {
 
 function tap() {
   if (dead && mode === 'daily') return; // one try: switch back to Endless to play on
-  if (dead) {
-    track('retry', { floor });
-    reset();
-  } else turn(0, 0);
+  if (dead) showBustCard(); // retry is the card's "Post bail" button
+  else turn(0, 0);
 }
 
 // Touch input: a swipe moves one tile, a tap waits (or restarts when dead).
@@ -865,7 +907,7 @@ const KEYS = {
 };
 document.addEventListener('keydown', (e) => {
   if (!cardEl.hidden) {
-    if (e.key === 'Escape') hideCard();
+    if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') hideCard();
     if (e.key === 'c') copyCard();
     return;
   }
