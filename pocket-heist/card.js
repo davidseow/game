@@ -165,7 +165,7 @@ const Card = (() => {
     };
     stat('stairs', String(r.floor), 'BLOCK', 260);
     stat('goblin', String(r.kills), r.kills === 1 ? 'KO' : 'KOS', 380);
-    stat('player', String(r.turns), 'TURNS', 500);
+    stat(r.sprite || 'player', String(r.turns), 'TURNS', 500);
     const held = (r.relics || []).filter(Boolean);
     if (held.length) {
       held.forEach((id, i) => Sprites.drawAt(ctx, id, COL_X + i * 88, 625, false, 8));

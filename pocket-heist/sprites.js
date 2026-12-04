@@ -24,6 +24,8 @@ const Sprites = (() => {
     G: '#e8e8e0',
     // spotted "!"
     R: '#ff2a2a',
+    // gold cap (unlock)
+    Y: '#ffc21a',
   };
 
   // Night: only the streets change (neon-lit purple brick, inky asphalt), so
@@ -188,6 +190,9 @@ const Sprites = (() => {
       '........',
     ],
   };
+
+  // Florida Man with the gold cap: the same art, cap recoloured.
+  ART.playerGold = ART.player.map((row) => row.replaceAll('C', 'Y'));
 
   // Draw one sprite with its top-left at pixel (px, py). `flash` draws it all white.
   // `scale` makes each art pixel a scale×scale block (used by the result card).

@@ -72,6 +72,14 @@ h1 {
   font-size: 14px;
 }
 
+/* Three slots: share the row so they fit a narrow phone. */
+#relics.three .slot {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 6px;
+  font-size: 12px;
+}
+
 .slot.empty {
   color: #666;
   border-style: dashed;
