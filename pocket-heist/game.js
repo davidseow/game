@@ -35,6 +35,7 @@ const RELIC_SLOTS = 2;
 const RELIC_CHANCE = 1 / 3; // chance a floor has a relic on it
 const SHIELD_BLOCK_CHANCE = 0.25;
 const STUN_IMMUNE_TURNS = 2; // after a stun wears off, no new stun for this many goblin turns
+const STUCK_TURNS = 3; // day cop blocked this many turns in a row finds a way round
 const STUN_STARS_MS = 700; // how long the yellow stun stars show after a slam
 
 // Daily rules: one twist per weekday (0 = Sunday). Endless uses NO_RULE.
@@ -64,7 +65,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-12';
+const APP_VERSION = 'heist-13';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -468,7 +469,7 @@ function newFloor() {
     goblins = [];
     for (let i = 0; i < count; i++) {
       const g = goblinSpots.splice(rand(goblinSpots.length), 1)[0];
-      goblins.push({ x: g.x, y: g.y, hp: rule().goblinHp || 3 });
+      goblins.push({ x: g.x, y: g.y, hp: rule().goblinHp || 3, stuck: 0 });
     }
     items = [];
     cracks = new Set();
@@ -824,8 +825,15 @@ function canSee(g) {
   return true;
 }
 
-// Step one tile toward (tx, ty), longer axis first. Returns false if blocked.
+// Step one tile toward (tx, ty). Returns false if blocked.
+// Night: a shortest walking path, so walls can't trap a cop.
+// Day: straight at you, longer axis first (easier to dodge). A day cop stuck
+// for STUCK_TURNS in a row switches to the shortest path (see goblinsAct).
 function stepToward(g, tx, ty) {
+  return isNightRun() ? pathStep(g, tx, ty) : straightStep(g, tx, ty);
+}
+
+function straightStep(g, tx, ty) {
   const dx = tx - g.x;
   const dy = ty - g.y;
   const steps = Math.abs(dx) >= Math.abs(dy)
@@ -836,6 +844,31 @@ function stepToward(g, tx, ty) {
     const nx = g.x + sx;
     const ny = g.y + sy;
     if (isWall(nx, ny) || (nx === player.x && ny === player.y) || goblinAt(nx, ny)) continue;
+    g.x = nx;
+    g.y = ny;
+    return true;
+  }
+  return false;
+}
+
+// Shortest-path step. Ties go to the longer axis first. Returns false if no
+// closer tile is free (e.g. another cop is in the way: it waits).
+function pathStep(g, tx, ty) {
+  const dist = distances(map, tx, ty);
+  const here = dist[g.y][g.x];
+  if (here <= 0) return false; // already there, or no path
+  const sx0 = Math.sign(tx - g.x) || 1;
+  const sy0 = Math.sign(ty - g.y) || 1;
+  const across = [[sx0, 0], [-sx0, 0]];
+  const down = [[0, sy0], [0, -sy0]];
+  // Toward the target on the longer axis, then the shorter, then the detours.
+  const [a, b] = Math.abs(tx - g.x) >= Math.abs(ty - g.y) ? [across, down] : [down, across];
+  const steps = [a[0], b[0], a[1], b[1]];
+  for (const [sx, sy] of steps) {
+    const nx = g.x + sx;
+    const ny = g.y + sy;
+    if (isWall(nx, ny) || dist[ny][nx] !== here - 1) continue;
+    if ((nx === player.x && ny === player.y) || goblinAt(nx, ny)) continue;
     g.x = nx;
     g.y = ny;
     return true;
@@ -877,6 +910,7 @@ function goblinsAct() {
     }
     g.lastSeen = { x: player.x, y: player.y };
     if (Math.abs(dx) + Math.abs(dy) === 1) {
+      g.stuck = 0; // reached you: back to walking straight next time
       if (has('shield') && combatRandom() < SHIELD_BLOCK_CHANCE) {
         blocks++;
       } else {
@@ -886,7 +920,11 @@ function goblinsAct() {
       }
       continue;
     }
-    stepToward(g, player.x, player.y);
+    // Day: once stuck STUCK_TURNS in a row, a cop keeps to the shortest path
+    // until it reaches you (switching back would walk it into the same corner).
+    if (g.stuck >= STUCK_TURNS) pathStep(g, player.x, player.y);
+    else if (!stepToward(g, player.x, player.y)) g.stuck++;
+    else g.stuck = 0;
   }
   if (blocks) Sound.play('block');
   if (hits) Sound.play('hurt');
