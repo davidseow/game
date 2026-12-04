@@ -22,6 +22,8 @@ const UNLOCKS = [
   { block: 5, id: 'hp', desc: `+${HP_PERK_BONUS} max HP`, short: 'MORE HP' },
   { block: 8, id: 'starter', desc: 'a free piece of loot at the start of every run', short: 'FREE STARTER LOOT' },
   { block: 11, id: 'carHeal', desc: `getaway cars heal ${BIG_CAR_HEAL} HP`, short: 'BIGGER CAR HEAL' },
+  { block: 14, id: 'slot3', desc: 'a 3rd loot slot', short: '3RD LOOT SLOT' },
+  { block: 18, id: 'gold', desc: 'a gold cap', short: 'GOLD CAP' },
 ];
 // ?best=12 pretends your best is 12 for unlocks only (testing; never saved).
 const TEST_BEST = parseInt(new URLSearchParams(location.search).get('best'), 10) || 0;
@@ -62,7 +64,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-9';
+const APP_VERSION = 'heist-10';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -83,6 +85,7 @@ let runStartedAt = 0; // ms, for run_end's run time
 let bestAtStart = 1; // Endless best when this run began, for run_end's new_best
 
 let best = loadBest();
+let hiddenRelics = []; // saved loot beyond the slots you have (see fitSlots)
 let relics = loadRelics(); // carried relic ids per slot, or null
 let earKills = loadEarKills(); // kills while carrying the Goblin Ear
 let cracks; // set of "x,y" walls cracked by the Pick on this floor
@@ -158,6 +161,11 @@ function perkBest() {
   return TEST_BEST || best;
 }
 
+// Florida Man's look: the gold cap once earned (Endless only).
+function playerSprite() {
+  return hasUnlock('gold') ? 'playerGold' : 'player';
+}
+
 function hasUnlock(id) {
   return mode === 'endless' && perkBest() >= UNLOCKS.find((u) => u.id === id).block;
 }
@@ -180,23 +188,35 @@ function saveBest() {
   return unlocked;
 }
 
+// Endless loot slots: 3 once your best earns it, else 2. (Daily is always 2.)
+function slotCount() {
+  return perkBest() >= UNLOCKS.find((u) => u.id === 'slot3').block ? 3 : 2;
+}
+
 // Carried relics live in localStorage, kept through death until dropped.
+// Loot saved beyond the current slot count is kept aside in hiddenRelics.
 function loadRelics() {
+  let saved = [];
   try {
-    const saved = JSON.parse(localStorage.getItem(RELICS_KEY));
-    if (Array.isArray(saved)) {
-      return Array.from({ length: RELIC_SLOTS }, (_, i) => (RELICS[saved[i]] ? saved[i] : null));
-    }
+    const s = JSON.parse(localStorage.getItem(RELICS_KEY));
+    if (Array.isArray(s)) saved = s.map((id) => (RELICS[id] ? id : null));
   } catch {
     // fall through: storage unavailable or bad data
   }
-  return Array(RELIC_SLOTS).fill(null);
+  return fitSlots(saved);
+}
+
+// Spread loot over slotCount() slots; anything past them goes to hiddenRelics.
+function fitSlots(list) {
+  const n = slotCount();
+  hiddenRelics = list.slice(n).filter(Boolean);
+  return Array.from({ length: n }, (_, i) => list[i] || null);
 }
 
 function saveRelics() {
   if (mode !== 'endless') return;
   try {
-    localStorage.setItem(RELICS_KEY, JSON.stringify(relics));
+    localStorage.setItem(RELICS_KEY, JSON.stringify([...relics, ...hiddenRelics]));
   } catch {
     // ignore: storage unavailable
   }
@@ -294,7 +314,7 @@ function recordDaily(done) {
 // What a result card needs: the run's numbers and the block where it ended.
 function snapshot() {
   return {
-    floor, kills: player.kills, turns: player.turns,
+    floor, kills: player.kills, turns: player.turns, sprite: playerSprite(),
     relics: relics.filter(Boolean),
     map: map.map((row) => row.join('')),
     goblins: goblins.map((g) => [g.x, g.y]),
@@ -428,6 +448,7 @@ function reset() {
   // Unlocks are fixed for the whole run, from the best at run start.
   const baseMax = BASE_MAX_HP + (hasUnlock('hp') ? HP_PERK_BONUS : 0);
   const carHeal = hasUnlock('carHeal') ? BIG_CAR_HEAL : STAIRS_HEAL;
+  relics = fitSlots([...relics, ...hiddenRelics]); // a new 3rd slot appears here
   player = { x: 0, y: 0, hp: 0, baseMax, carHeal, kills: 0, turns: 0, stars: 0, blockKills: 0 };
   player.hp = maxHp();
   floor = 1;
@@ -572,7 +593,7 @@ function drawMap(now) {
     Sprites.draw(gfx, 'dead', player.x, player.y);
   } else {
     const [px, py] = unitPixel(player, now, 0);
-    Sprites.drawAt(gfx, 'player', px, py, now < (player.flashUntil || 0));
+    Sprites.drawAt(gfx, playerSprite(), px, py, now < (player.flashUntil || 0));
   }
 }
 
@@ -592,6 +613,7 @@ function render() {
     b.classList.toggle('active', b.dataset.mode === mode);
   }
   drawMap(performance.now());
+  relicsEl.classList.toggle('three', relics.length > 2);
   relicsEl.innerHTML = relics.map((id, i) => (id
     ? `<button class="slot" data-slot="${i}"><img class="slot-icon" src="${Sprites.url(id)}" alt=""> ${slotLabel(id)}</button>`
     : `<button class="slot empty" data-slot="${i}">empty</button>`)).join('');
@@ -964,7 +986,7 @@ document.addEventListener('keydown', (e) => {
     switchMode(e.key === 'E' ? 'endless' : 'daily');
     return;
   }
-  if (e.key === '1' || e.key === '2') {
+  if (e.key === '1' || e.key === '2' || e.key === '3') {
     dropSlot(Number(e.key) - 1);
     return;
   }
