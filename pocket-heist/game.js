@@ -14,8 +14,17 @@ const STARS_FOR_COP = 3;
 const STAIRS_HEAL = 3;
 const BEST_KEY = 'pocket-heist.bestFloor';
 const BASE_MAX_HP = 10;
-const HP_PERK_FLOOR = 5; // best floor that unlocks the perk
 const HP_PERK_BONUS = 2;
+const BIG_CAR_HEAL = 4;
+// Street cred: Endless perks unlocked by your best block, applied from the next
+// run. `short` is the bust card's "next unlock" text. Daily gets none.
+const UNLOCKS = [
+  { block: 5, id: 'hp', desc: `+${HP_PERK_BONUS} max HP`, short: 'MORE HP' },
+  { block: 8, id: 'starter', desc: 'a free piece of loot at the start of every run', short: 'FREE STARTER LOOT' },
+  { block: 11, id: 'carHeal', desc: `getaway cars heal ${BIG_CAR_HEAL} HP`, short: 'BIGGER CAR HEAL' },
+];
+// ?best=12 pretends your best is 12 for unlocks only (testing; never saved).
+const TEST_BEST = parseInt(new URLSearchParams(location.search).get('best'), 10) || 0;
 const RELICS_KEY = 'pocket-heist.relics';
 const EAR_KILLS_KEY = 'pocket-heist.earKills';
 const EAR_KILLS_PER_HP = 10;
@@ -53,7 +62,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-8';
+const APP_VERSION = 'heist-9';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -144,10 +153,24 @@ function loadBest() {
   }
 }
 
-// Returns true if this new best just unlocked the max HP perk.
+// The best that unlocks count from (the ?best= test value wins).
+function perkBest() {
+  return TEST_BEST || best;
+}
+
+function hasUnlock(id) {
+  return mode === 'endless' && perkBest() >= UNLOCKS.find((u) => u.id === id).block;
+}
+
+// The next unlock still to earn, or undefined when all are earned.
+function nextUnlock() {
+  return UNLOCKS.find((u) => u.block > perkBest());
+}
+
+// Saves a new Endless best. Returns the unlocks it just earned (maybe none).
 function saveBest() {
-  if (mode !== 'endless' || floor <= best) return false;
-  const unlocked = best < HP_PERK_FLOOR && floor >= HP_PERK_FLOOR;
+  if (mode !== 'endless' || floor <= best) return [];
+  const unlocked = UNLOCKS.filter((u) => perkBest() < u.block && floor >= u.block);
   best = floor;
   try {
     localStorage.setItem(BEST_KEY, String(best));
@@ -297,7 +320,9 @@ function showCard(d) {
 function showBustCard() {
   const newBest = floor > bestAtStart;
   if (newBest) Sound.play('stairs'); // fanfare
-  showCard({ ...snapshot(), endless: true, best: bestAtStart, newBest, seed: `${Date.now()}` });
+  const next = nextUnlock();
+  showCard({ ...snapshot(), endless: true, best: bestAtStart, newBest, seed: `${Date.now()}`,
+    next: next && `NEXT UNLOCK: BLOCK ${next.block} · ${next.short}` });
 }
 
 // Closing the card: Daily goes back to Endless; an Endless bust posts bail.
@@ -400,9 +425,10 @@ function newFloor() {
 }
 
 function reset() {
-  // Max HP is fixed for the whole run, from the best floor at run start.
-  const baseMax = BASE_MAX_HP + (best >= HP_PERK_FLOOR ? HP_PERK_BONUS : 0);
-  player = { x: 0, y: 0, hp: 0, baseMax, kills: 0, turns: 0, stars: 0, blockKills: 0 };
+  // Unlocks are fixed for the whole run, from the best at run start.
+  const baseMax = BASE_MAX_HP + (hasUnlock('hp') ? HP_PERK_BONUS : 0);
+  const carHeal = hasUnlock('carHeal') ? BIG_CAR_HEAL : STAIRS_HEAL;
+  player = { x: 0, y: 0, hp: 0, baseMax, carHeal, kills: 0, turns: 0, stars: 0, blockKills: 0 };
   player.hp = maxHp();
   floor = 1;
   dead = false;
@@ -410,8 +436,21 @@ function reset() {
   runStartedAt = Date.now();
   bestAtStart = best;
   track('run_start', { mode: 'endless', best_floor: best, run_index: nextRunIndex() });
-  say(loadDaily() ? '' : "Today's Daily heist is ready.");
+  say(hasUnlock('starter') ? giveStarterLoot() : (loadDaily() ? '' : "Today's Daily heist is ready."));
   render();
+}
+
+// Starter loot: into a free slot, or left under you if your pockets are full.
+function giveStarterLoot() {
+  const id = pick(Object.keys(RELICS));
+  const free = relics.indexOf(null);
+  if (free === -1) {
+    items.push({ x: player.x, y: player.y, id });
+    return `Starter loot: a ${RELICS[id].name} is under you. Tap a slot to swap.`;
+  }
+  relics[free] = id;
+  saveRelics();
+  return `Starter loot: you start with a ${RELICS[id].name}: ${RELICS[id].desc}.`;
 }
 
 // Start today's daily: 10 HP, no relics, no perk, seeded floors, today's rule.
@@ -801,13 +840,13 @@ function turn(dx, dy) {
     if (mode === 'daily') recordDaily(false);
     const unlocked = saveBest();
     track('block_reached', { mode, floor });
-    if (unlocked) track('perk_unlocked', {});
-    const healed = Math.min(STAIRS_HEAL, maxHp() - player.hp);
+    for (const u of unlocked) track('perk_unlocked', { block: u.block });
+    const healed = Math.min(player.carHeal || STAIRS_HEAL, maxHp() - player.hp);
     player.hp += healed;
     newFloor();
     Sound.play('stairs');
     say(`You floor it to Block ${floor}.` + (healed ? ` (+${healed} HP)` : '')
-      + (unlocked ? ` Street cred unlocked: +${HP_PERK_BONUS} max HP from your next run!` : '')
+      + unlocked.map((u) => ` Street cred unlocked: ${u.desc} from your next run!`).join('')
       + (cooled ? ' The heat dies down (−⭐).' : ''));
     render();
     return;

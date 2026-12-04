@@ -191,7 +191,15 @@ const Card = (() => {
     ctx.fillStyle = COLORS.text;
     ctx.font = `italic bold 40px ${FONT}`;
     const punLines = wrap(ctx, `"${pun}"`, 880);
-    const gapTop = MAP_Y + 8 * T; // bottom of the map
+    let gapTop = MAP_Y + 8 * T; // bottom of the map
+    if (r.next) { // Endless: the next unlock to chase, just under the map
+      ctx.fillStyle = COLORS.accent;
+      ctx.font = `bold 32px ${FONT}`;
+      ctx.fillText(r.next, SIZE / 2, gapTop + 44);
+      gapTop += 56;
+      ctx.fillStyle = COLORS.text;
+      ctx.font = `italic bold 40px ${FONT}`;
+    }
     const punTop = gapTop + (bannerTop - gapTop - punLines.length * 48) / 2;
     punLines.forEach((l, i) => ctx.fillText(l, SIZE / 2, punTop + 38 + i * 48));
 
