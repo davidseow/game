@@ -52,7 +52,7 @@ const bdayEl = document.getElementById('bday');
 
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice.
-const APP_VERSION = 'heist-7';
+const APP_VERSION = 'heist-8';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -128,6 +128,8 @@ const ruleEl = document.getElementById('rule');
 const cardEl = document.getElementById('card');
 const cardImg = document.getElementById('card-img');
 const cardMsg = document.getElementById('card-msg');
+const cardCloseEl = document.getElementById('card-close');
+const BUST_CARD_MS = 600; // let the chalk outline show before the card
 let cardCanvas = null;
 let cardRecord = null;
 
@@ -262,13 +264,18 @@ function saveDaily(d) {
 // Record daily progress after every floor, so leaving mid-run still counts.
 // The map snapshot and relics are kept for the result card.
 function recordDaily(done) {
-  saveDaily({
-    date: todayKey(), floor, kills: player.kills, turns: player.turns, done, rule: dailyRule.name,
+  saveDaily({ date: todayKey(), done, rule: dailyRule.name, ...snapshot() });
+}
+
+// What a result card needs: the run's numbers and the block where it ended.
+function snapshot() {
+  return {
+    floor, kills: player.kills, turns: player.turns,
     relics: relics.filter(Boolean),
     map: map.map((row) => row.join('')),
     goblins: goblins.map((g) => [g.x, g.y]),
     at: [player.x, player.y],
-  });
+  };
 }
 
 // A plain room, for results saved before cards existed.
@@ -279,17 +286,32 @@ function showCard(d) {
   cardCanvas = Card.draw(cardRecord);
   cardImg.src = cardCanvas.toDataURL('image/png');
   cardMsg.textContent = 'Long-press the card to save it, or copy it below.';
+  const endless = Boolean(d.endless);
+  cardEl.classList.toggle('endless', endless);
+  cardCloseEl.textContent = endless ? 'Post bail' : 'Back to Endless';
   cardEl.hidden = false;
 }
 
+// Endless bust card: how this run did against the best before it.
+function showBustCard() {
+  const newBest = floor > bestAtStart;
+  if (newBest) Sound.play('stairs'); // fanfare
+  showCard({ ...snapshot(), endless: true, best: bestAtStart, newBest, seed: `${Date.now()}` });
+}
+
+// Closing the card: Daily goes back to Endless; an Endless bust posts bail.
 function hideCard() {
   cardEl.hidden = true;
   if (mode === 'daily') switchMode('endless');
+  else if (dead && cardRecord.endless) {
+    track('retry', { floor });
+    reset();
+  }
 }
 
 async function copyCard() {
   const got = await Card.copy(cardCanvas, cardRecord);
-  track('share_copy', { result: got });
+  track('share_copy', { result: got, mode });
   cardMsg.textContent = {
     both: 'Copied! Paste it into WhatsApp.',
     image: 'Image copied! Paste it into WhatsApp.',
@@ -806,7 +828,11 @@ function turn(dx, dy) {
       say(dailyDoneText(d));
       showCard(d);
     } else {
-      say(FOR_DEN ? 'BUSTED on your birthday, Den? Tap to post bail. Birthday boy discount.' : 'BUSTED. Tap to post bail.');
+      say(FOR_DEN ? 'BUSTED on your birthday, Den? Post bail. Birthday boy discount.' : 'BUSTED.');
+      const run = player;
+      setTimeout(() => { // only if still looking at this same dead run
+        if (mode === 'endless' && player === run && cardEl.hidden) showBustCard();
+      }, BUST_CARD_MS);
     }
   } else {
     say([mine, theirs].filter(Boolean).join(' '));
@@ -825,10 +851,8 @@ function toggleSound() {
 
 function tap() {
   if (dead && mode === 'daily') return; // one try: switch back to Endless to play on
-  if (dead) {
-    track('retry', { floor });
-    reset();
-  } else turn(0, 0);
+  if (dead) showBustCard(); // retry is the card's "Post bail" button
+  else turn(0, 0);
 }
 
 // Touch input: a swipe moves one tile, a tap waits (or restarts when dead).
@@ -882,7 +906,7 @@ const KEYS = {
 };
 document.addEventListener('keydown', (e) => {
   if (!cardEl.hidden) {
-    if (e.key === 'Escape') hideCard();
+    if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') hideCard();
     if (e.key === 'c') copyCard();
     return;
   }

@@ -1,4 +1,4 @@
-// Daily result card: a 1080x1080 pixel-art image to share, plus copy-to-clipboard.
+// Result card (Daily, or an Endless bust): a 1080x1080 pixel-art image to share, plus copy-to-clipboard.
 
 const Card = (() => {
   const SIZE = 1080;
@@ -61,6 +61,9 @@ const Card = (() => {
     'Block {n}. The gator believes in you. I do not.',
   ];
 
+  // Dares that only make sense for the Daily (one try, same map for all).
+  const DAILY_ONLY = new Set(['Block {n}. One try, no bail. Gulp.', 'Block {n}. Same streets, same cops, no excuses.']);
+
   // Same pun and dare for everyone on the same day.
   function pickLine(list, seed) {
     let h = 2166136261;
@@ -68,11 +71,21 @@ const Card = (() => {
     return list[(h >>> 0) % list.length];
   }
 
+  // Daily: one line per day. Endless: r.seed picks new lines each bust.
   function lines(r) {
+    const seed = r.seed || r.date;
     return {
-      pun: pickLine(PUNS, `${r.date}:pun`),
-      dare: pickLine(DARES, `${r.date}:dare`).replace('{n}', r.floor),
+      pun: pickLine(PUNS, `${seed}:pun`),
+      dare: pickLine(r.endless ? DARES.filter((d) => !DAILY_ONLY.has(d)) : DARES, `${seed}:dare`)
+        .replace('{n}', r.floor),
     };
+  }
+
+  // Endless subtitle: how the run compares with the best before it.
+  function bustLine(r) {
+    if (r.newBest) return 'NEW BEST!';
+    if (r.floor === r.best) return 'BUSTED · MATCHED YOUR BEST';
+    return `BUSTED · BEST ${r.best} (${r.best - r.floor} SHORT)`;
   }
 
   // Split text into lines that fit `width` at the current font.
@@ -115,7 +128,9 @@ const Card = (() => {
     ctx.fillText('GATOR GRAB AUTO 6', SIZE / 2, 150);
     ctx.fillStyle = COLORS.dim;
     ctx.font = `bold 36px ${FONT}`;
-    ctx.fillText(['DAILY', r.label, r.rule].filter(Boolean).join(' · ').toUpperCase(), SIZE / 2, 205);
+    if (r.endless) ctx.fillStyle = r.newBest ? COLORS.accent : COLORS.text;
+    const sub = r.endless ? bustLine(r) : ['DAILY', r.label, r.rule].filter(Boolean).join(' · ');
+    ctx.fillText(sub.toUpperCase(), SIZE / 2, 205);
 
     // Mini map of the floor where the run ended, at 7x (448px).
     const MAP_X = 96;
@@ -187,6 +202,7 @@ const Card = (() => {
   }
 
   function caption(r) {
+    if (r.endless) return `${lines(r).dare} Gator Grab Auto 6 👉 ${GAME_LINK}`;
     return `${lines(r).dare} Today's Gator Grab Auto 6 Daily 👉 ${GAME_LINK}`;
   }
 
