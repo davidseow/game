@@ -51,7 +51,8 @@ const FOR_DEN = (new URLSearchParams(location.search).get('for') || '').toLowerC
 const bdayEl = document.getElementById('bday');
 
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
-// APP_VERSION, so a slice can be compared with the one before. Bump it each slice.
+// APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
+// along with the ?v= on the script and CSS links in index.html (stops stale caches).
 const APP_VERSION = 'heist-8';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
