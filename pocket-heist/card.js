@@ -192,10 +192,10 @@ const Card = (() => {
     ctx.font = `italic bold 40px ${FONT}`;
     const punLines = wrap(ctx, `"${pun}"`, 880);
     let gapTop = MAP_Y + 8 * T; // bottom of the map
-    if (r.next) { // Endless: the next unlock to chase, just under the map
+    if (r.tagline) { // pink line under the map: next unlock, or Daily streak
       ctx.fillStyle = COLORS.accent;
       ctx.font = `bold 32px ${FONT}`;
-      ctx.fillText(r.next, SIZE / 2, gapTop + 44);
+      ctx.fillText(r.tagline, SIZE / 2, gapTop + 44);
       gapTop += 56;
       ctx.fillStyle = COLORS.text;
       ctx.font = `italic bold 40px ${FONT}`;
@@ -211,7 +211,8 @@ const Card = (() => {
 
   function caption(r) {
     if (r.endless) return `${lines(r).dare} Gator Grab Auto 6 👉 ${GAME_LINK}`;
-    return `${lines(r).dare} Today's Gator Grab Auto 6 Daily 👉 ${GAME_LINK}`;
+    const streak = r.streak >= 2 ? ` (${r.streak}-day streak)` : '';
+    return `${lines(r).dare} Today's Gator Grab Auto 6 Daily${streak} 👉 ${GAME_LINK}`;
   }
 
   // Copy image + caption. Must be called straight from a tap. Resolves to

@@ -64,7 +64,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-10';
+const APP_VERSION = 'heist-12';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -82,6 +82,7 @@ function nextRunIndex() {
 }
 if (typeof gtag === 'function') gtag('set', 'user_properties', { is_den: FOR_DEN ? 'yes' : 'no' });
 let runStartedAt = 0; // ms, for run_end's run time
+let teased = false; // night tease shown this visit
 let bestAtStart = 1; // Endless best when this run began, for run_end's new_best
 
 let best = loadBest();
@@ -276,11 +277,51 @@ function seeded(text) {
   };
 }
 
-// Today's date on this phone, e.g. "2026-11-28".
-function todayKey() {
+// Today's date on this phone, e.g. "2026-11-28". daysAgo = 1 gives yesterday.
+function todayKey(daysAgo = 0) {
   const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// Daily streak: days in a row you started the Daily, as { last, count } in
+// localStorage. ?streak=5 fakes a 5-day streak up to yesterday (never saved).
+const STREAK_KEY = 'pocket-heist.streak';
+let testStreak = parseInt(new URLSearchParams(location.search).get('streak'), 10) || 0;
+
+function loadStreak() {
+  if (testStreak) return { last: todayKey(1), count: testStreak };
+  try {
+    const s = JSON.parse(localStorage.getItem(STREAK_KEY));
+    if (s && typeof s.last === 'string' && s.count > 0) return s;
+  } catch {
+    // fall through
+  }
+  return { last: '', count: 0 };
+}
+
+// The streak still alive: played today or yesterday, else 0.
+function streakNow() {
+  const s = loadStreak();
+  return s.last === todayKey() || s.last === todayKey(1) ? s.count : 0;
+}
+
+// Count today's Daily. Returns the new streak.
+function bumpStreak() {
+  const s = loadStreak();
+  if (s.last === todayKey()) return s.count;
+  const count = s.last === todayKey(1) ? s.count + 1 : 1;
+  if (testStreak) {
+    testStreak = count; // test streak: kept for this page only
+    return count;
+  }
+  try {
+    localStorage.setItem(STREAK_KEY, JSON.stringify({ last: todayKey(), count }));
+  } catch {
+    // ignore: storage unavailable
+  }
+  return count;
 }
 
 function todayLabel() {
@@ -308,7 +349,7 @@ function saveDaily(d) {
 // Record daily progress after every floor, so leaving mid-run still counts.
 // The map snapshot and relics are kept for the result card.
 function recordDaily(done) {
-  saveDaily({ date: todayKey(), done, rule: dailyRule.name, ...snapshot() });
+  saveDaily({ date: todayKey(), done, rule: dailyRule.name, streak: streakNow(), ...snapshot() });
 }
 
 // What a result card needs: the run's numbers and the block where it ended.
@@ -327,6 +368,7 @@ const EMPTY_ROOM = ['########', ...Array(6).fill('#......#'), '########'];
 
 function showCard(d) {
   cardRecord = { map: EMPTY_ROOM, goblins: [], at: [3, 3], relics: [], ...d, label: todayLabel() };
+  if (!d.endless && d.streak >= 2) cardRecord.tagline = `🔥 ${d.streak}-DAY STREAK`;
   cardCanvas = Card.draw(cardRecord);
   cardImg.src = cardCanvas.toDataURL('image/png');
   cardMsg.textContent = 'Long-press the card to save it, or copy it below.';
@@ -342,7 +384,7 @@ function showBustCard() {
   if (newBest) Sound.play('stairs'); // fanfare
   const next = nextUnlock();
   showCard({ ...snapshot(), endless: true, best: bestAtStart, newBest, seed: `${Date.now()}`,
-    next: next && `NEXT UNLOCK: BLOCK ${next.block} · ${next.short}` });
+    tagline: next && `NEXT UNLOCK: BLOCK ${next.block} · ${next.short}` });
 }
 
 // Closing the card: Daily goes back to Endless; an Endless bust posts bail.
@@ -457,7 +499,11 @@ function reset() {
   runStartedAt = Date.now();
   bestAtStart = best;
   track('run_start', { mode: 'endless', best_floor: best, run_index: nextRunIndex() });
-  say(hasUnlock('starter') ? giveStarterLoot() : (loadDaily() ? '' : "Today's Daily heist is ready."));
+  const first = hasUnlock('starter') ? giveStarterLoot() : (loadDaily() ? '' : "Today's Daily heist is ready.");
+  // Once per visit, by day: tease night mode so people know to come back.
+  const tease = !teased && !night ? ' Night heists open at 7pm: cops only spot you in a straight line.' : '';
+  teased = true;
+  say((first + tease).trim());
   render();
 }
 
@@ -486,10 +532,11 @@ function startDaily() {
   dead = false;
   combatRandom = seeded(`${todayKey()}:combat`);
   newFloor();
+  const streak = bumpStreak();
   recordDaily(false);
   runStartedAt = Date.now();
   track('run_start', { mode: 'daily', best_floor: best, run_index: nextRunIndex() });
-  track('daily_start', { rule: dailyRule.name });
+  track('daily_start', { rule: dailyRule.name, streak });
   say(`Daily ${todayLabel()} · ${dailyRule.name}: ${dailyRule.desc}. One try. No bail.`);
   render();
 }
@@ -612,6 +659,8 @@ function render() {
   for (const b of modesEl.querySelectorAll('.mode')) {
     b.classList.toggle('active', b.dataset.mode === mode);
   }
+  const streak = streakNow();
+  modesEl.querySelector('[data-mode="daily"]').textContent = streak ? `Daily 🔥${streak}` : 'Daily';
   drawMap(performance.now());
   relicsEl.classList.toggle('three', relics.length > 2);
   relicsEl.innerHTML = relics.map((id, i) => (id
