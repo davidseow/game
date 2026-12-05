@@ -65,7 +65,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-13';
+const APP_VERSION = 'heist-14';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -81,7 +81,15 @@ function nextRunIndex() {
     return 0; // storage unavailable
   }
 }
-if (typeof gtag === 'function') gtag('set', 'user_properties', { is_den: FOR_DEN ? 'yes' : 'no' });
+// iPhone/iPad (iPadOS reports as a Mac with touch): Add to Home Screen is under Share.
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// Opened from a Home Screen icon (full screen) or in the browser.
+const FROM_HOME = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+  || navigator.standalone === true;
+if (typeof gtag === 'function') {
+  gtag('set', 'user_properties', { is_den: FOR_DEN ? 'yes' : 'no', launch: FROM_HOME ? 'home_screen' : 'browser' });
+}
 let runStartedAt = 0; // ms, for run_end's run time
 let teased = false; // night tease shown this visit
 let bestAtStart = 1; // Endless best when this run began, for run_end's new_best
@@ -372,7 +380,8 @@ function showCard(d) {
   if (!d.endless && d.streak >= 2) cardRecord.tagline = `🔥 ${d.streak}-DAY STREAK`;
   cardCanvas = Card.draw(cardRecord);
   cardImg.src = cardCanvas.toDataURL('image/png');
-  cardMsg.textContent = 'Long-press the card to save it, or copy it below.';
+  cardMsg.textContent = 'Long-press the card to save it, or copy it below.'
+    + (d.endless || FROM_HOME ? '' : ` Tip: ${IS_IOS ? 'Share' : '⋮ menu'} → Add to Home Screen for one-tap heists.`);
   const endless = Boolean(d.endless);
   cardEl.classList.toggle('endless', endless);
   cardCloseEl.textContent = endless ? 'Post bail' : 'Back to Endless';
