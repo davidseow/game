@@ -16,6 +16,9 @@ const BEST_KEY = 'pocket-heist.bestFloor';
 const BASE_MAX_HP = 10;
 const HP_PERK_BONUS = 2;
 const BIG_CAR_HEAL = 4;
+// Cash (Endless): each KO pays CASH_PER_STAR × wanted stars. It's at risk until
+// you reach the getaway car, and lost if you're busted first.
+const CASH_PER_STAR = 100;
 // Street cred: Endless perks unlocked by your best block, applied from the next
 // run. `short` is the bust card's "next unlock" text. Daily gets none.
 const UNLOCKS = [
@@ -65,7 +68,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-14';
+const APP_VERSION = 'heist-15';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -144,6 +147,7 @@ const reduceMotion = window.matchMedia
 let animStart = 0;
 const msgEl = document.getElementById('msg');
 const hpEl = document.getElementById('hp');
+const cashEl = document.getElementById('cash');
 const relicsEl = document.getElementById('relics');
 const soundEl = document.getElementById('sound');
 const modesEl = document.getElementById('modes');
@@ -501,7 +505,7 @@ function reset() {
   const baseMax = BASE_MAX_HP + (hasUnlock('hp') ? HP_PERK_BONUS : 0);
   const carHeal = hasUnlock('carHeal') ? BIG_CAR_HEAL : STAIRS_HEAL;
   relics = fitSlots([...relics, ...hiddenRelics]); // a new 3rd slot appears here
-  player = { x: 0, y: 0, hp: 0, baseMax, carHeal, kills: 0, turns: 0, stars: 0, blockKills: 0 };
+  player = { x: 0, y: 0, hp: 0, baseMax, carHeal, kills: 0, turns: 0, stars: 0, blockKills: 0, cash: 0, atRisk: 0 };
   player.hp = maxHp();
   floor = 1;
   dead = false;
@@ -664,6 +668,11 @@ function render() {
   hpEl.textContent = mode === 'daily'
     ? `Daily ${todayLabel()} · HP ${player.hp}/${maxHp()}${stars} · Block ${floor}`
     : `${night && mode === 'endless' ? '🌙 ' : ''}HP ${player.hp}/${maxHp()}${stars} · Block ${floor} · Best ${best}`;
+  cashEl.hidden = mode !== 'endless';
+  if (mode === 'endless') {
+    cashEl.textContent = `💰 $${player.cash.toLocaleString()}`
+      + (player.atRisk ? ` · at risk $${player.atRisk.toLocaleString()}` : '');
+  }
   ruleEl.hidden = mode !== 'daily';
   ruleEl.textContent = mode === 'daily' ? `${dailyRule.name}: ${dailyRule.desc}` : '';
   for (const b of modesEl.querySelectorAll('.mode')) {
@@ -748,6 +757,11 @@ function onKill() {
   if (player.stars < MAX_STARS) {
     player.stars++;
     parts.push(`Wanted level up! ${'⭐'.repeat(player.stars)}`);
+  }
+  if (mode === 'endless') {
+    const pay = CASH_PER_STAR * player.stars;
+    player.atRisk += pay;
+    parts.push(`+$${pay}.`);
   }
   if (has('ear')) {
     const before = earBonus();
@@ -954,6 +968,9 @@ function turn(dx, dy) {
     floor++;
     const cooled = player.blockKills === 0 && player.stars > 0;
     if (cooled) player.stars--;
+    const banked = player.atRisk || 0;
+    player.cash += banked;
+    player.atRisk = 0;
     player.blockKills = 0;
     if (mode === 'daily') recordDaily(false);
     const unlocked = saveBest();
@@ -965,7 +982,8 @@ function turn(dx, dy) {
     Sound.play('stairs');
     say(`You floor it to Block ${floor}.` + (healed ? ` (+${healed} HP)` : '')
       + unlocked.map((u) => ` Street cred unlocked: ${u.desc} from your next run!`).join('')
-      + (cooled ? ' The heat dies down (−⭐).' : ''));
+      + (cooled ? ' The heat dies down (−⭐).' : '')
+      + (banked ? ` Banked $${banked.toLocaleString()}.` : ''));
     render();
     return;
   }
