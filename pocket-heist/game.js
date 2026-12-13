@@ -55,9 +55,9 @@ const DAILY_RULES = [
 ];
 const DAILY_KEY = 'pocket-heist.daily'; // today's daily result: { date, floor, kills, turns, done }
 const RELICS = {
-  fang: { ch: 'f', name: 'Gator Tooth', desc: 'heal 1 HP per KO' },
-  shield: { ch: 's', name: 'Pool Noodle', desc: 'blocks 1 in 4 taser hits' },
-  pick: { ch: 'p', name: 'Lawn Flamingo', desc: 'bump an inner wall twice to smash through' },
+  fang: { ch: 'f', name: 'Gator Tooth', short: 'Tooth', desc: 'heal 1 HP per KO' },
+  shield: { ch: 's', name: 'Pool Noodle', short: 'Noodle', desc: 'blocks 1 in 4 taser hits' },
+  pick: { ch: 'p', name: 'Lawn Flamingo', short: 'Flamingo', desc: 'bump an inner wall twice to smash through' },
   ear: { ch: 'e', name: 'Clip-on Mustache', desc: '+1 max HP per 10 KOs, lost if dropped' },
 };
 
@@ -69,7 +69,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-17';
+const APP_VERSION = 'heist-20';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -137,6 +137,7 @@ function ruleFor(dateKey) {
 }
 let combatRandom = Math.random; // shield blocks
 const gridEl = document.getElementById('grid');
+const topbarEl = document.getElementById('topbar');
 const gfx = gridEl.getContext('2d');
 
 // Animation: units glide from (fx, fy) to (x, y) after each turn, flash white
@@ -626,6 +627,15 @@ function switchMode(next) {
 
 function say(text) {
   msgEl.textContent = text;
+  fitMsg();
+}
+
+// Shrink the message text (down to 10px) until it fits the space left for it.
+function fitMsg() {
+  msgEl.style.fontSize = '';
+  for (let px = 12; px >= 10 && msgEl.scrollHeight > msgEl.clientHeight; px--) {
+    msgEl.style.fontSize = `${px}px`;
+  }
 }
 
 function goblinAt(x, y) {
@@ -700,6 +710,28 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// Size the map to the space the rest of the screen leaves, in whole device
+// pixels per art pixel (64 art pixels across) so every pixel is the same size.
+const GRID_MAX = 520; // css px, for tablets and desktop
+function fitGrid() {
+  const main = gridEl.parentElement;
+  const cs = getComputedStyle(main);
+  const shown = [...main.children].filter((e) => !e.hidden && getComputedStyle(e).position !== 'fixed');
+  // The message line stretches into spare height, so count its minimum, not its size.
+  const height = (e) => (e === msgEl ? parseFloat(getComputedStyle(e).minHeight) : e.offsetHeight);
+  const others = shown.filter((e) => e !== gridEl).reduce((sum, e) => sum + height(e), 0);
+  const gaps = (shown.length - 1) * parseFloat(cs.rowGap || 0);
+  const freeH = main.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - others - gaps;
+  const freeW = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const dpr = window.devicePixelRatio || 1;
+  const want = Math.min(freeW, freeH, GRID_MAX);
+  const px = Math.max(64, Math.floor((want * dpr) / 64) * 64) / dpr;
+  gridEl.style.width = gridEl.style.height = `${px}px`;
+  topbarEl.style.width = `${px}px`;
+  relicsEl.style.width = `${px}px`; // three slots share the map's width
+}
+window.addEventListener('resize', () => render());
+
 function render() {
   const stars = player.stars ? ` · ⭐${player.stars}` : '';
   hpEl.textContent = mode === 'daily'
@@ -720,13 +752,18 @@ function render() {
   drawMap(performance.now());
   relicsEl.classList.toggle('three', relics.length > 2);
   relicsEl.innerHTML = relics.map((id, i) => (id
-    ? `<button class="slot" data-slot="${i}"><img class="slot-icon" src="${Sprites.url(id)}" alt=""> ${slotLabel(id)}</button>`
+    ? `<button class="slot" data-slot="${i}"><img class="slot-icon" src="${Sprites.url(id)}" alt=""><span class="slot-name">${slotLabel(id)}</span></button>`
     : `<button class="slot empty" data-slot="${i}">empty</button>`)).join('');
+  fitGrid(); // last, once everything around the map has its final size
+  fitMsg(); // the map's size changes the space left for the message
 }
 
+// Three slots are narrow: short names, and the mustache without its progress.
 function slotLabel(id) {
-  if (id !== 'ear') return RELICS[id].name;
+  const narrow = relics.length > 2;
+  if (id !== 'ear') return narrow ? RELICS[id].short : RELICS[id].name;
   const bonus = earBonus();
+  if (narrow) return `Stache +${bonus}`;
   const progress = bonus >= EAR_MAX_BONUS ? 'max' : `${earKills % EAR_KILLS_PER_HP}/${EAR_KILLS_PER_HP}`;
   return `Stache +${bonus} (${progress})`;
 }
@@ -1057,7 +1094,8 @@ function turn(dx, dy) {
 }
 
 function renderSoundButton() {
-  soundEl.textContent = Sound.isOn() ? 'Sound: on' : 'Sound: off';
+  soundEl.textContent = Sound.isOn() ? '🔊' : '🔇';
+  soundEl.setAttribute('aria-label', Sound.isOn() ? 'Sound on' : 'Sound off');
 }
 
 function toggleSound() {

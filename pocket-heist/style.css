@@ -18,22 +18,17 @@ main {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 0 16px;
+  justify-content: flex-start; /* pinned to the top; spare height goes to #msg */
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px env(safe-area-inset-bottom, 0px);
   box-sizing: border-box;
 }
 
-h1 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-}
-
-/* The map is a 64x64 canvas (8x8 tiles of 8x8 pixels), scaled up with hard edges. */
+/* The map is a 64x64 canvas (8x8 tiles of 8x8 pixels), scaled up with hard edges.
+   fitGrid() in game.js sizes it to fill the free space in whole screen pixels;
+   this is only the fallback. */
 #grid {
-  --size: min(100vw - 32px, 100vh - 375px, 480px);
+  --size: min(100vw - 16px, 100vh - 260px, 520px);
   width: var(--size);
   height: var(--size);
   image-rendering: pixelated;
@@ -41,15 +36,30 @@ h1 {
   image-rendering: pixelated;
 }
 
-/* Where supported, snap to a whole multiple of 64px so every art pixel is the same size. */
-@supports (width: round(down, 100px, 64px)) {
-  #grid {
-    width: round(down, var(--size), 64px);
-    height: round(down, var(--size), 64px);
-  }
+/* Mode toggle on the left, sound on the right, as wide as the map. */
+.topbar {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Small title between the mode toggle and the sound button. */
+.title {
+  flex: 1;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: uppercase;
+  color: #d78cff;
 }
 
 .slot-icon {
+  flex-shrink: 0; /* keep the icon when a long name is cut off */
   width: 24px;
   height: 24px;
   vertical-align: middle;
@@ -58,26 +68,45 @@ h1 {
 
 #relics {
   display: flex;
+  justify-content: center;
   gap: 8px;
 }
 
+/* Fixed one-line height, so picking up loot never resizes the map. */
 .slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 34px;
+  white-space: nowrap;
+  overflow: hidden;
   min-width: 120px;
-  padding: 10px 12px;
-  border: 1px solid #555;
-  border-radius: 8px;
+  padding: 0 10px;
+  border: 2px solid #555;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #000;
   background: #1c1c1c;
   color: #d78cff;
   font: inherit;
-  font-size: 14px;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 /* Three slots: share the row so they fit a narrow phone. */
 #relics.three .slot {
   flex: 1 1 0;
   min-width: 0;
-  padding: 8px 6px;
-  font-size: 12px;
+  justify-content: flex-start; /* a cut-off name loses its end, not the icon */
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+/* A name that still doesn't fit ends in "…" rather than being cut mid-letter. */
+.slot-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .slot.empty {
@@ -103,46 +132,40 @@ h1 {
 
 #msg {
   margin: 0;
-  min-height: 1.4em; /* keep layout steady when empty */
-  font-size: 15px;
+  flex: 1 0 auto; /* takes the spare height below, so long messages aren't cut */
+  min-height: 5.6em; /* four lines: what fitGrid() keeps free for it */
+  font-size: 13px;
+  line-height: 1.4;
   color: #ccc;
   text-align: center;
 }
 
-.hint {
-  margin: 0;
-  font-size: 13px;
-  color: #666;
-}
-
 .sound-toggle {
-  position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
-  right: calc(env(safe-area-inset-right, 0px) + 12px);
-  padding: 8px 12px;
-  border: 1px solid #555;
-  border-radius: 8px;
+  padding: 4px 8px;
+  border: 2px solid #555;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #000;
   background: #1c1c1c;
-  color: #aaa;
-  font: inherit;
-  font-size: 13px;
+  font-size: 15px;
+  line-height: 1.2;
 }
 
 #modes {
   display: flex;
   gap: 0;
-  border: 1px solid #555;
-  border-radius: 8px;
-  overflow: hidden;
+  border: 2px solid #555;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #000;
 }
 
 .mode {
-  padding: 8px 18px;
+  padding: 6px 10px;
   border: 0;
   background: #1c1c1c;
   color: #888;
   font: inherit;
-  font-size: 14px;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .mode.active {
@@ -192,13 +215,14 @@ h1 {
 }
 
 .card-buttons button {
-  padding: 12px 16px;
-  border: 1px solid #555;
-  border-radius: 8px;
+  padding: 10px 14px;
+  border: 2px solid #555;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #000;
   background: #1c1c1c;
   color: #ddd;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .card-buttons .card-copy,
