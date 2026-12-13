@@ -69,8 +69,13 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-21';
+const APP_VERSION = 'heist-22';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
+// Vibrate the phone (Android; iPhones ignore it). Muted along with sound.
+function buzz(pattern) {
+  if (Sound.isOn() && navigator.vibrate) navigator.vibrate(pattern);
+}
+
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
 }
@@ -1078,7 +1083,10 @@ function goblinsAct() {
     else g.stuck = 0;
   }
   if (blocks) Sound.play('block');
-  if (hits) Sound.play('hurt');
+  if (hits) {
+    Sound.play('hurt');
+    buzz(40);
+  }
   const parts = [];
   if (blocks) parts.push(blocks === 1 ? 'Your pool noodle absorbs the taser.' : `Your pool noodle absorbs ${blocks} tasers.`);
   if (hits === 1) parts.push('The mall cop tases you. Bzzt.');
@@ -1121,6 +1129,7 @@ function turn(dx, dy) {
     player.hp = 0;
     dead = true;
     Sound.play('death');
+    buzz([120, 60, 240]);
     const cashResult = mode === 'endless' ? saveBestCash(player.cash) : null;
     player.cashResult = cashResult; // for this run's bust card
     track('run_end', {
