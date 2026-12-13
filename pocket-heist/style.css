@@ -130,6 +130,10 @@ main {
   display: none;
 }
 
+#msg .tip {
+  color: #ffd34d;
+}
+
 #msg {
   margin: 0;
   flex: 1 0 auto; /* takes the spare height below, so long messages aren't cut */

@@ -69,7 +69,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-20';
+const APP_VERSION = 'heist-21';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -555,7 +555,7 @@ function reset() {
   // Once per visit, by day: tease night mode so people know to come back.
   const tease = !teased && !night ? ' Night heists open at 7pm: cops only spot you in a straight line.' : '';
   teased = true;
-  say((first + tease).trim());
+  say((first + tease).trim(), tipOnce('swipe'));
   render();
 }
 
@@ -589,7 +589,7 @@ function startDaily() {
   runStartedAt = Date.now();
   track('run_start', { mode: 'daily', best_floor: best, run_index: nextRunIndex() });
   track('daily_start', { rule: dailyRule.name, streak });
-  say(`Daily ${todayLabel()} · ${dailyRule.name}: ${dailyRule.desc}. One try. No bail.`);
+  say(`Daily ${todayLabel()} · ${dailyRule.name}: ${dailyRule.desc}. One try. No bail.`, tipOnce('swipe'));
   render();
 }
 
@@ -625,9 +625,63 @@ function switchMode(next) {
   else startDaily();
 }
 
-function say(text) {
+// tip: an optional one-time hint, shown in yellow after the message.
+function say(text, tip) {
   msgEl.textContent = text;
+  if (tip) {
+    const span = document.createElement('span');
+    span.className = 'tip';
+    span.textContent = `${text ? ' ' : ''}Tip: ${tip}`;
+    msgEl.append(span);
+  }
   fitMsg();
+}
+
+// One-time hints, each shown once per phone, in the turn it becomes useful.
+// ?tips=reset forgets which ones were seen (testing).
+const TIPS_KEY = 'pocket-heist.tips';
+const TIPS = {
+  swipe: 'Swipe to move. Tap loot to yeet it.',
+  cash: 'reach the car to bank it. Busted = lost.',
+  sandwich: 'slap the front one: cop sandwich hits both.',
+  slam: 'slap it into the wall to stun it.',
+};
+let tipsSeen = loadTips();
+
+function loadTips() {
+  try {
+    if (new URLSearchParams(location.search).get('tips') === 'reset') localStorage.removeItem(TIPS_KEY);
+    return JSON.parse(localStorage.getItem(TIPS_KEY)) || [];
+  } catch {
+    return [];
+  }
+}
+
+// Returns the tip's text the first time it's asked for, then '' forever.
+function tipOnce(id) {
+  if (tipsSeen.includes(id)) return '';
+  tipsSeen.push(id);
+  try {
+    localStorage.setItem(TIPS_KEY, JSON.stringify(tipsSeen));
+  } catch {
+    // ignore: storage unavailable
+  }
+  return TIPS[id];
+}
+
+// After a turn: the first unseen tip that applies right now, or ''.
+function turnTip(paid) {
+  if (paid && !tipsSeen.includes('cash')) return tipOnce('cash');
+  for (const g of goblins) {
+    const dx = g.x - player.x;
+    const dy = g.y - player.y;
+    if (Math.abs(dx) + Math.abs(dy) !== 1) continue;
+    if (goblinAt(g.x + dx, g.y + dy) && !tipsSeen.includes('sandwich')) return tipOnce('sandwich');
+    if (isWall(g.x + dx, g.y + dy) && g.hp > 1 && !g.stun && !g.immune && !tipsSeen.includes('slam')) {
+      return tipOnce('slam');
+    }
+  }
+  return '';
 }
 
 // Shrink the message text (down to 10px) until it fits the space left for it.
@@ -1035,6 +1089,7 @@ function goblinsAct() {
 function turn(dx, dy) {
   if (dead) return;
   snapAll();
+  const riskBefore = player.atRisk || 0;
   const mine = playerAct(dx, dy);
   if (mine === null) return;
   player.turns++;
@@ -1088,7 +1143,7 @@ function turn(dx, dy) {
       }, BUST_CARD_MS);
     }
   } else {
-    say([mine, theirs].filter(Boolean).join(' '));
+    say([mine, theirs].filter(Boolean).join(' '), turnTip((player.atRisk || 0) > riskBefore));
   }
   render();
 }
