@@ -13,9 +13,13 @@ const MAX_STARS = 5;
 const STARS_FOR_COP = 3;
 const STAIRS_HEAL = 3;
 const BEST_KEY = 'pocket-heist.bestFloor';
+const BEST_CASH_KEY = 'pocket-heist.bestCash'; // most cash banked in one Endless run
 const BASE_MAX_HP = 10;
 const HP_PERK_BONUS = 2;
 const BIG_CAR_HEAL = 4;
+// Cash (Endless): each KO pays CASH_PER_STAR × wanted stars. It's at risk until
+// you reach the getaway car, and lost if you're busted first.
+const CASH_PER_STAR = 100;
 // Street cred: Endless perks unlocked by your best block, applied from the next
 // run. `short` is the bust card's "next unlock" text. Daily gets none.
 const UNLOCKS = [
@@ -51,9 +55,9 @@ const DAILY_RULES = [
 ];
 const DAILY_KEY = 'pocket-heist.daily'; // today's daily result: { date, floor, kills, turns, done }
 const RELICS = {
-  fang: { ch: 'f', name: 'Gator Tooth', desc: 'heal 1 HP per KO' },
-  shield: { ch: 's', name: 'Pool Noodle', desc: 'blocks 1 in 4 taser hits' },
-  pick: { ch: 'p', name: 'Lawn Flamingo', desc: 'bump an inner wall twice to smash through' },
+  fang: { ch: 'f', name: 'Gator Tooth', short: 'Tooth', desc: 'heal 1 HP per KO' },
+  shield: { ch: 's', name: 'Pool Noodle', short: 'Noodle', desc: 'blocks 1 in 4 taser hits' },
+  pick: { ch: 'p', name: 'Lawn Flamingo', short: 'Flamingo', desc: 'bump an inner wall twice to smash through' },
   ear: { ch: 'e', name: 'Clip-on Mustache', desc: '+1 max HP per 10 KOs, lost if dropped' },
 };
 
@@ -65,7 +69,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-14';
+const APP_VERSION = 'heist-21';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -93,6 +97,7 @@ if (typeof gtag === 'function') {
 let runStartedAt = 0; // ms, for run_end's run time
 let teased = false; // night tease shown this visit
 let bestAtStart = 1; // Endless best when this run began, for run_end's new_best
+let bestCash = loadBestCash();
 
 let best = loadBest();
 let hiddenRelics = []; // saved loot beyond the slots you have (see fitSlots)
@@ -132,6 +137,7 @@ function ruleFor(dateKey) {
 }
 let combatRandom = Math.random; // shield blocks
 const gridEl = document.getElementById('grid');
+const topbarEl = document.getElementById('topbar');
 const gfx = gridEl.getContext('2d');
 
 // Animation: units glide from (fx, fy) to (x, y) after each turn, flash white
@@ -144,6 +150,7 @@ const reduceMotion = window.matchMedia
 let animStart = 0;
 const msgEl = document.getElementById('msg');
 const hpEl = document.getElementById('hp');
+const cashEl = document.getElementById('cash');
 const relicsEl = document.getElementById('relics');
 const soundEl = document.getElementById('sound');
 const modesEl = document.getElementById('modes');
@@ -164,6 +171,29 @@ function loadBest() {
   } catch {
     return 1;
   }
+}
+
+function loadBestCash() {
+  try {
+    return parseInt(localStorage.getItem(BEST_CASH_KEY), 10) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+// At an Endless bust: keep the banked cash if it's a record. Returns
+// { best, newBest }, where best is the record before this run.
+function saveBestCash(cash) {
+  const result = { best: bestCash, newBest: cash > bestCash };
+  if (result.newBest) {
+    bestCash = cash;
+    try {
+      localStorage.setItem(BEST_CASH_KEY, String(cash));
+    } catch {
+      // ignore: storage unavailable
+    }
+  }
+  return result;
 }
 
 // The best that unlocks count from (the ?best= test value wins).
@@ -389,11 +419,23 @@ function showCard(d) {
 }
 
 // Endless bust card: how this run did against the best before it.
+// Walking steps from the player to this block's getaway car (-1 if no path).
+function stepsToCar() {
+  const dist = distances(map, player.x, player.y);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) if (map[y][x] === '>') return dist[y][x];
+  }
+  return -1;
+}
+
 function showBustCard() {
   const newBest = floor > bestAtStart;
-  if (newBest) Sound.play('stairs'); // fanfare
+  const cashResult = player.cashResult;
+  if (newBest || cashResult.newBest) Sound.play('stairs'); // fanfare
   const next = nextUnlock();
   showCard({ ...snapshot(), endless: true, best: bestAtStart, newBest, seed: `${Date.now()}`,
+    cash: player.cash, bestCash: cashResult.best, newBestCash: cashResult.newBest,
+    lostCash: player.atRisk, carSteps: stepsToCar(),
     tagline: next && `NEXT UNLOCK: BLOCK ${next.block} · ${next.short}` });
 }
 
@@ -501,7 +543,7 @@ function reset() {
   const baseMax = BASE_MAX_HP + (hasUnlock('hp') ? HP_PERK_BONUS : 0);
   const carHeal = hasUnlock('carHeal') ? BIG_CAR_HEAL : STAIRS_HEAL;
   relics = fitSlots([...relics, ...hiddenRelics]); // a new 3rd slot appears here
-  player = { x: 0, y: 0, hp: 0, baseMax, carHeal, kills: 0, turns: 0, stars: 0, blockKills: 0 };
+  player = { x: 0, y: 0, hp: 0, baseMax, carHeal, kills: 0, turns: 0, stars: 0, blockKills: 0, cash: 0, atRisk: 0 };
   player.hp = maxHp();
   floor = 1;
   dead = false;
@@ -513,7 +555,7 @@ function reset() {
   // Once per visit, by day: tease night mode so people know to come back.
   const tease = !teased && !night ? ' Night heists open at 7pm: cops only spot you in a straight line.' : '';
   teased = true;
-  say((first + tease).trim());
+  say((first + tease).trim(), tipOnce('swipe'));
   render();
 }
 
@@ -547,7 +589,7 @@ function startDaily() {
   runStartedAt = Date.now();
   track('run_start', { mode: 'daily', best_floor: best, run_index: nextRunIndex() });
   track('daily_start', { rule: dailyRule.name, streak });
-  say(`Daily ${todayLabel()} · ${dailyRule.name}: ${dailyRule.desc}. One try. No bail.`);
+  say(`Daily ${todayLabel()} · ${dailyRule.name}: ${dailyRule.desc}. One try. No bail.`, tipOnce('swipe'));
   render();
 }
 
@@ -583,8 +625,71 @@ function switchMode(next) {
   else startDaily();
 }
 
-function say(text) {
+// tip: an optional one-time hint, shown in yellow after the message.
+function say(text, tip) {
   msgEl.textContent = text;
+  if (tip) {
+    const span = document.createElement('span');
+    span.className = 'tip';
+    span.textContent = `${text ? ' ' : ''}Tip: ${tip}`;
+    msgEl.append(span);
+  }
+  fitMsg();
+}
+
+// One-time hints, each shown once per phone, in the turn it becomes useful.
+// ?tips=reset forgets which ones were seen (testing).
+const TIPS_KEY = 'pocket-heist.tips';
+const TIPS = {
+  swipe: 'Swipe to move. Tap loot to yeet it.',
+  cash: 'reach the car to bank it. Busted = lost.',
+  sandwich: 'slap the front one: cop sandwich hits both.',
+  slam: 'slap it into the wall to stun it.',
+};
+let tipsSeen = loadTips();
+
+function loadTips() {
+  try {
+    if (new URLSearchParams(location.search).get('tips') === 'reset') localStorage.removeItem(TIPS_KEY);
+    return JSON.parse(localStorage.getItem(TIPS_KEY)) || [];
+  } catch {
+    return [];
+  }
+}
+
+// Returns the tip's text the first time it's asked for, then '' forever.
+function tipOnce(id) {
+  if (tipsSeen.includes(id)) return '';
+  tipsSeen.push(id);
+  try {
+    localStorage.setItem(TIPS_KEY, JSON.stringify(tipsSeen));
+  } catch {
+    // ignore: storage unavailable
+  }
+  return TIPS[id];
+}
+
+// After a turn: the first unseen tip that applies right now, or ''.
+function turnTip(paid) {
+  if (paid && !tipsSeen.includes('cash')) return tipOnce('cash');
+  for (const g of goblins) {
+    const dx = g.x - player.x;
+    const dy = g.y - player.y;
+    if (Math.abs(dx) + Math.abs(dy) !== 1) continue;
+    if (goblinAt(g.x + dx, g.y + dy) && !tipsSeen.includes('sandwich')) return tipOnce('sandwich');
+    if (isWall(g.x + dx, g.y + dy) && g.hp > 1 && !g.stun && !g.immune && !tipsSeen.includes('slam')) {
+      return tipOnce('slam');
+    }
+  }
+  return '';
+}
+
+// Shrink the message text (down to 10px) until it fits the space left for it.
+function fitMsg() {
+  msgEl.style.fontSize = '';
+  for (let px = 12; px >= 10 && msgEl.scrollHeight > msgEl.clientHeight; px--) {
+    msgEl.style.fontSize = `${px}px`;
+  }
 }
 
 function goblinAt(x, y) {
@@ -659,11 +764,38 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// Size the map to the space the rest of the screen leaves, in whole device
+// pixels per art pixel (64 art pixels across) so every pixel is the same size.
+const GRID_MAX = 520; // css px, for tablets and desktop
+function fitGrid() {
+  const main = gridEl.parentElement;
+  const cs = getComputedStyle(main);
+  const shown = [...main.children].filter((e) => !e.hidden && getComputedStyle(e).position !== 'fixed');
+  // The message line stretches into spare height, so count its minimum, not its size.
+  const height = (e) => (e === msgEl ? parseFloat(getComputedStyle(e).minHeight) : e.offsetHeight);
+  const others = shown.filter((e) => e !== gridEl).reduce((sum, e) => sum + height(e), 0);
+  const gaps = (shown.length - 1) * parseFloat(cs.rowGap || 0);
+  const freeH = main.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - others - gaps;
+  const freeW = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const dpr = window.devicePixelRatio || 1;
+  const want = Math.min(freeW, freeH, GRID_MAX);
+  const px = Math.max(64, Math.floor((want * dpr) / 64) * 64) / dpr;
+  gridEl.style.width = gridEl.style.height = `${px}px`;
+  topbarEl.style.width = `${px}px`;
+  relicsEl.style.width = `${px}px`; // three slots share the map's width
+}
+window.addEventListener('resize', () => render());
+
 function render() {
   const stars = player.stars ? ` · ⭐${player.stars}` : '';
   hpEl.textContent = mode === 'daily'
     ? `Daily ${todayLabel()} · HP ${player.hp}/${maxHp()}${stars} · Block ${floor}`
     : `${night && mode === 'endless' ? '🌙 ' : ''}HP ${player.hp}/${maxHp()}${stars} · Block ${floor} · Best ${best}`;
+  cashEl.hidden = mode !== 'endless';
+  if (mode === 'endless') {
+    cashEl.textContent = `💰 $${player.cash.toLocaleString()}`
+      + (player.atRisk ? ` · at risk $${player.atRisk.toLocaleString()}` : '');
+  }
   ruleEl.hidden = mode !== 'daily';
   ruleEl.textContent = mode === 'daily' ? `${dailyRule.name}: ${dailyRule.desc}` : '';
   for (const b of modesEl.querySelectorAll('.mode')) {
@@ -674,13 +806,18 @@ function render() {
   drawMap(performance.now());
   relicsEl.classList.toggle('three', relics.length > 2);
   relicsEl.innerHTML = relics.map((id, i) => (id
-    ? `<button class="slot" data-slot="${i}"><img class="slot-icon" src="${Sprites.url(id)}" alt=""> ${slotLabel(id)}</button>`
+    ? `<button class="slot" data-slot="${i}"><img class="slot-icon" src="${Sprites.url(id)}" alt=""><span class="slot-name">${slotLabel(id)}</span></button>`
     : `<button class="slot empty" data-slot="${i}">empty</button>`)).join('');
+  fitGrid(); // last, once everything around the map has its final size
+  fitMsg(); // the map's size changes the space left for the message
 }
 
+// Three slots are narrow: short names, and the mustache without its progress.
 function slotLabel(id) {
-  if (id !== 'ear') return RELICS[id].name;
+  const narrow = relics.length > 2;
+  if (id !== 'ear') return narrow ? RELICS[id].short : RELICS[id].name;
   const bonus = earBonus();
+  if (narrow) return `Stache +${bonus}`;
   const progress = bonus >= EAR_MAX_BONUS ? 'max' : `${earKills % EAR_KILLS_PER_HP}/${EAR_KILLS_PER_HP}`;
   return `Stache +${bonus} (${progress})`;
 }
@@ -748,6 +885,11 @@ function onKill() {
   if (player.stars < MAX_STARS) {
     player.stars++;
     parts.push(`Wanted level up! ${'⭐'.repeat(player.stars)}`);
+  }
+  if (mode === 'endless') {
+    const pay = CASH_PER_STAR * player.stars;
+    player.atRisk += pay;
+    parts.push(`+$${pay}.`);
   }
   if (has('ear')) {
     const before = earBonus();
@@ -947,6 +1089,7 @@ function goblinsAct() {
 function turn(dx, dy) {
   if (dead) return;
   snapAll();
+  const riskBefore = player.atRisk || 0;
   const mine = playerAct(dx, dy);
   if (mine === null) return;
   player.turns++;
@@ -954,6 +1097,9 @@ function turn(dx, dy) {
     floor++;
     const cooled = player.blockKills === 0 && player.stars > 0;
     if (cooled) player.stars--;
+    const banked = player.atRisk || 0;
+    player.cash += banked;
+    player.atRisk = 0;
     player.blockKills = 0;
     if (mode === 'daily') recordDaily(false);
     const unlocked = saveBest();
@@ -965,7 +1111,8 @@ function turn(dx, dy) {
     Sound.play('stairs');
     say(`You floor it to Block ${floor}.` + (healed ? ` (+${healed} HP)` : '')
       + unlocked.map((u) => ` Street cred unlocked: ${u.desc} from your next run!`).join('')
-      + (cooled ? ' The heat dies down (−⭐).' : ''));
+      + (cooled ? ' The heat dies down (−⭐).' : '')
+      + (banked ? ` Banked $${banked.toLocaleString()}.` : ''));
     render();
     return;
   }
@@ -974,10 +1121,13 @@ function turn(dx, dy) {
     player.hp = 0;
     dead = true;
     Sound.play('death');
+    const cashResult = mode === 'endless' ? saveBestCash(player.cash) : null;
+    player.cashResult = cashResult; // for this run's bust card
     track('run_end', {
       mode, floor, kills: player.kills, turns: player.turns, stars: player.stars,
       run_seconds: Math.round((Date.now() - runStartedAt) / 1000),
       new_best: mode === 'endless' && floor > bestAtStart ? 'yes' : 'no',
+      ...(cashResult && { cash: player.cash, new_best_cash: cashResult.newBest ? 'yes' : 'no' }),
     });
     if (mode === 'daily') {
       track('daily_end', { rule: dailyRule.name, floor, kills: player.kills });
@@ -993,13 +1143,14 @@ function turn(dx, dy) {
       }, BUST_CARD_MS);
     }
   } else {
-    say([mine, theirs].filter(Boolean).join(' '));
+    say([mine, theirs].filter(Boolean).join(' '), turnTip((player.atRisk || 0) > riskBefore));
   }
   render();
 }
 
 function renderSoundButton() {
-  soundEl.textContent = Sound.isOn() ? 'Sound: on' : 'Sound: off';
+  soundEl.textContent = Sound.isOn() ? '🔊' : '🔇';
+  soundEl.setAttribute('aria-label', Sound.isOn() ? 'Sound on' : 'Sound off');
 }
 
 function toggleSound() {

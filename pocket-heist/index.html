@@ -12,7 +12,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gator Grab">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <link rel="stylesheet" href="style.css?v=heist-14">
+  <link rel="stylesheet" href="style.css?v=heist-21">
   <!-- Google Analytics. Add ?debug to the URL to see events in GA's DebugView. -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-12LJQZ49KH"></script>
   <script>
@@ -24,24 +24,26 @@
 </head>
 <body>
   <main>
-    <button id="sound" class="sound-toggle" type="button">Sound: on</button>
-    <h1>Gator Grab Auto 6</h1>
     <button id="bday" class="bday" type="button" hidden>
       <strong>🎂 HAPPY BIRTHDAY DEN! 🎂</strong>
       <span>BREAKING: DEN'S CONTROLLER FILES FOR OVERTIME. "I HAVEN'T SEEN DAYLIGHT SINCE LAUNCH DAY," SAYS PAD.</span>
       <span>Today you're a wanted man. Wanted at your own party. Go grab that cake, Den.</span>
       <small>tap to close</small>
     </button>
-    <div id="modes" role="group" aria-label="Mode">
-      <button class="mode active" data-mode="endless" type="button">Endless</button>
-      <button class="mode" data-mode="daily" type="button">Daily</button>
+    <div id="topbar" class="topbar">
+      <div id="modes" role="group" aria-label="Mode">
+        <button class="mode active" data-mode="endless" type="button">Endless</button>
+        <button class="mode" data-mode="daily" type="button">Daily</button>
+      </div>
+      <h1 class="title">Gator Grab Auto 6</h1>
+      <button id="sound" class="sound-toggle" type="button" aria-label="Sound on">🔊</button>
     </div>
     <p id="rule" class="rule" hidden></p>
     <p id="hp"></p>
+    <p id="cash" hidden></p>
     <canvas id="grid" width="64" height="64" aria-label="Street map"></canvas>
     <div id="relics" aria-label="Loot (tap to drop)"></div>
     <p id="msg" aria-live="polite"></p>
-    <p class="hint">Swipe to move · tap loot to yeet it</p>
   </main>
   <div id="card" class="card" hidden>
     <img id="card-img" alt="Your Daily result card">
@@ -51,9 +53,9 @@
       <button id="card-close" type="button">Back to Endless</button>
     </div>
   </div>
-  <script src="sound.js?v=heist-14"></script>
-  <script src="sprites.js?v=heist-14"></script>
-  <script src="card.js?v=heist-14"></script>
-  <script src="game.js?v=heist-14"></script>
+  <script src="sound.js?v=heist-21"></script>
+  <script src="sprites.js?v=heist-21"></script>
+  <script src="card.js?v=heist-21"></script>
+  <script src="game.js?v=heist-21"></script>
 </body>
 </html>
