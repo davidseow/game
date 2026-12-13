@@ -166,11 +166,13 @@ const Card = (() => {
     stat('stairs', String(r.floor), 'BLOCK', 260);
     stat('goblin', String(r.kills), r.kills === 1 ? 'KO' : 'KOS', 380);
     if (r.endless) {
+      // One label: a new record, else cash lost at the bust (pink), else the record.
+      const pink = r.newBestCash ? 'NEW BEST CASH' : r.lostCash ? `LOST $${r.lostCash.toLocaleString()}` : '';
       stat(r.sprite || 'player', `$${r.cash.toLocaleString()}`,
-        r.newBestCash ? 'NEW BEST CASH' : `CASH · BEST $${r.bestCash.toLocaleString()}`, 500);
-      if (r.newBestCash) { // redraw the label in pink
+        pink || `CASH · BEST $${r.bestCash.toLocaleString()}`, 500);
+      if (pink) { // redraw the label in pink
         ctx.fillStyle = COLORS.accent;
-        ctx.fillText('NEW BEST CASH', COL_X + 90, 580);
+        ctx.fillText(pink, COL_X + 90, 580);
       }
     } else {
       stat(r.sprite || 'player', String(r.turns), 'TURNS', 500);
@@ -197,9 +199,13 @@ const Card = (() => {
     ctx.fillStyle = COLORS.ink;
     dareLines.forEach((l, i) => ctx.fillText(l, SIZE / 2, bannerTop + 48 + i * 42));
 
+    // A near miss (busted 1-3 steps from the car) takes the pun's place.
+    const near = r.carSteps > 0 && r.carSteps <= 3
+      && (r.carSteps === 1 ? '1 STEP FROM THE CAR!' : `${r.carSteps} STEPS FROM THE CAR`);
+    const punFont = `${near ? '' : 'italic '}bold 40px ${FONT}`;
     ctx.fillStyle = COLORS.text;
-    ctx.font = `italic bold 40px ${FONT}`;
-    const punLines = wrap(ctx, `"${pun}"`, 880);
+    ctx.font = punFont;
+    const punLines = near ? [near] : wrap(ctx, `"${pun}"`, 880);
     let gapTop = MAP_Y + 8 * T; // bottom of the map
     if (r.tagline) { // pink line under the map: next unlock, or Daily streak
       ctx.fillStyle = COLORS.accent;
@@ -207,7 +213,7 @@ const Card = (() => {
       ctx.fillText(r.tagline, SIZE / 2, gapTop + 44);
       gapTop += 56;
       ctx.fillStyle = COLORS.text;
-      ctx.font = `italic bold 40px ${FONT}`;
+      ctx.font = punFont;
     }
     const punTop = gapTop + (bannerTop - gapTop - punLines.length * 48) / 2;
     punLines.forEach((l, i) => ctx.fillText(l, SIZE / 2, punTop + 38 + i * 48));

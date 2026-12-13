@@ -69,7 +69,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-16';
+const APP_VERSION = 'heist-17';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -418,6 +418,15 @@ function showCard(d) {
 }
 
 // Endless bust card: how this run did against the best before it.
+// Walking steps from the player to this block's getaway car (-1 if no path).
+function stepsToCar() {
+  const dist = distances(map, player.x, player.y);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) if (map[y][x] === '>') return dist[y][x];
+  }
+  return -1;
+}
+
 function showBustCard() {
   const newBest = floor > bestAtStart;
   const cashResult = player.cashResult;
@@ -425,6 +434,7 @@ function showBustCard() {
   const next = nextUnlock();
   showCard({ ...snapshot(), endless: true, best: bestAtStart, newBest, seed: `${Date.now()}`,
     cash: player.cash, bestCash: cashResult.best, newBestCash: cashResult.newBest,
+    lostCash: player.atRisk, carSteps: stepsToCar(),
     tagline: next && `NEXT UNLOCK: BLOCK ${next.block} · ${next.short}` });
 }
 
