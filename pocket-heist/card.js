@@ -165,7 +165,16 @@ const Card = (() => {
     };
     stat('stairs', String(r.floor), 'BLOCK', 260);
     stat('goblin', String(r.kills), r.kills === 1 ? 'KO' : 'KOS', 380);
-    stat(r.sprite || 'player', String(r.turns), 'TURNS', 500);
+    if (r.endless) {
+      stat(r.sprite || 'player', `$${r.cash.toLocaleString()}`,
+        r.newBestCash ? 'NEW BEST CASH' : `CASH · BEST $${r.bestCash.toLocaleString()}`, 500);
+      if (r.newBestCash) { // redraw the label in pink
+        ctx.fillStyle = COLORS.accent;
+        ctx.fillText('NEW BEST CASH', COL_X + 90, 580);
+      }
+    } else {
+      stat(r.sprite || 'player', String(r.turns), 'TURNS', 500);
+    }
     const held = (r.relics || []).filter(Boolean);
     if (held.length) {
       held.forEach((id, i) => Sprites.drawAt(ctx, id, COL_X + i * 88, 625, false, 8));

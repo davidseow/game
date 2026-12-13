@@ -13,6 +13,7 @@ const MAX_STARS = 5;
 const STARS_FOR_COP = 3;
 const STAIRS_HEAL = 3;
 const BEST_KEY = 'pocket-heist.bestFloor';
+const BEST_CASH_KEY = 'pocket-heist.bestCash'; // most cash banked in one Endless run
 const BASE_MAX_HP = 10;
 const HP_PERK_BONUS = 2;
 const BIG_CAR_HEAL = 4;
@@ -68,7 +69,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-15';
+const APP_VERSION = 'heist-16';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 function track(name, params) {
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
@@ -96,6 +97,7 @@ if (typeof gtag === 'function') {
 let runStartedAt = 0; // ms, for run_end's run time
 let teased = false; // night tease shown this visit
 let bestAtStart = 1; // Endless best when this run began, for run_end's new_best
+let bestCash = loadBestCash();
 
 let best = loadBest();
 let hiddenRelics = []; // saved loot beyond the slots you have (see fitSlots)
@@ -168,6 +170,29 @@ function loadBest() {
   } catch {
     return 1;
   }
+}
+
+function loadBestCash() {
+  try {
+    return parseInt(localStorage.getItem(BEST_CASH_KEY), 10) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+// At an Endless bust: keep the banked cash if it's a record. Returns
+// { best, newBest }, where best is the record before this run.
+function saveBestCash(cash) {
+  const result = { best: bestCash, newBest: cash > bestCash };
+  if (result.newBest) {
+    bestCash = cash;
+    try {
+      localStorage.setItem(BEST_CASH_KEY, String(cash));
+    } catch {
+      // ignore: storage unavailable
+    }
+  }
+  return result;
 }
 
 // The best that unlocks count from (the ?best= test value wins).
@@ -395,9 +420,11 @@ function showCard(d) {
 // Endless bust card: how this run did against the best before it.
 function showBustCard() {
   const newBest = floor > bestAtStart;
-  if (newBest) Sound.play('stairs'); // fanfare
+  const cashResult = player.cashResult;
+  if (newBest || cashResult.newBest) Sound.play('stairs'); // fanfare
   const next = nextUnlock();
   showCard({ ...snapshot(), endless: true, best: bestAtStart, newBest, seed: `${Date.now()}`,
+    cash: player.cash, bestCash: cashResult.best, newBestCash: cashResult.newBest,
     tagline: next && `NEXT UNLOCK: BLOCK ${next.block} · ${next.short}` });
 }
 
@@ -992,10 +1019,13 @@ function turn(dx, dy) {
     player.hp = 0;
     dead = true;
     Sound.play('death');
+    const cashResult = mode === 'endless' ? saveBestCash(player.cash) : null;
+    player.cashResult = cashResult; // for this run's bust card
     track('run_end', {
       mode, floor, kills: player.kills, turns: player.turns, stars: player.stars,
       run_seconds: Math.round((Date.now() - runStartedAt) / 1000),
       new_best: mode === 'endless' && floor > bestAtStart ? 'yes' : 'no',
+      ...(cashResult && { cash: player.cash, new_best_cash: cashResult.newBest ? 'yes' : 'no' }),
     });
     if (mode === 'daily') {
       track('daily_end', { rule: dailyRule.name, floor, kills: player.kills });
