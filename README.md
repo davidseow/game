@@ -11,6 +11,7 @@
 - [ ] **Trail Ultra Manager** (in progress): a light strategy game where you pace a runner through a mountain ultra. You manage effort, food and water against weather and terrain, and each run is a new randomly generated route. It ties in nicely with your running.
 - [ ] **Elder Scrolls Down** (in progress): an RPG that is one endless vertical scroll. An old wizard slides down a tower, and your scroll speed is your walking speed. Flick fast to skip danger, creep slowly to find loot.
 - [ ] **Dough or Die** (in progress): a pizza-knight RPG. Circle your finger to spin dough over your head, lift to fling it at Burnt Crusts and Soggy Bottoms. Spin too long and it tears.
+- [ ] **Hole Foods** (in progress): a 3D game where you are a hole in a supermarket floor. Drag to swallow groceries, grow, then swallow bigger ones.
 - [ ] **Hawker Rush**: a time-management game where you run a food stall, take orders, cook dishes in the right order and keep a queue moving. It has a Malaysian street-food theme, and your recipes unlock over time.
 
 ## Bigger (if you want something to keep growing)

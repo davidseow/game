@@ -20,6 +20,8 @@ Each game picks its own stack. Ask before you choose one for a new game, then re
   - Run: `cd elder-scrolls-down && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone.
 - **Dough or Die** (`dough-or-die/`): plain HTML, CSS and JS. No build step, no dependencies, no tests yet. Spin is the angle swept around the pad's centre (pointer events).
   - Run: `cd dough-or-die && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone.
+- **Hole Foods** (`hole-foods/`): plain HTML, CSS and JS plus Three.js r180, bundled in `hole-foods/lib/`. No build step, no tests yet. Falling items are faked with simple maths, not a physics engine. Storage keys (when added) start `hole-foods.`.
+  - Run: `cd hole-foods && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone.
 
 Requirements in the README that affect design:
 - Daily Word Ladder must work offline, with the word list bundled in the app and a seeded puzzle each day.
