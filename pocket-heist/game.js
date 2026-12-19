@@ -2,11 +2,12 @@
 // relics you find and keep across runs, and a Daily run that is the same for everyone.
 
 // Endless maps grow with the block. The Daily always uses the first one.
-// `car` is the fewest steps from the start to the getaway car.
+// `car` is the fewest steps from the start to the getaway car. `bag` is the cash
+// bag: what it pays, and how many extra steps fetching it should cost.
 const GRIDS = [
   { from: 1, size: 8, walls: 8, car: 4, cops: 1 },
-  { from: 4, size: 10, walls: 14, car: 7, cops: 3 },
-  { from: 7, size: 12, walls: 22, car: 10, cops: 4 },
+  { from: 4, size: 10, walls: 14, car: 7, cops: 3, bag: { cash: 300, detour: 6 } },
+  { from: 7, size: 12, walls: 22, car: 10, cops: 4, bag: { cash: 500, detour: 8 } },
 ];
 const MAX_COPS = 4; // Endless, with the extra cop at 3 stars
 const GOBLIN_MIN_STEPS = 3;
@@ -69,6 +70,7 @@ const RELICS = {
 };
 
 let map, player, goblins, items, dead, floor;
+let bag = null; // this block's cash bag: { x, y, cash }, or null
 // Birthday surprise for one friend: ?for=den on the URL.
 const FOR_DEN = (new URLSearchParams(location.search).get('for') || '').toLowerCase() === 'den';
 const bdayEl = document.getElementById('bday');
@@ -76,7 +78,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-23';
+const APP_VERSION = 'heist-24';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 // Vibrate the phone (Android; iPhones ignore it). Muted along with sound.
 function buzz(pattern) {
@@ -504,12 +506,28 @@ function gridFor(block) {
   return { ...GRIDS.filter((g) => block >= g.from).pop(), maxCops: MAX_COPS };
 }
 
+// Pick the cash bag's tile from `spots`: far enough off the route to the car, else
+// the longest detour there is. The car counts as a wall (stepping on it ends the block).
+function placeBag(m, start, stairs, spots, { cash, detour }) {
+  const direct = distances(m, start.x, start.y)[stairs.y][stairs.x];
+  const fromCar = distances(m, stairs.x, stairs.y);
+  m[stairs.y][stairs.x] = '#';
+  const fromStart = distances(m, start.x, start.y);
+  m[stairs.y][stairs.x] = '.';
+  const extra = (t) => fromStart[t.y][t.x] + fromCar[t.y][t.x] - direct;
+  const reachable = spots.filter((t) => fromStart[t.y][t.x] > 0);
+  if (!reachable.length) return null;
+  const need = Math.min(detour, Math.max(...reachable.map(extra)));
+  const t = pick(reachable.filter((s) => extra(s) >= need));
+  return { x: t.x, y: t.y, cash };
+}
+
 // Build a random floor. Retry until every open tile connects and
 // the stairs and goblins can sit far enough from the player.
 function newFloor() {
   if (mode === 'endless') night = isNightNow(); // Daily keeps Endless's value untouched
   floorRandom = mode === 'daily' ? seeded(`${todayKey()}:floor:${floor}`) : Math.random;
-  const { size, walls, car, cops, maxCops } = gridFor(floor);
+  const { size, walls, car, cops, maxCops, bag: bagRule } = gridFor(floor);
   for (;;) {
     const m = [];
     for (let y = 0; y < size; y++) {
@@ -552,6 +570,12 @@ function newFloor() {
       const r = pick(spots);
       items.push({ x: r.x, y: r.y, id: pick(Object.keys(RELICS)) });
     }
+    bag = null;
+    if (bagRule) {
+      const spots = open.filter((t) => t !== start && t !== stairs && !goblinAt(t.x, t.y) && !itemAt(t.x, t.y));
+      bag = placeBag(m, start, stairs, spots, bagRule);
+      if (bag) player.bagsOffered++;
+    }
     m[stairs.y][stairs.x] = '>';
     map = m;
     player.x = start.x;
@@ -566,7 +590,8 @@ function reset() {
   const baseMax = BASE_MAX_HP + (hasUnlock('hp') ? HP_PERK_BONUS : 0);
   const carHeal = hasUnlock('carHeal') ? BIG_CAR_HEAL : STAIRS_HEAL;
   relics = fitSlots([...relics, ...hiddenRelics]); // a new 3rd slot appears here
-  player = { x: 0, y: 0, hp: 0, baseMax, carHeal, kills: 0, turns: 0, stars: 0, blockKills: 0, cash: 0, atRisk: 0 };
+  player = { x: 0, y: 0, hp: 0, baseMax, carHeal, kills: 0, turns: 0, stars: 0, blockKills: 0, cash: 0, atRisk: 0,
+    bags: 0, bagsOffered: 0 };
   player.hp = maxHp();
   floor = TEST_BLOCK || 1;
   dead = false;
@@ -617,12 +642,12 @@ function startDaily() {
 }
 
 function captureRun() {
-  return { map, player, goblins, items, dead, floor, cracks, relics, earKills, combatRandom,
+  return { map, player, goblins, items, bag, dead, floor, cracks, relics, earKills, combatRandom,
     msg: msgEl.textContent };
 }
 
 function restoreRun(r) {
-  ({ map, player, goblins, items, dead, floor, cracks, relics, earKills, combatRandom } = r);
+  ({ map, player, goblins, items, bag, dead, floor, cracks, relics, earKills, combatRandom } = r);
   snapAll();
   say(r.msg);
   render();
@@ -766,6 +791,7 @@ function drawMap(now) {
       if (map[y][x] === '>') Sprites.draw(gfx, 'stairs', x, y);
       const it = itemAt(x, y);
       if (it) Sprites.draw(gfx, it.id, x, y);
+      if (bag && bag.x === x && bag.y === y) Sprites.draw(gfx, 'bag', x, y);
     }
   }
   goblins.forEach((g, i) => {
@@ -848,8 +874,17 @@ function slotLabel(id) {
   return `Stache +${bonus} (${progress})`;
 }
 
-// Step onto a relic: take it if a slot is free.
+// Step onto the cash bag (at risk until the car, like KO cash) or a relic (take it
+// if a slot is free).
 function pickUp() {
+  if (bag && bag.x === player.x && bag.y === player.y) {
+    const { cash } = bag;
+    bag = null;
+    player.atRisk += cash;
+    player.bags++;
+    Sound.play('pickup');
+    return `You grab a bag of totally legal cash. +$${cash}.`;
+  }
   const it = itemAt(player.x, player.y);
   if (!it) return '';
   const free = relics.indexOf(null);
@@ -979,7 +1014,7 @@ function playerAct(dx, dy) {
   if (target) return attack(target, dx, dy);
   player.x = nx;
   player.y = ny;
-  if (!itemAt(nx, ny)) Sound.play('step');
+  if (!itemAt(nx, ny) && !(bag && bag.x === nx && bag.y === ny)) Sound.play('step');
   return pickUp();
 }
 
@@ -1157,7 +1192,8 @@ function turn(dx, dy) {
       mode, floor, kills: player.kills, turns: player.turns, stars: player.stars,
       run_seconds: Math.round((Date.now() - runStartedAt) / 1000),
       new_best: mode === 'endless' && floor > bestAtStart ? 'yes' : 'no',
-      ...(cashResult && { cash: player.cash, new_best_cash: cashResult.newBest ? 'yes' : 'no' }),
+      ...(cashResult && { cash: player.cash, new_best_cash: cashResult.newBest ? 'yes' : 'no',
+        bags: player.bags, bags_offered: player.bagsOffered }),
     });
     if (mode === 'daily') {
       track('daily_end', { rule: dailyRule.name, floor, kills: player.kills });
