@@ -12,11 +12,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gator Grab">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <link rel="stylesheet" href="style.css?v=heist-22">
+  <link rel="stylesheet" href="style.css?v=heist-23">
   <!-- Google Analytics. Add ?debug to the URL to see events in GA's DebugView. -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-12LJQZ49KH"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
+    // ?block=N (testing) sends nothing.
+    if (parseInt(new URLSearchParams(location.search).get('block'), 10) > 0) window['ga-disable-G-12LJQZ49KH'] = true;
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
     gtag('config', 'G-12LJQZ49KH', new URLSearchParams(location.search).has('debug') ? { debug_mode: true } : {});
@@ -53,9 +55,9 @@
       <button id="card-close" type="button">Back to Endless</button>
     </div>
   </div>
-  <script src="sound.js?v=heist-22"></script>
-  <script src="sprites.js?v=heist-22"></script>
-  <script src="card.js?v=heist-22"></script>
-  <script src="game.js?v=heist-22"></script>
+  <script src="sound.js?v=heist-23"></script>
+  <script src="sprites.js?v=heist-23"></script>
+  <script src="card.js?v=heist-23"></script>
+  <script src="game.js?v=heist-23"></script>
 </body>
 </html>

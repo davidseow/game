@@ -1,14 +1,19 @@
 // Pocket Dungeon: random floors with stairs, more goblins each floor, permadeath restart,
 // relics you find and keep across runs, and a Daily run that is the same for everyone.
 
-const SIZE = 8;
-const INNER_WALLS = 8;
-const STAIRS_MIN_STEPS = 4;
+// Endless maps grow with the block. The Daily always uses the first one.
+// `car` is the fewest steps from the start to the getaway car.
+const GRIDS = [
+  { from: 1, size: 8, walls: 8, car: 4, cops: 1 },
+  { from: 4, size: 10, walls: 14, car: 7, cops: 3 },
+  { from: 7, size: 12, walls: 22, car: 10, cops: 4 },
+];
+const MAX_COPS = 4; // Endless, with the extra cop at 3 stars
 const GOBLIN_MIN_STEPS = 3;
-const FLOORS_PER_GOBLIN = 3; // 1 goblin on floors 1-3, 2 on 4-6, 3 from floor 7
-const MAX_GOBLINS = 3;
+const FLOORS_PER_GOBLIN = 3; // Daily: 1 goblin on floors 1-3, 2 on 4-6, 3 from floor 7
+const MAX_GOBLINS = 3; // Daily, before its weekday rule
 // Wanted stars: +1 per KO, -1 for a block cleared with no KOs. At
-// STARS_FOR_COP or more, the next block gets +1 cop (never past MAX_GOBLINS).
+// STARS_FOR_COP or more, the next block gets +1 cop (never past MAX_COPS, or MAX_GOBLINS in the Daily).
 const MAX_STARS = 5;
 const STARS_FOR_COP = 3;
 const STAIRS_HEAL = 3;
@@ -31,6 +36,8 @@ const UNLOCKS = [
 ];
 // ?best=12 pretends your best is 12 for unlocks only (testing; never saved).
 const TEST_BEST = parseInt(new URLSearchParams(location.search).get('best'), 10) || 0;
+// ?block=N starts Endless at block N, for testing: saves no bests or loot, sends no events.
+const TEST_BLOCK = Math.max(0, parseInt(new URLSearchParams(location.search).get('block'), 10) || 0);
 const RELICS_KEY = 'pocket-heist.relics';
 const EAR_KILLS_KEY = 'pocket-heist.earKills';
 const EAR_KILLS_PER_HP = 10;
@@ -69,7 +76,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-22';
+const APP_VERSION = 'heist-23';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 // Vibrate the phone (Android; iPhones ignore it). Muted along with sound.
 function buzz(pattern) {
@@ -77,11 +84,13 @@ function buzz(pattern) {
 }
 
 function track(name, params) {
+  if (TEST_BLOCK) return;
   if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
 }
 
 // Counts this run and returns its number (1 = first run on this phone).
 function nextRunIndex() {
+  if (TEST_BLOCK) return 0;
   try {
     const n = (parseInt(localStorage.getItem(RUNS_KEY), 10) || 0) + 1;
     localStorage.setItem(RUNS_KEY, String(n));
@@ -190,7 +199,7 @@ function loadBestCash() {
 // { best, newBest }, where best is the record before this run.
 function saveBestCash(cash) {
   const result = { best: bestCash, newBest: cash > bestCash };
-  if (result.newBest) {
+  if (result.newBest && !TEST_BLOCK) {
     bestCash = cash;
     try {
       localStorage.setItem(BEST_CASH_KEY, String(cash));
@@ -222,7 +231,7 @@ function nextUnlock() {
 
 // Saves a new Endless best. Returns the unlocks it just earned (maybe none).
 function saveBest() {
-  if (mode !== 'endless' || floor <= best) return [];
+  if (TEST_BLOCK || mode !== 'endless' || floor <= best) return [];
   const unlocked = UNLOCKS.filter((u) => perkBest() < u.block && floor >= u.block);
   best = floor;
   try {
@@ -259,7 +268,7 @@ function fitSlots(list) {
 }
 
 function saveRelics() {
-  if (mode !== 'endless') return;
+  if (TEST_BLOCK || mode !== 'endless') return;
   try {
     localStorage.setItem(RELICS_KEY, JSON.stringify([...relics, ...hiddenRelics]));
   } catch {
@@ -276,7 +285,7 @@ function loadEarKills() {
 }
 
 function saveEarKills() {
-  if (mode !== 'endless') return;
+  if (TEST_BLOCK || mode !== 'endless') return;
   try {
     localStorage.setItem(EAR_KILLS_KEY, String(earKills));
   } catch {
@@ -427,8 +436,8 @@ function showCard(d) {
 // Walking steps from the player to this block's getaway car (-1 if no path).
 function stepsToCar() {
   const dist = distances(map, player.x, player.y);
-  for (let y = 0; y < SIZE; y++) {
-    for (let x = 0; x < SIZE; x++) if (map[y][x] === '>') return dist[y][x];
+  for (let y = 0; y < map.length; y++) {
+    for (let x = 0; x < map.length; x++) if (map[y][x] === '>') return dist[y][x];
   }
   return -1;
 }
@@ -487,40 +496,49 @@ function distances(m, sx, sy) {
   return dist;
 }
 
+// Map size, walls, car distance and cops for a block in the current mode.
+function gridFor(block) {
+  if (mode === 'daily') {
+    return { ...GRIDS[0], cops: Math.ceil(block / FLOORS_PER_GOBLIN), maxCops: MAX_GOBLINS };
+  }
+  return { ...GRIDS.filter((g) => block >= g.from).pop(), maxCops: MAX_COPS };
+}
+
 // Build a random floor. Retry until every open tile connects and
 // the stairs and goblins can sit far enough from the player.
 function newFloor() {
   if (mode === 'endless') night = isNightNow(); // Daily keeps Endless's value untouched
   floorRandom = mode === 'daily' ? seeded(`${todayKey()}:floor:${floor}`) : Math.random;
+  const { size, walls, car, cops, maxCops } = gridFor(floor);
   for (;;) {
     const m = [];
-    for (let y = 0; y < SIZE; y++) {
+    for (let y = 0; y < size; y++) {
       const row = [];
-      for (let x = 0; x < SIZE; x++) {
-        const edge = x === 0 || y === 0 || x === SIZE - 1 || y === SIZE - 1;
+      for (let x = 0; x < size; x++) {
+        const edge = x === 0 || y === 0 || x === size - 1 || y === size - 1;
         row.push(edge ? '#' : '.');
       }
       m.push(row);
     }
-    for (let placed = 0; placed < (rule().noInnerWalls ? 0 : INNER_WALLS);) {
-      const x = 1 + rand(SIZE - 2);
-      const y = 1 + rand(SIZE - 2);
+    for (let placed = 0; placed < (rule().noInnerWalls ? 0 : walls);) {
+      const x = 1 + rand(size - 2);
+      const y = 1 + rand(size - 2);
       if (m[y][x] === '.') { m[y][x] = '#'; placed++; }
     }
     const open = [];
-    for (let y = 0; y < SIZE; y++) {
-      for (let x = 0; x < SIZE; x++) if (m[y][x] === '.') open.push({ x, y });
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) if (m[y][x] === '.') open.push({ x, y });
     }
     const start = pick(open);
     const dist = distances(m, start.x, start.y);
     if (open.some((t) => dist[t.y][t.x] === -1)) continue; // walled-off pocket
-    const stairsSpots = open.filter((t) => dist[t.y][t.x] >= STAIRS_MIN_STEPS);
+    const stairsSpots = open.filter((t) => dist[t.y][t.x] >= car);
     if (!stairsSpots.length) continue;
     const stairs = pick(stairsSpots);
     const goblinSpots = open.filter((t) =>
       dist[t.y][t.x] >= GOBLIN_MIN_STEPS && !(t.x === stairs.x && t.y === stairs.y));
     const heat = player.stars >= STARS_FOR_COP ? 1 : 0;
-    const count = Math.min(Math.ceil(floor / FLOORS_PER_GOBLIN) + heat, MAX_GOBLINS) + (rule().extraGoblins || 0);
+    const count = Math.min(cops + heat, maxCops) + (rule().extraGoblins || 0);
     if (goblinSpots.length < count) continue;
     goblins = [];
     for (let i = 0; i < count; i++) {
@@ -550,7 +568,7 @@ function reset() {
   relics = fitSlots([...relics, ...hiddenRelics]); // a new 3rd slot appears here
   player = { x: 0, y: 0, hp: 0, baseMax, carHeal, kills: 0, turns: 0, stars: 0, blockKills: 0, cash: 0, atRisk: 0 };
   player.hp = maxHp();
-  floor = 1;
+  floor = TEST_BLOCK || 1;
   dead = false;
   newFloor();
   runStartedAt = Date.now();
@@ -734,9 +752,11 @@ function unitPixel(u, now, phase, bob = true) {
 
 function drawMap(now) {
   Sprites.setNight(night && mode === 'endless');
+  const art = map.length * Sprites.TILE; // canvas size in art pixels
+  if (gridEl.width !== art) gridEl.width = gridEl.height = art;
   gfx.clearRect(0, 0, gridEl.width, gridEl.height);
-  for (let y = 0; y < SIZE; y++) {
-    for (let x = 0; x < SIZE; x++) {
+  for (let y = 0; y < map.length; y++) {
+    for (let x = 0; x < map.length; x++) {
       if (map[y][x] === '#') {
         Sprites.draw(gfx, 'wall', x, y);
         if (cracks.has(`${x},${y}`)) Sprites.draw(gfx, 'crack', x, y);
@@ -770,7 +790,7 @@ function frame(now) {
 }
 
 // Size the map to the space the rest of the screen leaves, in whole device
-// pixels per art pixel (64 art pixels across) so every pixel is the same size.
+// pixels per art pixel (8 per tile) so every pixel is the same size.
 const GRID_MAX = 520; // css px, for tablets and desktop
 function fitGrid() {
   const main = gridEl.parentElement;
@@ -784,7 +804,8 @@ function fitGrid() {
   const freeW = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const dpr = window.devicePixelRatio || 1;
   const want = Math.min(freeW, freeH, GRID_MAX);
-  const px = Math.max(64, Math.floor((want * dpr) / 64) * 64) / dpr;
+  const art = map.length * Sprites.TILE;
+  const px = Math.max(art, Math.floor((want * dpr) / art) * art) / dpr;
   gridEl.style.width = gridEl.style.height = `${px}px`;
   topbarEl.style.width = `${px}px`;
   relicsEl.style.width = `${px}px`; // three slots share the map's width
@@ -864,7 +885,7 @@ function dropSlot(i) {
 }
 
 function isOuterWall(x, y) {
-  return x === 0 || y === 0 || x === SIZE - 1 || y === SIZE - 1;
+  return x === 0 || y === 0 || x === map.length - 1 || y === map.length - 1;
 }
 
 // Bump a wall with the Pick: first bump cracks it, second breaks it.

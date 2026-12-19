@@ -105,7 +105,7 @@ const Card = (() => {
     return out;
   }
 
-  // r: { date, label, floor, kills, turns, relics, map: [8 strings], goblins: [[x,y]], at: [x,y] }
+  // r: { date, label, floor, kills, turns, relics, map: [one string per row], goblins: [[x,y]], at: [x,y] }
   function draw(r) {
     const c = document.createElement('canvas');
     c.width = SIZE;
@@ -132,13 +132,16 @@ const Card = (() => {
     const sub = r.endless ? bustLine(r) : ['DAILY', r.label, r.rule].filter(Boolean).join(' · ');
     ctx.fillText(sub.toUpperCase(), SIZE / 2, 205);
 
-    // Mini map of the floor where the run ended, at 7x (448px).
-    const MAP_X = 96;
-    const MAP_Y = 250;
-    const S = 7;
+    // Mini map of the floor where the run ended, at the largest
+    // whole scale that fits a 448px box (8x8 tiles at 7x), centred in it.
+    const MAP_BOX = 448;
+    const n = r.map.length;
+    const S = Math.floor(MAP_BOX / (n * 8));
     const T = 8 * S;
-    for (let y = 0; y < 8; y++) {
-      for (let x = 0; x < 8; x++) {
+    const MAP_X = 96 + (MAP_BOX - n * T) / 2;
+    const MAP_Y = 250 + (MAP_BOX - n * T) / 2;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
         const ch = r.map[y][x];
         if (ch === '#') {
           Sprites.drawAt(ctx, 'wall', MAP_X + x * T, MAP_Y + y * T, false, S);
@@ -206,7 +209,7 @@ const Card = (() => {
     ctx.fillStyle = COLORS.text;
     ctx.font = punFont;
     const punLines = near ? [near] : wrap(ctx, `"${pun}"`, 880);
-    let gapTop = MAP_Y + 8 * T; // bottom of the map
+    let gapTop = 250 + MAP_BOX; // bottom of the map box
     if (r.tagline) { // pink line under the map: next unlock, or Daily streak
       ctx.fillStyle = COLORS.accent;
       ctx.font = `bold 32px ${FONT}`;
