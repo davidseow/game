@@ -158,6 +158,17 @@ const Sprites = (() => {
       '........',
       '........',
     ],
+    // Cash bag
+    bag: [
+      '..o..o..',
+      '...oo...',
+      '...mm...',
+      '..oooo..',
+      '.ooZZoo.',
+      'ooZZoooo',
+      'oooZZooo',
+      '.oooooo.',
+    ],
     // Drawn over a mall cop's head: stunned (yellow) or just un-stunned (grey).
     stars: [
       '.e....e.',
