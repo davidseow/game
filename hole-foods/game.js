@@ -1,9 +1,16 @@
 // Hole Foods: drag a hole around a supermarket; groceries that fit tip in and it grows.
+// Swallow as much as you can in 60 seconds.
 import * as THREE from './lib/three.module.min.js';
 
 const ROOM_W = 7;           // half-width of the room
 const ROOM_D = 10;          // half-depth
 const START_R = 0.45;       // hole radius at the start
+const MAX_R = 2.3;          // it stops growing at a third of the room's width
+const ROUND = 60;           // seconds
+const RESTOCK = 2;          // seconds until a swallowed item is replaced
+const DROP_HEIGHT = 8;
+const END_PAUSE = 500;      // ms the end screen ignores taps, so a swipe can't skip it
+const BEST_KEY = 'hole-foods.best';
 const GROWTH = 33;          // points needed to double the hole's area
 const FIT = 0.95;           // an item fits once its size is under this share of the hole
 const MAX_SPEED = 24;       // hole speed cap, so a fast flick can't jump over items
@@ -13,11 +20,12 @@ const PITCH = 1.05;         // camera angle above the floor, in radians
 const FOV = 40;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const $ = (id) => document.getElementById(id);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 // ---------- scene ----------
 
-const canvas = document.getElementById('view');
+const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
@@ -194,13 +202,13 @@ scene.add(shadows);
 
 function freeSpot(size) {
   const mx = ROOM_W - size - 0.3, mz = ROOM_D - size - 0.3;
-  let spot;
-  for (let tries = 0; tries < 400; tries++) {
-    spot = { x: (Math.random() * 2 - 1) * mx, z: (Math.random() * 2 - 1) * mz };
-    if (Math.hypot(spot.x, spot.z) > START_R + size + 0.5 &&
-        items.every((o) => Math.hypot(o.x - spot.x, o.z - spot.z) > o.kind.size + size + 0.05)) break;
+  for (let tries = 0; tries < 200; tries++) {
+    const spot = { x: (Math.random() * 2 - 1) * mx, z: (Math.random() * 2 - 1) * mz };
+    if (Math.hypot(spot.x - hole.value.x, spot.z - hole.value.y) > hole.value.z + size + 1 &&
+        items.every((o) => o.state === 'gone' ||
+          Math.hypot(o.x - spot.x, o.z - spot.z) > o.kind.size + size + 0.05)) return spot;
   }
-  return spot;
+  return null;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -221,7 +229,24 @@ function placeShadow(item, scale) {
   shadows.instanceMatrix.needsUpdate = true;
 }
 
-for (const kind of KINDS) {          // biggest first, so they always find room
+// Put an item on the floor, or in the air above it. If there's no room, try again shortly.
+function stock(item, y) {
+  const spot = freeSpot(item.kind.size);
+  if (spot) {
+    Object.assign(item, spot, {
+      y, yaw: (Math.random() - 0.5) * 1.2, tilt: 0, vy: 0, state: y > 0 ? 'dropping' : 'standing',
+    });
+  } else {
+    item.state = 'gone';
+    item.wait = 0.5;
+  }
+  place(item);
+  placeShadow(item, shadowSize(item));
+}
+
+const shadowSize = (item) => item.state === 'gone' ? 0 : item.kind.size * 1.1 * (1 - item.y / DROP_HEIGHT * 0.8);
+
+for (const kind of KINDS) {
   kind.mesh = new THREE.InstancedMesh(
     kind.geometry,
     darkenBelowFloor(new THREE.MeshLambertMaterial({ vertexColors: true })),
@@ -231,13 +256,11 @@ for (const kind of KINDS) {          // biggest first, so they always find room
   scene.add(kind.mesh);
   for (let index = 0; index < kind.count; index++) {
     const item = {
-      kind, index, id: items.length, ...freeSpot(kind.size), y: 0,
-      yaw: (Math.random() - 0.5) * 1.2, tilt: 0, spin: 0, vy: 0, dirX: 1, dirZ: 0, state: 'standing',
+      kind, index, id: items.length, x: 0, y: 0, z: 0,
+      yaw: 0, tilt: 0, spin: 0, vy: 0, dirX: 1, dirZ: 0, wait: 0, state: 'gone',
     };
     items.push(item);
     kind.mesh.setColorAt(index, new THREE.Color(pick(kind.tints)));
-    place(item);
-    placeShadow(item, kind.size * 1.1);
   }
 }
 
@@ -247,6 +270,10 @@ const target = { x: 0, z: 0 };
 let thumb = null, unitsPerPixel = 0.01;
 
 canvas.addEventListener('pointerdown', (e) => {
+  if (phase === 'over') {
+    if (performance.now() - endedAt > END_PAUSE) newGame();
+    return;
+  }
   if (thumb) return;
   thumb = { id: e.pointerId, x: e.clientX, y: e.clientY };
   canvas.setPointerCapture(e.pointerId);
@@ -258,7 +285,10 @@ canvas.addEventListener('pointermove', (e) => {
   thumb.x = e.clientX;
   thumb.y = e.clientY;
   keepTargetInRoom();
-  document.getElementById('hint').classList.add('gone');
+  if (phase === 'ready') {
+    phase = 'playing';
+    $('hint').classList.add('gone');
+  }
 });
 const release = (e) => { if (thumb && e.pointerId === thumb.id) thumb = null; };
 canvas.addEventListener('pointerup', release);
@@ -274,11 +304,64 @@ function keepTargetInRoom() {
 
 // ---------- game loop ----------
 
-let points = 0;
+let phase = 'ready';         // ready -> playing -> over
+let points = 0, timeLeft = ROUND, endedAt = 0;
+let best = 0;
+try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* storage blocked: no saved best */ }
+
+function newGame() {
+  phase = 'ready';
+  points = 0;
+  timeLeft = ROUND;
+  thumb = null;
+  hole.value.set(0, 0, START_R);
+  target.x = target.z = 0;
+  for (const item of items) item.state = 'gone';
+  for (const item of items) stock(item, 0);      // biggest first, so they find room
+  $('score').textContent = 0;
+  $('end').hidden = true;
+  $('hint').classList.remove('gone');
+  showTime();
+}
+
+function endGame() {
+  phase = 'over';
+  endedAt = performance.now();
+  thumb = null;
+  target.x = hole.value.x;
+  target.z = hole.value.y;
+  for (const item of items) if (item.state === 'falling') score(item);   // already in: it counts
+  const beaten = points > best;
+  if (beaten) {
+    best = points;
+    try { localStorage.setItem(BEST_KEY, best); } catch { /* storage blocked */ }
+  }
+  $('final').textContent = points;
+  $('best').textContent = beaten ? 'New best!' : `Best ${best}`;
+  $('end').hidden = false;
+}
+
+function score(item) {
+  points += item.kind.points;
+  $('score').textContent = points;
+}
+
+function showTime() {
+  const text = String(Math.ceil(timeLeft));
+  if ($('time').textContent !== text) $('time').textContent = text;
+  $('time').classList.toggle('low', timeLeft <= 10);
+}
+
+function tick(dt) {
+  if (phase !== 'playing') return;
+  timeLeft = Math.max(0, timeLeft - dt);
+  showTime();
+  if (timeLeft === 0) endGame();
+}
 
 function moveHole(dt) {
   const h = hole.value;
-  const goal = START_R * Math.sqrt(1 + points / GROWTH);
+  const goal = Math.min(MAX_R, START_R * Math.sqrt(1 + points / GROWTH));
   h.z += (goal - h.z) * (1 - Math.exp(-8 * dt));
   keepTargetInRoom();
   const dx = target.x - h.x, dz = target.z - h.y, d = Math.hypot(dx, dz);
@@ -293,11 +376,26 @@ function moveHole(dt) {
 }
 
 function updateItem(item, dt, now) {
+  if (item.state === 'gone') {
+    item.wait -= dt;
+    if (item.wait <= 0 && phase === 'playing') stock(item, DROP_HEIGHT);
+    return;
+  }
+  if (item.state === 'dropping') {
+    item.vy -= GRAVITY * dt;
+    item.y = Math.max(0, item.y + item.vy * dt);
+    if (item.y === 0) { item.vy = 0; item.state = 'standing'; }
+    place(item);
+    placeShadow(item, shadowSize(item));
+    return;
+  }
+
   const h = hole.value, size = item.kind.size;
   let dx = h.x - item.x, dz = h.y - item.z;
   const d = Math.hypot(dx, dz);
 
   if (item.state === 'standing') {
+    if (phase === 'over') return;
     const over = d < h.z;                   // its middle is past the edge
     if (over || item.tilt) {
       if (d > 0.001) { item.dirX = dx / d; item.dirZ = dz / d; }
@@ -332,7 +430,8 @@ function updateItem(item, dt, now) {
   }
   if (item.y < -depth.value) {
     item.state = 'gone';
-    points += item.kind.points;
+    item.wait = RESTOCK;
+    if (phase === 'playing') score(item);
   }
   place(item);
 }
@@ -360,12 +459,14 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+newGame();
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const dt = clamp((now - last) / 1000, 0, 0.05);   // no big jump after the app was in the background
   last = now;
+  tick(dt);
   moveHole(dt);
-  for (const item of items) if (item.state !== 'gone') updateItem(item, dt, now);
+  for (const item of items) updateItem(item, dt, now);
   moveCamera(dt);
   renderer.render(scene, camera);
 });
