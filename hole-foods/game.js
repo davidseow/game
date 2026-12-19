@@ -6,9 +6,8 @@ const ROOM_D = 10;          // half-depth
 const START_R = 0.45;       // hole radius at the start
 const GROWTH = 33;          // points needed to double the hole's area
 const FIT = 0.95;           // an item fits once its size is under this share of the hole
-const MAX_SPEED = 16;       // hole speed cap, so a fast flick can't jump over items
-const MAX_LEAD = 1;         // how far the thumb can get ahead of the hole
-const DRAG_GAIN = 1.2;
+const MAX_SPEED = 24;       // hole speed cap, so a fast flick can't jump over items
+const DRAG_GAIN = 2.3;      // one comfortable swipe crosses the room
 const GRAVITY = 22;
 const PITCH = 1.05;         // camera angle above the floor, in radians
 const FOV = 40;
@@ -258,7 +257,7 @@ canvas.addEventListener('pointermove', (e) => {
   target.z += (e.clientY - thumb.y) * unitsPerPixel * DRAG_GAIN / Math.sin(PITCH);
   thumb.x = e.clientX;
   thumb.y = e.clientY;
-  keepTargetClose();
+  keepTargetInRoom();
   document.getElementById('hint').classList.add('gone');
 });
 const release = (e) => { if (thumb && e.pointerId === thumb.id) thumb = null; };
@@ -267,13 +266,8 @@ canvas.addEventListener('pointercancel', release);
 document.addEventListener('gesturestart', (e) => e.preventDefault());   // iOS pinch zoom
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-function keepTargetClose() {
+function keepTargetInRoom() {
   const h = hole.value;
-  const dx = target.x - h.x, dz = target.z - h.y, d = Math.hypot(dx, dz);
-  if (d > MAX_LEAD) {
-    target.x = h.x + dx / d * MAX_LEAD;
-    target.z = h.y + dz / d * MAX_LEAD;
-  }
   target.x = clamp(target.x, -ROOM_W + h.z, ROOM_W - h.z);
   target.z = clamp(target.z, -ROOM_D + h.z, ROOM_D - h.z);
 }
@@ -286,7 +280,7 @@ function moveHole(dt) {
   const h = hole.value;
   const goal = START_R * Math.sqrt(1 + points / GROWTH);
   h.z += (goal - h.z) * (1 - Math.exp(-8 * dt));
-  keepTargetClose();
+  keepTargetInRoom();
   const dx = target.x - h.x, dz = target.z - h.y, d = Math.hypot(dx, dz);
   const step = d > 0 ? Math.min(1, MAX_SPEED * dt / d) : 0;
   h.x += dx * step;
