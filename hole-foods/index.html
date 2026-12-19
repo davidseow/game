@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2b2340">
+  <title>Hole Foods</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="hud">
+    <div id="score">0</div>
+    <div id="time">60</div>
+  </div>
+  <div id="end" hidden>
+    <h1>Time's up!</h1>
+    <div id="final"></div>
+    <div id="best"></div>
+    <p>Tap to play again</p>
+  </div>
+  <div id="hint">Drag anywhere to move the hole</div>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
