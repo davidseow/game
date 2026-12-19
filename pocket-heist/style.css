@@ -24,7 +24,7 @@ main {
   box-sizing: border-box;
 }
 
-/* The map is a 64x64 canvas (8x8 tiles of 8x8 pixels), scaled up with hard edges.
+/* The map is a canvas of 8x8-pixel tiles (8 to 12 tiles across), scaled up with hard edges.
    fitGrid() in game.js sizes it to fill the free space in whole screen pixels;
    this is only the fallback. */
 #grid {
