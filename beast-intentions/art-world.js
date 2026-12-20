@@ -7,6 +7,7 @@ const SKIN = ramp('#e0a878'), HAIR = ramp('#7a4424'), TUNIC = ramp('#2f8a86'), L
 /** Hats for sale at camp. need: a save test, for hats that are earned rather than bought. */
 export const HATS = {
   straw: { n: 'Straw hat', gold: 60 }, pot: { n: 'Cooking pot', gold: 90 }, party: { n: 'Party hat', gold: 120 }, wizard: { n: 'Wizard hat', gold: 180 },
+  antlers: { n: 'Antlers', gold: 0, need: S => Object.values(S.pages || {}).filter(p => p.done).length >= 10, why: 'Master 10 beasts' },
   crown: { n: 'Dragon crown', gold: 0, need: S => !!S.bosses?.[4], why: 'Beat Vyrmaxia' },
 };
 /** A hat on a head centred at x, y with radius r. */
@@ -15,6 +16,7 @@ function hatOn(g, k, x, y, r) {
   if (k === 'pot') { g.e(x, y - r * .45, r * 1.1, r * .95, STEEL, { c: (X, Y) => Y < y - r * .3 }).l([[x - r * 1.15, y - r * .35, r * .16], [x + r * 1.15, y - r * .35, r * .16]], STEEL).l([[x + r * 1.1, y - r * .5, r * .16], [x + r * 2, y - r * .7, r * .16]], WOOD); }
   if (k === 'party') { g.p([[x - r * .75, y - r * .6], [x + r * .75, y - r * .6], [x + r * .15, y - r * 2.5]], ramp('#e86aa8'), { bev: 1, t: (X, Y) => ((Y - X) / (r * .7) & 1) ? -.25 : 0 }).e(x + r * .15, y - r * 2.6, r * .35, r * .35, ramp('#ffe070')); }
   if (k === 'wizard') { g.e(x, y - r * .6, r * 1.7, r * .4, ramp('#4a3a9a')).p([[x - r * 1.05, y - r * .7], [x + r * 1.05, y - r * .7], [x + r * .9, y - r * 1.9], [x + r * 1.7, y - r * 2.6], [x + r * .1, y - r * 2.2]], ramp('#4a3a9a'), { bev: 1.2 }); g.d(x - r * .3, y - r * 1.2, '#ffe070').d(x + r * .4, y - r * 1.6, '#ffe070'); }
+  if (k === 'antlers') [-1, 1].forEach(s => g.l([[x + s * r * .45, y - r * .7, r * .18], [x + s * r * .9, y - r * 1.6, r * .16], [x + s * r * .7, y - r * 2.3, r * .13]], WOOD).l([[x + s * r * .85, y - r * 1.35, r * .14], [x + s * r * 1.5, y - r * 1.8, r * .12]], WOOD));
   if (k === 'crown') { g.p([[x - r * .85, y - r * .55], [x - r * .95, y - r * 1.6], [x - r * .45, y - r * 1.1], [x, y - r * 1.8], [x + r * .45, y - r * 1.1], [x + r * .95, y - r * 1.6], [x + r * .85, y - r * .55]], ramp('#ffc83c'), { bev: 1 }).e(x, y - r * .85, r * .2, r * .2, ramp('#e8485a')); }
 }
 export function hero(g, { pose = 'idle', f = 0, stone, hat } = {}) {
