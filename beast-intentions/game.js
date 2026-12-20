@@ -1,7 +1,7 @@
 import { G, text, textWidth, wrap, clamp, hash, px, gild } from './pixel.js';
 import { ART } from './art-monsters.js';
 import { hero, chibi, propCanvas, gate, iconCanvas, hitCanvas, HITS, ICONS, ground, backdrop, themeProps, themeFx } from './art-world.js';
-import { MON, IDS, AREAS, TOOLS, PERKS, Battle, newPage, stats, xpFor } from './monsters.js';
+import { MON, IDS, AREAS, TOOLS, PERKS, Battle, INSTINCT, newPage, stats, xpFor } from './monsters.js';
 import { newBounty, RULES } from './bounty.js';
 import { dailyHunt, dailyRecord, dailyGold, TWISTS } from './daily.js';
 import { makeMap, flood, MW, MH, CAMP, GATE } from './map.js';
@@ -38,7 +38,7 @@ const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}`, () => 
 const prop = (n, v = 0) => memo(props, n + v, () => propCanvas(n, v));
 
 // ---------- saved state ----------
-const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, seen: {}, perks: [], muted: false, won: false, started: false });
+const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, seen: {}, perks: [], instinct: 0, muted: false, won: false, started: false });
 let S = fresh();
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.lv) S = { ...fresh(), ...j }; } catch { /* no save, or storage blocked */ }
 setMuted(S.muted); setMusic(S.music !== false);
@@ -297,7 +297,7 @@ function dailyIntro() {
 }
 function dailyStart() {
   const d = S.daily, { mon, twist } = dailyHunt(d.day, d.open), a = MON[mon].area, s = st(), big = twist === 'giant' ? 1.7 : 1, glass = twist === 'glass' ? 2 : 1;
-  dailyKit = { hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold }; Object.assign(S, { hp: s.max, mp: twist === 'parched' ? 0 : s.mpMax, potions: twist === 'dry' ? 0 : 2 });
+  dailyKit = { instinct: S.instinct, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold }; Object.assign(S, { instinct: 0, hp: s.max, mp: twist === 'parched' ? 0 : s.mpMax, potions: twist === 'dry' ? 0 : 2 });
   startBattle(mon, { type: 'daily', twist, tier: { hp: HPS[d.open] / HPS[a] * big, atk: ATKS[d.open] / ATKS[a] * glass * (big > 1 ? .85 : 1) } });
   B.p.pow *= glass; V.msg = `${TWISTS[twist].n}! ${TWISTS[twist].t}`; V.col = C.gold; Object.assign(S, dailyKit); save();
 }
@@ -315,8 +315,8 @@ function dailyEnd() {
 const nightmare = ent => S.won && S.nightmare && (ent.type === 'mon' || ent.type === 'gate');
 const nightmareIntro = () => ask('Nightmare', ['Every beast in every land is now tougher than the Ember Deep.', { icon: 'coin', t: 'Gold and XP to match, wherever you hunt.' }, { t: `Bosses beaten on Nightmare: ${Object.keys(S.darkBosses || {}).length} of 5`, col: C.gold }], [[S.nightmare ? 'Turn it off' : 'Turn it on', () => { S.nightmare = !S.nightmare; track('nightmare', { on: S.nightmare ? 'yes' : 'no' }); save(); }, { gold: 1 }], ['Back']]);
 function startBattle(id, ent) {
-  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2) } : ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
-  V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
+  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2) } : ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
+  V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, ins: p.instinct, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   if (MON[id].boss) { V.card = 2.2; V.shake = .5; sfx('roar'); }
   scene = 'battle'; sfx('start'); track('fight_start', { beast: id, first_meeting: first ? 'yes' : 'no', level: S.lv }); save();
   if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (gold) { V.msg = 'A gilded beast! Tougher and meaner, but it pays triple gold.'; V.col = C.gold; } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
@@ -324,11 +324,11 @@ function startBattle(id, ent) {
 }
 // One event per finished fight: which beast, how it went, and whether its secret was known.
 const trackFight = result => track('fight_end', { beast: B.id, result, kind: ['arena', 'daily'].includes(V.ent.type) ? V.ent.type : V.ent.gold ? 'gilded' : B.def.boss ? 'boss' : 'wild', rounds: B.turns, hp_left: Math.round(100 * B.p.hp / B.p.max), secret: page(B.id).facts[B.def.facts[0][0]] === 2 ? 'proven' : 'unknown', level: S.lv });
-const COLS = { blade: '#e8f4ff', hammer: '#e0c090', bow: '#f0e0b0', fire: '#ff8a2c', frost: '#9ae0ff', spark: '#fff06a', poison: '#a8e04a' };
+const COLS = { instinct: '#ffd85a', blade: '#e8f4ff', hammer: '#e0c090', bow: '#f0e0b0', fire: '#ff8a2c', frost: '#9ae0ff', spark: '#fff06a', poison: '#a8e04a' };
 const mx = () => W - 150 + 66, gyOf = () => Math.round((H - 122) * .84);
 const num = (x, y, s, col, z = 2) => V.nums.push({ x, y, s: String(s), col, t: 0, z });
 const burst = (x, y, col, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, v = 20 + Math.random() * 90; V.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, t: .3 + Math.random() * .5, col: Math.random() < .25 ? '#ffffff' : col, s: 1 + (Math.random() * 2.4 | 0) }); } };
-function snap(s) { Object.assign(V, { hp: s.hp, php: s.php, mp: s.mp, pose: s.pose, st: s.st }); }
+function snap(s) { Object.assign(V, { hp: s.hp, php: s.php, mp: s.mp, ins: s.ins, pose: s.pose, st: s.st }); }
 // Text you have read before flashes by; new text stays up long enough to read.
 const read = s => { const k = s.replace(/\d+/g, '#'); if (S.read[k]) return S.fast ? .3 : .5; S.read[k] = 1; return (.75 + s.length * .021) * (S.fast ? .55 : 1); };
 /** Start one battle event; returns how long to show it. */
@@ -336,8 +336,8 @@ function begin(ev) {
   const X = mx(), gy = gyOf();
   const say = (s, col = C.txt) => { V.msg = s; V.col = col; };
   switch (ev.e) {
-    case 'act': { const a = ev.a; V.hero = { blade: 'slash', hammer: 'smash', bow: 'bow', fire: 'cast', frost: 'cast', spark: 'cast', potion: 'drink' }[a] || a; V.heroT = 9; sfx(a === 'dodge' ? 'dodge' : a === 'guard' ? 'block' : TOOLS[a] ? a : ''); if (a === 'bow' || TOOLS[a]?.mp) V.shot = { t: 0, k: a }; say(TOOLS[a] ? '' : { guard: 'You raise your shield.', dodge: 'You get ready to roll.', study: 'You watch closely and take notes.', potion: 'You gulp down a potion.' }[a]); return TOOLS[a] ? .28 : .35; }
-    case 'mhit': { snap(ev.s); V.shot = null; if (HITS[ev.t] && ev.cls > 0) V.fx = { t: 0, k: ev.t, z: ev.cls === 3 ? 1.5 : ev.cls === 2 ? 1 : .6 }; V.flash = ev.cls > 1 ? .16 : .06; V.knock = ev.cls; const y = gy - 60; if (ev.cls === 0) { num(X, y - 10, 'No effect', C.dim, 1); sfx('nope'); } else { num(X, y - 16, ev.n, ev.cls === 3 ? C.gold : ev.cls === 1 ? C.dim : '#ffffff', ev.cls === 3 ? 3 : 2); if (ev.cls === 3) { num(X, y - 34, 'WEAK POINT!', C.gold, 1); V.shake = .35; sfx('weak'); } else sfx(ev.cls === 1 ? 'nope' : 'hit'); if (ev.cls === 1) num(X, y - 28, 'Resisted', C.dim, 1); } burst(X, y, COLS[ev.t] || '#fff', [3, 7, 16, 40][ev.cls]); if (ev.text) { say(ev.text, ev.cls === 3 ? C.gold : C.txt); return read(ev.text); } say(ev.cls === 3 ? 'A crushing blow!' : ev.cls === 1 ? 'It barely notices.' : 'A solid hit.'); return .6; }
+    case 'act': { const a = ev.a; V.hero = { blade: 'slash', hammer: 'smash', bow: 'bow', fire: 'cast', frost: 'cast', spark: 'cast', instinct: 'slash', potion: 'drink' }[a] || a; V.heroT = 9; sfx(a === 'dodge' ? 'dodge' : a === 'guard' ? 'block' : a === 'instinct' ? 'instinct' : TOOLS[a] ? a : ''); if (a === 'instinct') V.flare = .5; if (a === 'bow' || TOOLS[a]?.mp) V.shot = { t: 0, k: a }; say(TOOLS[a] ? '' : { guard: 'You raise your shield.', dodge: 'You get ready to roll.', study: 'You watch closely and take notes.', potion: 'You gulp down a potion.', instinct: 'Everything slows down...' }[a]); return a === 'instinct' ? .6 : TOOLS[a] ? .28 : .35; }
+    case 'mhit': { snap(ev.s); V.shot = null; if (HITS[ev.t] && ev.cls > 0) V.fx = { t: 0, k: ev.t, z: ev.cls === 3 ? 1.5 : ev.cls === 2 ? 1 : .6 }; V.flash = ev.cls > 1 ? .16 : .06; V.knock = ev.cls; const y = gy - 60; if (ev.cls === 0) { num(X, y - 10, 'No effect', C.dim, 1); sfx('nope'); } else { num(X, y - 16, ev.n, ev.cls === 3 ? C.gold : ev.cls === 1 ? C.dim : '#ffffff', ev.cls === 3 ? 3 : 2); if (ev.cls === 3) { num(X, y - 34, ev.t === 'instinct' ? 'INSTINCT!' : 'WEAK POINT!', C.gold, 1); V.shake = .35; sfx('weak'); } else sfx(ev.cls === 1 ? 'nope' : 'hit'); if (ev.cls === 1) num(X, y - 28, 'Resisted', C.dim, 1); } burst(X, y, COLS[ev.t] || '#fff', [3, 7, 16, 40][ev.cls]); if (ev.text) { say(ev.text, ev.cls === 3 ? C.gold : C.txt); return read(ev.text); } say(ev.cls === 3 ? 'A crushing blow!' : ev.cls === 1 ? 'It barely notices.' : 'A solid hit.'); return .6; }
     case 'swing': V.shot = null; return .1;
     case 'phit': snap(ev.s); V.heroT = 0; V.hero = B.act_ === 'stone' ? 'idle' : ev.s.php <= 0 ? 'down' : 'hurt'; V.heroT = ev.s.php <= 0 ? 99 : .4; V.hflash = .15; V.shake = ev.n > B.p.max * .2 ? .4 : .18; num(44, gy - 50, ev.n, ev.t === 'poison' ? C.green : C.red); burst(44, gy - 24, ev.t === 'poison' ? C.green : C.red, 12); sfx('ouch'); if (ev.t === 'poison') { say('Poison burns in your veins.', C.green); } if (S.buzz !== false) navigator.vibrate?.(ev.n > B.p.max * .2 ? 60 : 25); return .55;
     case 'pheal': snap(ev.s); num(44, gy - 50, '+' + ev.n, C.green); burst(44, gy - 30, C.green, 16); sfx('heal'); return .6;
@@ -346,6 +346,7 @@ function begin(ev) {
     case 'block': sfx('block'); burst(66, gy - 30, '#fff0b0', 10); num(52, gy - 58, 'Blocked', C.blue, 1); return .15;
     case 'miss': sfx('dodge'); num(52, gy - 58, 'Dodged!', C.blue, 1); return .35;
     case 'say': snap(ev.s); say(ev.text); if (ev.text.startsWith('You meet its eyes')) V.stoned = 1; return read(ev.text);
+    case 'read': snap(ev.s); V.pip = .5; sfx(ev.n >= INSTINCT ? 'full' : 'read'); return .05;
     case 'clue': sfx('clue'); say(`Clue: "${ev.text}"`, C.gold); return read(ev.text) + .8;
     case 'learn': sfx('learn'); V.learn = ev.text; say('Journal: ' + ev.text, C.green); return read(ev.text) + .8;
     case 'ready': snap(ev.s); V.stoned = 0; V.hero = 'idle'; V.heroT = 0; return .02;
@@ -356,7 +357,7 @@ function begin(ev) {
 const DIE = .9;
 function updateBattle(dt) {
   if (!V || dialog) return;
-  V.t -= dt; for (const k of ['shake', 'flash', 'hflash', 'lunge']) V[k] = Math.max(0, V[k] - dt); if (V.heroT > 0 && V.heroT < 9) { V.heroT -= dt; if (V.heroT <= 0) V.hero = 'idle'; }
+  V.t -= dt; for (const k of ['shake', 'flash', 'hflash', 'lunge', 'flare', 'pip']) V[k] = Math.max(0, (V[k] || 0) - dt); if (V.heroT > 0 && V.heroT < 9) { V.heroT -= dt; if (V.heroT <= 0) V.hero = 'idle'; }
   if (V.shot) V.shot.t += dt;
   if (V.fx && (V.fx.t += dt) > .34) V.fx = null;
   if (V.die) { V.die = Math.max(.001, V.die - dt); if (Math.random() < .8) V.sparks.push({ x: mx() + (Math.random() - .5) * 90, y: gyOf() - Math.random() * 100, vx: (Math.random() - .5) * 20, vy: -70, t: .6, col: themeFx(MON[B.id].area), s: 2 }); }
@@ -364,10 +365,10 @@ function updateBattle(dt) {
   if (V.ready && V.php < B.p.max * .25 && (V.beat = (V.beat ?? 0) - dt) <= 0) { V.beat = 1.05; sfx('heart'); }
   for (const n of V.nums) n.t += dt; V.nums = V.nums.filter(n => n.t < 1.1);
   for (const s of V.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 220 * dt; s.t -= dt; } V.sparks = V.sparks.filter(s => s.t > 0);
-  if (!V.ready && !V.result && V.t <= 0) { const ev = V.q.shift(); if (ev) V.t = begin(ev); else if (B.over) endBattle(); else { V.ready = true; V.msg = ''; if (V.hero !== 'down') V.hero = 'idle'; } }
+  if (!V.ready && !V.result && V.t <= 0) { const ev = V.q.shift(); if (ev) V.t = begin(ev); else if (B.over) endBattle(); else { V.ready = true; V.msg = ''; if (V.hero !== 'down') V.hero = 'idle'; if (B.can('instinct') && !S.tips.instinct) { S.tips.instinct = 1; ask('Instinct is full!', [{ icon: 'study', t: 'Every beast you read right fills a gold gem: a blocked jab, a dodged slam, a weak point.' }, { icon: 'blade', t: 'With three gems you can strike through any hide and stop the beast in its tracks.' }, { t: 'Gems carry over between fights, but a solid hit knocks one loose.', col: C.dim }], [['Let me at it', null, { gold: 1 }]]); } } }
 }
 function doAct(a) { if (!V.ready || !B.can(a)) { sfx('nope'); return; } V.ready = false; V.t = 0; V.msg = ''; V.q = B.act(a).slice(); }
-function takeBack() { const p = B.p; Object.assign(S, { hp: p.hp, mp: p.mp, potions: p.potions, gold: p.gold }); }
+function takeBack() { const p = B.p; Object.assign(S, { hp: p.hp, mp: p.mp, potions: p.potions, gold: p.gold, instinct: p.instinct }); }
 function endBattle() {
   if (B.over === 'won') { const n = S.count ||= {}, add = k => { n[k] = (n[k] || 0) + 1; }; if (!B.lost) add('clean'); if (B.turns <= 4) add('quick'); if (V.ent.gold) add('gilded'); }
   takeBack(); trackFight(B.over); const id = B.id, d = MON[id], a = d.area, lines = [];
@@ -415,6 +416,7 @@ function drawBattle() {
   if (V.php > 0 && V.php < p.max * .25 && !V.result) { const k = .5 + .5 * Math.sin(time * 6); ctx.fillStyle = '#e02840'; for (let i = 0; i < 4; i++) { ctx.globalAlpha = (.12 + .3 * k) * (1 - i / 4); const q = i * 3; ctx.fillRect(q, q, W - q * 2, 3); ctx.fillRect(q, sh - q - 3, W - q * 2, 3); ctx.fillRect(q, q + 3, 3, sh - q * 2 - 6); ctx.fillRect(W - q - 3, q + 3, 3, sh - q * 2 - 6); } ctx.globalAlpha = 1; }
   V.nums.forEach((n, i) => text(ctx, n.s, clamp(n.x, 30, W - 34), n.y - Math.min(n.t * 60, 22) , n.col, { align: 'c', z: n.z }));
   ctx.restore();
+  if (V.flare) { const k = V.flare / .5; ctx.globalAlpha = k * .55; ctx.fillStyle = '#1a0a28'; ctx.fillRect(0, 0, W, sh); ctx.globalAlpha = k; ctx.fillStyle = C.gold; for (let i = 0; i < 22; i++) { const y = hash(i, 7) * sh | 0, l = 30 + hash(i, 8) * 70; ctx.fillRect(((hash(i, 9) * W + (1 - k) * 420) % (W + 100)) - 100 | 0, y, l, 1 + i % 2); } ctx.globalAlpha = 1; }
   // boss entrance: a name card sweeps across the middle
   if (V.card > 0) { const t = 2.2 - V.card, k = clamp(Math.min(t * 4, V.card * 4), 0, 1), y = sh * .3 | 0, hh = Math.round(23 * k), dx = (1 - clamp(t * 3, 0, 1)) * W; ctx.fillStyle = 'rgba(20,6,16,.86)'; ctx.fillRect(0, y - hh, W, hh * 2); ctx.fillStyle = C.red; ctx.fillRect(0, y - hh, W, 2); ctx.fillRect(0, y + hh - 2, W, 2); if (k > .9) { text(ctx, d.name, W / 2 + dx, y - 14, C.gold, { align: 'c', z: textWidth(d.name, 2) < W - 8 ? 2 : 1 }); text(ctx, `Ruler of ${AREAS[a]}`, W / 2 - dx, y + 8, C.txt, { align: 'c' }); } }
   // monster plate
@@ -426,11 +428,17 @@ function drawBattle() {
   const top = py - Math.max(0, say.length - 3) * 10; box(0, top, W, H - top); hot(0, 0, W, py + 46, () => { if (!V.ready) V.t = Math.min(V.t, .02); }); // grows upward for long hints
   say.forEach((l, i) => text(ctx, l[0], 8, top + 6 + i * 10, l[1]));
   if (V.ready && V.msg) hot(0, 0, W, py + 46, () => { V.msg = ''; });
+  drawInstinct(top);
   const by = py + 38; text(ctx, 'HP', 8, by - 1, C.red); bar(22, by, 64, 5, V.php / p.max, V.php / p.max < .3 ? '#ff3040' : C.red); text(ctx, `${V.php}/${p.max}`, 91, by - 1); pips(W - 6 - p.mpMax * 9, by - 1, V.mp, p.mpMax); if (p.poison && V.ready) text(ctx, 'poison', W - 10 - p.mpMax * 9, by - 1, C.green, { align: 'r' });
   const cols = ['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'], bw = (W - 4) / 5 | 0;
   cols.forEach((k, i) => { const own = !TOOLS[k] || p.tools.includes(k), off = !V.ready || !B.can(k), X = 2 + (i % 5) * bw, Y = py + 50 + (i / 5 | 0) * 35; button(X, Y, bw, 35, !own ? '? ? ?' : p.locks[k] && V.ready ? 'stuck' : k === 'potion' ? 'Drink ' + p.potions : TOOLS[k] ? TOOLS[k].n : k[0].toUpperCase() + k.slice(1), () => doAct(k), { icon: own ? k : 'lock', off }); if (TOOLS[k]?.mp && own) { ctx.fillStyle = C.blue; ctx.fillRect(X + bw - 8, Y + 4, 4, 4); }
     // what your journal says about this attack: up = has hit a weak point, down = only weak hits so far, cross = nothing or heals
     const r = own && TOOLS[k] ? page(B.id).tools[k] : undefined; if (r !== undefined && r !== 2) { const art = r === 3 ? ['..#..', '.###.', '##.##', '#...#', '.....'] : r === 1 ? ['.....', '#...#', '##.##', '.###.', '..#..'] : ['#...#', '.#.#.', '..#..', '.#.#.', '#...#']; ctx.globalAlpha = off ? .45 : 1; ctx.fillStyle = C.ink; ctx.fillRect(X + 3, Y + 3, 7, 7); ctx.fillStyle = r === 3 ? C.green : r === 1 ? C.dim : C.red; art.forEach((l, j) => [...l].forEach((c, n) => c === '#' && ctx.fillRect(X + 4 + n, Y + 4 + j, 1, 1))); ctx.globalAlpha = 1; } });
+}
+/** Three gems above the panel. When all are lit they become the button that spends them. */
+function drawInstinct(top) {
+  if (V.ready && B.can('instinct')) { const k = .5 + .5 * Math.sin(time * 7); button(4, top - 27, 92, 25, 'INSTINCT!', () => doAct('instinct'), { gold: 1, col: k > .4 ? '#fff4b0' : C.gold }); if (Math.random() < .25) V.sparks.push({ x: 6 + Math.random() * 88, y: top - 24, vx: 0, vy: -50, t: .5, col: C.gold, s: 1 }); return; }
+  for (let i = 0; i < INSTINCT; i++) { const on = i < V.ins, z = on && i === V.ins - 1 && V.pip > 0 ? 2 : 0, x = 10 + i * 12, y = top - 9; for (const [r, col] of [[5 + z, C.ink], [4 + z, on ? C.gold : '#3a2e4c'], [1, on ? '#fff4b0' : '#3a2e4c']]) { ctx.fillStyle = col; for (let q = -r; q <= r; q++) { const w = r - Math.abs(q); ctx.fillRect(x - w, y + q, w * 2 + 1, 1); } } }
 }
 function flee() {
   const mv = B.def.moves[B.m.move]; if (B.m.stun <= 0 && mv.k !== 'none' && !B.def.boss) B.p.hp = Math.max(1, B.p.hp - Math.round(B.m.atk)); takeBack(); trackFight('ran');
@@ -486,7 +494,7 @@ cv.addEventListener('pointercancel', () => { press = null; });
 addEventListener('keydown', e => {
   wake(); keys[e.key] = 1; if (e.repeat) return;
   if (dialog) { if (e.key === 'Enter' || e.key === ' ') { const b = dialog.btns[0]; if (dialog.title.startsWith('Choose')) return; dialog = null; b[1] && b[1](); e.preventDefault(); } return; }
-  if (scene === 'battle') { const i = '1234567890'.indexOf(e.key); if (i >= 0) doAct(['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'][i]); if (e.key === ' ' || e.key === 'Enter') V.t = 0; } else if (e.key === 'j' && scene === 'map') openJournal(); else if (e.key === 'Escape' && ['journal', 'camp', 'charms', 'feats'].includes(scene)) scene = scene === 'camp' || scene === 'feats' ? 'map' : scene === 'charms' ? 'camp' : J.back;
+  if (scene === 'battle') { const i = '1234567890'.indexOf(e.key); if (i >= 0) doAct(['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'][i]); if (e.key === 'i') doAct('instinct'); if (e.key === ' ' || e.key === 'Enter') V.t = 0; } else if (e.key === 'j' && scene === 'map') openJournal(); else if (e.key === 'Escape' && ['journal', 'camp', 'charms', 'feats'].includes(scene)) scene = scene === 'camp' || scene === 'feats' ? 'map' : scene === 'charms' ? 'camp' : J.back;
 });
 addEventListener('keyup', e => { keys[e.key] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; press = null; });
