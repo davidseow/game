@@ -1,7 +1,7 @@
 import { G, text, textWidth, wrap, clamp, hash, px, gild } from './pixel.js';
 import { ART } from './art-monsters.js';
 import { hero, chibi, propCanvas, gate, iconCanvas, ICONS, ground, backdrop, themeProps, themeFx } from './art-world.js';
-import { MON, IDS, AREAS, TOOLS, Battle, newPage, stats, xpFor } from './monsters.js';
+import { MON, IDS, AREAS, TOOLS, PERKS, Battle, newPage, stats, xpFor } from './monsters.js';
 import { newBounty, RULES } from './bounty.js';
 import { makeMap, flood, MW, MH, CAMP, GATE } from './map.js';
 import { sfx, wake, setMuted } from './sound.js';
@@ -34,7 +34,7 @@ const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}`, () => 
 const prop = (n, v = 0) => memo(props, n + v, () => propCanvas(n, v));
 
 // ---------- saved state ----------
-const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, muted: false, won: false, started: false });
+const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, perks: [], muted: false, won: false, started: false });
 let S = fresh();
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.lv) S = { ...fresh(), ...j }; } catch { /* no save, or storage blocked */ }
 setMuted(S.muted); setMusic(S.music !== false);
@@ -44,6 +44,11 @@ const st = () => stats(S.lv, S.up);
 const areaMons = (a, boss) => IDS.filter(id => MON[id].area === a && (boss || !MON[id].boss));
 const mastered = a => areaMons(a).filter(id => S.pages[id]?.done).length;
 const NEED = 3;
+const allMastered = () => IDS.filter(i => S.pages[i]?.done).length;
+function offerPerk() {
+  const left = Object.keys(PERKS).filter(k => !S.perks.includes(k)), n = S.perks.length, r = k => hash(k.charCodeAt(0) * 31 + k.length, n * 7 + k.charCodeAt(1)), three = left.sort((a, b) => r(a) - r(b)).slice(0, 3);
+  sfx('learn'); ask('Choose a hunter perk', [{ t: `${(n + 1) * 5} beasts mastered! The Guild is impressed.`, col: C.green }, ...three.map(k => ({ icon: PERKS[k].icon, t: PERKS[k].t }))], three.map(k => [PERKS[k].n, () => { S.perks.push(k); save(); }, { gold: 1 }]));
+}
 
 // ---------- UI kit: widgets register hit boxes as they draw ----------
 let ui = [], press = null, scene = 'title', dialog = null, map = null;
@@ -107,6 +112,7 @@ function touch(e) {
 function puff(x, y, col, n = 14) { for (let i = 0; i < n; i++) parts.push({ x: x * T + 12, y: y * T + 12, vx: (Math.random() - .5) * 70, vy: -Math.random() * 70, t: .6, col }); }
 const keys = {};
 function updateMap(dt) {
+  if (!dialog && S.perks.length < 6 && allMastered() >= (S.perks.length + 1) * 5) offerPerk();
   if (!dialog) {
     if (press && press.map && time - press.t0 > .25) { const c = cam(); walkTo(Math.floor((press.x + c.x) / T), Math.floor((press.y + c.y) / T)); }
     const kx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0), ky = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0);
@@ -150,7 +156,7 @@ function drawMap() {
   const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax);
   text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, C.dim, { align: 'r' });
   const bw = (W - 8) / 3 | 0, by = H - 36; button(3, by, bw, 34, 'Journal', () => openJournal(), { icon: 'book' }); button(4 + bw, by, bw, 34, 'Drink x' + S.potions, () => { S.potions--; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .55)); sfx('heal'); save(); }, { icon: 'potion', off: !S.potions || S.hp >= s.max });
-  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Sound: ' + (S.muted ? 'off' : 'on'), () => { S.muted = !S.muted; setMuted(S.muted); save(); }], ['Music: ' + (S.music === false ? 'off' : 'on'), () => { S.music = S.music === false; setMusic(S.music); save(); }]]), { icon: 'seal' });
+  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Sound: ' + (S.muted ? 'off' : 'on'), () => { S.muted = !S.muted; setMuted(S.muted); save(); }], ['Music: ' + (S.music === false ? 'off' : 'on'), () => { S.music = S.music === false; setMusic(S.music); save(); }]]), { icon: 'seal' });
 }
 function pips(x, y, n, max) { for (let i = 0; i < max; i++) { ctx.fillStyle = C.ink; ctx.fillRect(x + i * 9, y, 8, 8); ctx.fillStyle = i < n ? C.blue : '#2a2444'; ctx.fillRect(x + 1 + i * 9, y + 1, 6, 6); if (i < n) { ctx.fillStyle = '#c8ecff'; ctx.fillRect(x + 2 + i * 9, y + 2, 2, 2); } } }
 
@@ -217,7 +223,7 @@ function arenaEnd(id) {
   save();
 }
 function startBattle(id, ent) {
-  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
+  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools, perks: S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   scene = 'battle'; sfx('start'); save();
   if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (gold) { V.msg = 'A gilded beast! Tougher and meaner, but it pays triple gold.'; V.col = C.gold; } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
@@ -370,7 +376,7 @@ cv.addEventListener('pointerup', e => { if (!press) return; const p = at(e), a =
 cv.addEventListener('pointercancel', () => { press = null; });
 addEventListener('keydown', e => {
   wake(); keys[e.key] = 1; if (e.repeat) return;
-  if (dialog) { if (e.key === 'Enter' || e.key === ' ') { const b = dialog.btns[0]; dialog = null; b[1] && b[1](); e.preventDefault(); } return; }
+  if (dialog) { if (e.key === 'Enter' || e.key === ' ') { const b = dialog.btns[0]; if (dialog.title.startsWith('Choose')) return; dialog = null; b[1] && b[1](); e.preventDefault(); } return; }
   if (scene === 'battle') { const i = '1234567890'.indexOf(e.key); if (i >= 0) doAct(['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'][i]); if (e.key === ' ' || e.key === 'Enter') V.t = 0; } else if (e.key === 'j' && scene === 'map') openJournal(); else if (e.key === 'Escape' && (scene === 'journal' || scene === 'camp')) scene = scene === 'camp' ? 'map' : J.back;
 });
 addEventListener('keyup', e => { keys[e.key] = 0; });
