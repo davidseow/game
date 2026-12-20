@@ -8,6 +8,7 @@ import { makeMap, flood, MW, MH, CAMP, GATE } from './map.js';
 import { sfx, wake, setMuted } from './sound.js';
 import { tick as music, setMusic } from './music.js';
 import { track } from './analytics.js';
+import { FEATS, nextFeat } from './feats.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
 
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), KEY = 'beast-intentions.save', T = 24, PI = Math.PI;
@@ -159,7 +160,7 @@ function drawMap() {
   drawMini(); const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax);
   text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, S.won && S.nightmare ? C.red : C.dim, { align: 'r' });
   const bw = (W - 8) / 3 | 0, by = H - 36; button(3, by, bw, 34, 'Journal', () => openJournal(), { icon: 'book' }); button(4 + bw, by, bw, 34, 'Drink x' + S.potions, () => { S.potions--; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .55)); sfx('heal'); save(); }, { icon: 'potion', off: !S.potions || S.hp >= s.max });
-  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Settings', settings]]), { icon: 'seal' });
+  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Feats', () => { scene = 'feats'; }], ['Settings', settings]]), { icon: 'seal' });
 }
 // Each switch reopens the menu, so you can see it change.
 const settings = () => { const sw = (n, on, fn) => [`${n}: ${on ? 'on' : 'off'}`, () => { fn(); save(); settings(); }]; ask('Settings', [], [sw('Sound', !S.muted, () => { S.muted = !S.muted; setMuted(S.muted); }), sw('Music', S.music !== false, () => { S.music = S.music === false; setMusic(S.music); }), ...(navigator.vibrate ? [sw('Vibration', S.buzz !== false, () => { S.buzz = S.buzz === false; })] : []), sw('Fast battle text', !!S.fast, () => { S.fast = !S.fast; }), ['Done', null, { gold: 1 }]]); };
@@ -201,6 +202,27 @@ function drawCamp() {
 
   const jw = (W - 16 - (jobs.length - 1) * 3) / jobs.length; jobs.forEach(([long, short, fn, off, gold], i) => button(8 + i * (jw + 3), by, jw | 0, 24, jobs.length > 1 ? short : long, fn, { off, gold }));
   const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ...(S.won ? [['Nightmare: ' + (S.nightmare ? 'on' : 'off'), nightmareIntro]] : []), ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
+}
+
+// ---------- feats ----------
+let toast = null;
+function checkFeats() { const k = nextFeat(S); if (!k) return; (S.feats ||= {})[k] = 1; S.gold += FEATS[k].gold; toast = { k, t: 3.4 }; sfx('learn'); track('feat', { feat: k }); save(); }
+/** A card that slides in over the map or camp and leaves on its own. */
+function drawToast(dt) {
+  if (dialog || (scene !== 'map' && scene !== 'camp')) return; if (!toast) { if (S.started && banner <= 0) checkFeats(); return; }
+  const f = FEATS[toast.k], k = clamp(Math.min(3.4 - toast.t, toast.t) * 5, 0, 1), w = Math.min(W - 4, Math.max(170, textWidth(f.t) + 44)), x = (W - w) / 2 | 0, y = Math.round(36 - (1 - k) * 80); toast.t -= dt;
+  box(x, y, w, 34, '#4a3418', C.gold); ctx.drawImage(icons.seal, x + 5, y + 5); text(ctx, 'Feat: ' + f.n, x + 34, y + 7, C.gold); text(ctx, `${f.t}`, x + 34, y + 19, C.txt); text(ctx, `+${f.gold}`, x + w - 7, y + 7, C.gold, { align: 'r' });
+  if (toast.t <= 0) toast = null;
+}
+function drawFeats() {
+  ctx.fillStyle = C.ink; ctx.fillRect(0, 0, W, H); const ks = Object.keys(FEATS), rh = Math.min(34, (H - 54) / ks.length | 0);
+  text(ctx, 'Feats', 8, 8, C.gold); text(ctx, `${ks.filter(k => S.feats?.[k]).length}/${ks.length} done`, W - 8, 8, C.dim, { align: 'r' });
+  ks.forEach((k, i) => {
+    const f = FEATS[k], y = 21 + i * rh, got = S.feats?.[k], n = Math.min(f.at(S), f.goal); box(2, y, W - 4, rh - 1, got ? '#2c3a2c' : C.panel, got ? '#6a9a4a' : C.line);
+    text(ctx, f.n, 8, y + (rh >= 28 ? 5 : 4), got ? C.green : C.txt); text(ctx, got ? 'Done' : `${f.gold} gold`, W - 8, y + (rh >= 28 ? 5 : 4), got ? C.green : C.gold, { align: 'r' });
+    text(ctx, f.t, 8, y + rh - 12, C.dim); if (!got && f.goal > 1) text(ctx, `${n}/${f.goal}`, W - 8, y + rh - 12, C.txt, { align: 'r' });
+  });
+  button(4, H - 28, W - 8, 25, 'Back', () => { scene = 'map'; }, { gold: 1 });
 }
 
 // ---------- charms ----------
@@ -347,6 +369,7 @@ function updateBattle(dt) {
 function doAct(a) { if (!V.ready || !B.can(a)) { sfx('nope'); return; } V.ready = false; V.t = 0; V.msg = ''; V.q = B.act(a).slice(); }
 function takeBack() { const p = B.p; Object.assign(S, { hp: p.hp, mp: p.mp, potions: p.potions, gold: p.gold }); }
 function endBattle() {
+  if (B.over === 'won') { const n = S.count ||= {}, add = k => { n[k] = (n[k] || 0) + 1; }; if (!B.lost) add('clean'); if (B.turns <= 4) add('quick'); if (V.ent.gold) add('gilded'); }
   takeBack(); trackFight(B.over); const id = B.id, d = MON[id], a = d.area, lines = [];
   if (V.ent.type === 'arena') { arenaEnd(id); return; }
   if (V.ent.type === 'daily') { dailyEnd(); return; }
@@ -451,7 +474,7 @@ function frame(now) {
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0);
   music(document.hidden ? null : V && !V.result && (scene === 'battle' || J?.lock && scene === 'journal') ? { area: MON[B.id].area, fight: MON[B.id].boss ? 2 : 1 } : { area: scene === 'title' ? 4 : scene === 'ending' ? 0 : S.area, fight: 0 });
   if (scene === 'map') updateMap(dt); if (scene === 'battle') updateBattle(dt);
-  ui = []; ({ title: drawTitle, map: drawMap, camp: drawCamp, charms: drawCharms, journal: drawJournal, battle: drawBattle, ending: drawEnding })[scene](); drawBanner(dt); drawFade(dt); if (dialog) drawDialog();
+  ui = []; ({ title: drawTitle, map: drawMap, camp: drawCamp, charms: drawCharms, feats: drawFeats, journal: drawJournal, battle: drawBattle, ending: drawEnding })[scene](); drawBanner(dt); drawToast(dt); drawFade(dt); if (dialog) drawDialog();
   requestAnimationFrame(frame);
 }
 const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
@@ -463,7 +486,7 @@ cv.addEventListener('pointercancel', () => { press = null; });
 addEventListener('keydown', e => {
   wake(); keys[e.key] = 1; if (e.repeat) return;
   if (dialog) { if (e.key === 'Enter' || e.key === ' ') { const b = dialog.btns[0]; if (dialog.title.startsWith('Choose')) return; dialog = null; b[1] && b[1](); e.preventDefault(); } return; }
-  if (scene === 'battle') { const i = '1234567890'.indexOf(e.key); if (i >= 0) doAct(['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'][i]); if (e.key === ' ' || e.key === 'Enter') V.t = 0; } else if (e.key === 'j' && scene === 'map') openJournal(); else if (e.key === 'Escape' && ['journal', 'camp', 'charms'].includes(scene)) scene = scene === 'camp' ? 'map' : scene === 'charms' ? 'camp' : J.back;
+  if (scene === 'battle') { const i = '1234567890'.indexOf(e.key); if (i >= 0) doAct(['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'][i]); if (e.key === ' ' || e.key === 'Enter') V.t = 0; } else if (e.key === 'j' && scene === 'map') openJournal(); else if (e.key === 'Escape' && ['journal', 'camp', 'charms', 'feats'].includes(scene)) scene = scene === 'camp' || scene === 'feats' ? 'map' : scene === 'charms' ? 'camp' : J.back;
 });
 addEventListener('keyup', e => { keys[e.key] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; press = null; });
