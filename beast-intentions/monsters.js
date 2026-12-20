@@ -129,6 +129,27 @@ export const MON = {
     },
     end(b) { if (b.m.st.lamp) b.m.st.lamp--; },
   },
+  copycat: {
+    name: 'Copycat', area: 0, hp: 72, atk: 9.5, res: { blade: .55, hammer: .5, bow: .55, fire: .7 }, opener: 'claw',
+    look: 'She has been watching hunters. She has notes.',
+    moves: {
+      claw: { k: 'quick', d: 1, tell: 'Her claws slide out, one by one.', means: 'Scratch. Guard.' },
+      pounce: { k: 'heavy', d: 1.9, tell: 'She crouches low and wiggles her bottom.', means: 'Pounce. Dodge!' },
+      lid: { k: 'none', tell: 'She lifts a pan lid, just like your shield.', means: 'Copying your guard. Hits barely land.' },
+      roll: { k: 'own', tell: 'She tucks her head in, just like you did.', means: 'Copying your roll. She cannot do it!' },
+      stare: { k: 'none', tell: 'She sits and studies you right back.', means: 'Copying your study. Hit her freely.' },
+    },
+    facts: [
+      ['trip', 'She copies whatever you just did. What can a cat not copy?', 'Dodge, and she tries to roll too. She lands on her head, dazed.'],
+      ['lid', 'That pan lid looks familiar.', 'Guard, and she guards next: your hits bounce off the lid.'],
+      ['stare', 'She would love to write a book of her own.', 'Study her, and she spends her next turn studying you.'],
+    ],
+    hit(b, c) { if (b.m.move === 'lid') { c.mult = .15; c.msg = 'CLONK! Right on the pan lid.'; b.learn('lid'); } },
+    run(b) { b.expose(2.6, 1, 'She rolls, squeaks, and stops upside down.', 'tumble'); b.learn('trip'); },
+    end(b) { if (b.m.move === 'stare') b.learn('stare'); },
+    // Copies follow only her own attacks, so nobody can trade guards with her for ever.
+    next(b, r) { const copy = ['claw', 'pounce'].includes(b.m.move) && { guard: 'lid', dodge: 'roll', study: 'stare' }[b.act_]; return copy || (r < .5 ? 'claw' : 'pounce'); },
+  },
   stag: {
     name: 'Moonhart', moon: 1, area: 0, hp: 105, atk: 10, rich: 4, res: { blade: .3, hammer: .3, bow: .3, fire: .3, frost: .3, spark: .3 }, opener: 'idle',
     look: 'Comes with the full moon. It is hunting for a worthy hunter.', bye: 'Moonhart bows to you, and melts into the moonlight.',
