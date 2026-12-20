@@ -16,6 +16,7 @@ import { TRAITS, randomTrait } from './traits.js';
 import { PALS, BONDS, heartsOf, treat } from './pals.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
 import { FISH, fishCanvas, fishIcon, fishSpots, cast, step as fishStep, price } from './fishing.js';
+import { pack, unpack, askCode } from './backup.js';
 import { MEALS, MEAL_FIGHTS, portions } from './meals.js';
 
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), KEY = 'beast-intentions.save', T = 24, PI = Math.PI;
@@ -288,8 +289,18 @@ function drawMap() {
   const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Weapon ranks', showRanks], ['Fish log', () => fishLog(S.area)], ['Feats', () => { scene = 'feats'; }], ['Settings', settings]]), { icon: 'seal' });
 }
 const showRanks = () => ask('Weapon ranks', [{ t: 'Hit weak points to make a weapon stronger.', col: C.dim }, ...S.tools.map(t => { const n = S.skill[t] || 0, r = rankOf(S.skill, t); return { icon: t, t: `${TOOLS[t].n} rank ${r}. ${RANKS[r] ? `Next: ${n}/${RANKS[r]}` : 'Fully mastered!'}`, col: RANKS[r] ? C.txt : C.gold }; })]);
+/** Copy the save as a code, or load one. */
+function backup() {
+  ask('Your save', ['Your phone may clear a game you have not opened for a while. Keep a save code somewhere safe, such as your notes.', { t: 'It also moves your save to another phone.', col: C.dim }], [['Copy my save code', () => {
+    save(); const ok = () => { track('backup', { what: 'copy' }); ask('Copied!', ['Now paste it somewhere you will find it again.'], [['Done', null, { gold: 1 }]]); }, no = () => ask('Could not copy', ['This browser did not allow it.'], [['Back', backup]]);
+    if (navigator.clipboard) navigator.clipboard.writeText(pack(S)).then(ok, no); else no();
+  }, { gold: 1 }], ['Load a save code', () => askCode(code => {
+    const j = unpack(code); if (!j) { sfx('nope'); ask('That code does not work', ['Part of it may be missing. Copy the whole thing, from BEAST1 to the end.'], [['Back', backup]]); return; }
+    ask('Load this save?', [`Level ${j.lv}. Mastered: ${Object.values(j.pages).filter(p => p?.done).length}. Gold: ${j.gold}.`, { t: `It replaces the game on this phone: level ${S.lv}, ${allMastered()} mastered.`, col: '#ff8a8a' }], [['Keep the one here', null, { gold: 1 }], ['Load it', () => { S = { ...fresh(), ...j, started: true }; setMuted(S.muted); setMusic(S.music !== false); trail = []; mini = null; toast = null; track('backup', { what: 'load' }); enterArea(S.area, S.pos); sfx('win'); }]]);
+  })], ['Back', settings]]);
+}
 // Each switch reopens the menu, so you can see it change.
-const settings = () => { const sw = (n, on, fn) => [`${n}: ${on ? 'on' : 'off'}`, () => { fn(); save(); settings(); }]; ask('Settings', [], [sw('Sound', !S.muted, () => { S.muted = !S.muted; setMuted(S.muted); }), sw('Music', S.music !== false, () => { S.music = S.music === false; setMusic(S.music); }), ...(navigator.vibrate ? [sw('Vibration', S.buzz !== false, () => { S.buzz = S.buzz === false; })] : []), sw('Fast battle text', !!S.fast, () => { S.fast = !S.fast; }), ['Done', null, { gold: 1 }]]); };
+const settings = () => { const sw = (n, on, fn) => [`${n}: ${on ? 'on' : 'off'}`, () => { fn(); save(); settings(); }]; ask('Settings', [], [sw('Sound', !S.muted, () => { S.muted = !S.muted; setMuted(S.muted); }), sw('Music', S.music !== false, () => { S.music = S.music === false; setMusic(S.music); }), ...(navigator.vibrate ? [sw('Vibration', S.buzz !== false, () => { S.buzz = S.buzz === false; })] : []), sw('Fast battle text', !!S.fast, () => { S.fast = !S.fast; }), ['Back up or restore', backup], ['Done', null, { gold: 1 }]]); };
 // Minimap: land you have walked near, the gate, camp and any beasts close enough to sense.
 let mini = null;
 function drawMini() {
