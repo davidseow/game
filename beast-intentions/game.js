@@ -34,7 +34,7 @@ const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}`, () => 
 const prop = (n, v = 0) => memo(props, n + v, () => propCanvas(n, v));
 
 // ---------- saved state ----------
-const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, perks: [], muted: false, won: false, started: false });
+const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, seen: {}, perks: [], muted: false, won: false, started: false });
 let S = fresh();
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.lv) S = { ...fresh(), ...j }; } catch { /* no save, or storage blocked */ }
 setMuted(S.muted); setMusic(S.music !== false);
@@ -153,10 +153,25 @@ function drawMap() {
   for (const p of parts) { ctx.fillStyle = p.col; ctx.fillRect(p.x - c.x | 0, p.y - c.y | 0, 2, 2); }
   if (me.path.length) { const [x, y] = me.path[me.path.length - 1]; ctx.strokeStyle = C.gold; ctx.strokeRect(x * T - c.x + 4.5, y * T - c.y + 4.5, 15, 15); }
   hot(0, 0, W, H, null);
-  const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax);
+  drawMini(); const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax);
   text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, C.dim, { align: 'r' });
   const bw = (W - 8) / 3 | 0, by = H - 36; button(3, by, bw, 34, 'Journal', () => openJournal(), { icon: 'book' }); button(4 + bw, by, bw, 34, 'Drink x' + S.potions, () => { S.potions--; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .55)); sfx('heal'); save(); }, { icon: 'potion', off: !S.potions || S.hp >= s.max });
   const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Sound: ' + (S.muted ? 'off' : 'on'), () => { S.muted = !S.muted; setMuted(S.muted); save(); }], ['Music: ' + (S.music === false ? 'off' : 'on'), () => { S.music = S.music === false; setMusic(S.music); save(); }]]), { icon: 'seal' });
+}
+// Minimap: land you have walked near, the gate, camp and any beasts close enough to sense.
+let mini = null;
+function drawMini() {
+  const a = S.area, z = 2, w = MW * z, h = MH * z, x0 = W - w - 5, y0 = 36, key = a + '.', seen = S.seen[key] || (S.seen[key] = '0'.repeat(MH)), mx0 = Math.round(me.x), my0 = Math.round(me.y);
+  if (!mini || mini.area !== a || mini.at !== my0) { // rows are revealed as you walk north
+    let s = seen; for (let y = Math.max(0, my0 - 8); y <= Math.min(MH - 1, my0 + 8); y++) if (s[y] === '0') s = s.slice(0, y) + '1' + s.slice(y + 1); S.seen[key] = s;
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d');
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { q.fillStyle = s[y] === '0' ? '#1a1228' : map.path[y * MW + x] ? '#c8a870' : ['#5a7a4a', '#2c3a34', '#3a7aa8', '#8a8698'][solidAt(x, y)]; q.fillRect(x * z, y * z, z, z); }
+    mini = { area: a, at: my0, c };
+  }
+  ctx.fillStyle = C.ink; ctx.fillRect(x0 - 2, y0 - 2, w + 4, h + 4); ctx.fillStyle = C.line; ctx.fillRect(x0 - 1, y0 - 1, w + 2, h + 2); ctx.drawImage(mini.c, x0, y0);
+  const dot = (x, y, col, n = 2) => { ctx.fillStyle = col; ctx.fillRect(x0 + Math.round(x * z), y0 + Math.round(y * z), n, n); };
+  for (const e of map.ents) if (!e.gone) { if (e.type === 'gate') dot(e.x - .5, e.y - .5, (time * 2 | 0) % 2 || mastered(a) < NEED ? C.gold : '#ffffff', 4); else if (e.type === 'camp') dot(e.x, e.y, '#ff8a3c', 3); else if (e.type === 'mon' && !MON[e.mon].chest && Math.hypot(e.x - me.x, e.y - me.y) < 9) dot(e.x, e.y, e.gold ? C.gold : C.red); }
+  dot(me.x - .25, me.y - .25, '#ffffff', 3);
 }
 function pips(x, y, n, max) { for (let i = 0; i < max; i++) { ctx.fillStyle = C.ink; ctx.fillRect(x + i * 9, y, 8, 8); ctx.fillStyle = i < n ? C.blue : '#2a2444'; ctx.fillRect(x + 1 + i * 9, y + 1, 6, 6); if (i < n) { ctx.fillStyle = '#c8ecff'; ctx.fillRect(x + 2 + i * 9, y + 2, 2, 2); } } }
 
