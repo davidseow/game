@@ -108,6 +108,17 @@ export const ICONS = {
 };
 export const iconCanvas = n => { const g = new G(24, 24, 1, 1, 1); ICONS[n](g); return g.finish().canvas(); };
 
+// ---------- impact effects, 80x80, four frames each ----------
+export const HITS = {
+  blade(g, f) { const a0 = -2.5 + f * .35; for (const [r, w, c] of [[34, 5, '#8fb8e8'], [32, 3, '#ffffff']]) { const pts = []; for (let i = 0; i <= 8; i++) { const a = a0 + i * (.12 + f * .06); pts.push([40 + Math.cos(a) * r, 44 + Math.sin(a) * r * .8, Math.max(.4, Math.sin(i / 8 * PI) * w * (1 - f * .18))]); } g.l(pts, flat(c)); } },
+  hammer(g, f) { const r = 10 + f * 9; for (let i = 0; i < 9; i++) { const a = i * PI * 2 / 9 + .2; g.k(40 + Math.cos(a) * r, 42 + Math.sin(a) * r, a, 12 - f * 2, 4 - f * .8, ramp(i & 1 ? '#ffe9a8' : '#e0a050')); } if (f < 2) g.e(40, 42, 11 - f * 3, 11 - f * 3, flat('#ffffff')); },
+  bow(g, f) { g.l([[14 - f * 2, 34, 1], [44, 42, 1]], BONE).k(44, 42, .25, 7, 2.6, STEEL); for (const o of [-3, 3]) g.l([[12 - f * 2, 33 + o, .8], [19 - f * 2, 35.5 + o * .4, .8]], ramp('#e05a5a')); for (let i = 0; i < 5; i++) { const a = 2.2 + i * .45; g.ln(44 + Math.cos(a) * (8 + f * 4), 42 + Math.sin(a) * (8 + f * 4), 44 + Math.cos(a) * (13 + f * 5), 42 + Math.sin(a) * (13 + f * 5), '#ffffff'); } },
+  fire(g, f) { const k = [.7, 1, 1.05, .8][f]; g.glow(40, 44, 38 * k, '#ff9a30', .9); for (const [x, y, w, h] of [[40, 72, 17, 62], [24, 70, 10, 38], [57, 70, 10, 42]]) g.flame(x, y, w * k, h * k, f * 2 + x); },
+  frost(g, f) { const I = ramp('#a8e0fa'), k = Math.min(1, .5 + f * .25); for (let i = 0; i < 8; i++) { const a = i * PI / 4 + .25, r0 = f * 5, l = (i & 1 ? 20 : 31) * k; g.p([[40 + Math.cos(a) * r0, 42 + Math.sin(a) * r0], [40 + Math.cos(a - .24) * (r0 + l * .5), 42 + Math.sin(a - .24) * (r0 + l * .5)], [40 + Math.cos(a) * (r0 + l), 42 + Math.sin(a) * (r0 + l)], [40 + Math.cos(a + .24) * (r0 + l * .5), 42 + Math.sin(a + .24) * (r0 + l * .5)]], I, { bev: 1.2 }); } g.dots(40, 42, 76, 70, 22, f, ['#ffffff', '#c8f0ff']); },
+  spark(g, f) { g.glow(40, 44, 36, '#fff08a', .8 - f * .15); for (let b = 0; b < 3; b++) { let x = 22 + b * 18 + hash(f, b) * 10 - 5, y = 0; while (y < 74) { const nx = x + (hash(y, f * 7 + b) - .5) * 24, ny = y + 8 + hash(b, y) * 6; for (const [o, c] of [[-1, '#ffd830'], [1, '#ffd830'], [0, '#ffffff']]) g.ln(x + o, y, nx + o, ny, c); x = nx; y = ny; } } },
+};
+export const hitCanvas = (t, f) => { const g = new G(80, 80); HITS[t](g, f); if (t === 'spark') g.id.forEach((id, k) => { if (id) g.over[k] = g.c[k]; }); return g.finish(t === 'spark' || t === 'blade' || t === 'fire' ? null : '#170d1f').canvas(); };
+
 // ---------- ground and backdrops ----------
 const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const TH = [

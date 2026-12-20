@@ -11,6 +11,17 @@ export const TOOLS = {
   frost: { n: 'Frost', base: 1.1, mp: 1 },
   spark: { n: 'Spark', base: 1.1, mp: 1 },
 };
+/** Hunter perks: one choice for every five beasts mastered. */
+export const PERKS = {
+  scholar: { n: 'Field Scholar', icon: 'study', t: 'You take half damage while studying.' },
+  feet: { n: 'Light Feet', icon: 'dodge', t: 'Dodging halves damage from quick moves too.' },
+  wind: { n: 'Second Wind', icon: 'seal', t: 'Once a fight, survive a killing blow.' },
+  first: { n: 'First Strike', icon: 'blade', t: 'Your first hit in a fight does +50%.' },
+  spikes: { n: 'Spiked Shield', icon: 'guard', t: 'Blocking a quick move hurts the attacker.' },
+  tap: { n: 'Mana Tap', icon: 'vial', t: 'Hitting a weak point restores 1 mana.' },
+  cruel: { n: 'Opportunist', icon: 'hammer', t: 'Stunned beasts take 25% more damage.' },
+  brew: { n: 'Strong Brew', icon: 'potion', t: 'Potions in a fight heal half as much again.' },
+};
 const quiet = b => b.act_ === 'guard' || b.act_ === 'study';
 
 export const MON = {
@@ -92,6 +103,25 @@ export const MON = {
     run(b) {
       if (quiet(b)) { b.expose(2.6, 2, 'Silence... THUD. It flies into a wall!'); b.learn('quiet'); } else { b.say('It heard that! Fangs out of nowhere!'); b.hurt(b.m.atk * 2); b.learn('noise'); }
     },
+  },
+  burrow: {
+    name: 'Burrowmaw', area: 0, hp: 74, atk: 10, res: { blade: .45, hammer: .5, bow: .45, fire: .6 },
+    look: 'Digs through hillsides, gardens and, lately, hunters.',
+    moves: {
+      swipe: { k: 'quick', d: 1.1, tell: 'It draws back a paw full of claws.', means: 'Claw swipe. Guard.' },
+      dig: { k: 'heavy', d: 2, tell: 'It dives underground. The soil trembles.', means: 'Erupts beneath you. Dodge, or thump the ground!' },
+      idle: { k: 'none', tell: 'Its nose wriggles in every direction.', means: 'Harmless.' },
+    },
+    facts: [
+      ['thump', 'It feels everything through the ground.', 'Hammer the ground while it tunnels: it pops out, stunned.'],
+      ['dirt', 'Where did it go?', 'Underground, blades, arrows and magic only hit soil.'],
+      ['lamp', 'That lamp on its head is for you, not for it.', 'Fire dazzles it above ground, and it loses its turn.'],
+    ],
+    hit(b, c) {
+      const s = b.m.st;
+      if (b.m.move === 'dig') { if (c.t === 'hammer') { c.mult = 2.2; c.msg = 'THUMP! It shoots out of the ground!'; b.expose(2.2, 2); b.learn('thump'); } else { c.mult = 0; c.msg = 'You attack a patch of soil.'; b.learn('dirt'); } } else if (c.t === 'fire' && !s.lamp) { s.lamp = 4; c.msg = 'It covers its eyes and stumbles!'; b.cancel(0); b.learn('lamp'); }
+    },
+    end(b) { if (b.m.st.lamp) b.m.st.lamp--; },
   },
   troll: {
     name: 'Mother Grumble', boss: 1, area: 0, hp: 150, atk: 11, res: { blade: .65, hammer: .65, bow: .6, fire: 1.2 },
@@ -197,6 +227,25 @@ export const MON = {
     stunHit(b, c) { if (c.t === 'hammer') { c.mult = 4.2; c.msg = 'SMASH! Frozen mud flies everywhere!'; b.wake(); b.learn('shatter'); } else if (c.t === 'fire') { c.mult = .3; c.msg = 'Oops. You thawed it out.'; b.wake(); } else { c.mult = .9; c.msg = 'You chip at the ice.'; } },
     run(b) { b.say('It slurps up fresh mud.'); b.heal(.15); },
   },
+  siren: {
+    name: 'Croonella', area: 1, hp: 92, atk: 11, res: { blade: .55, hammer: .6, bow: .55, fire: .6, frost: .5, spark: .8 },
+    look: 'Voice of an angel. Teeth of something else.',
+    moves: {
+      slap: { k: 'quick', d: 1, tell: 'Her tail twitches. Her claws flex.', means: 'Claw slap. Guard.' },
+      wave: { k: 'heavy', d: 1.9, tell: 'She slowly draws up a wall of water.', means: 'Crashing wave. Dodge!' },
+      song: { k: 'own', tell: 'She shuts her eyes and starts to sing...', means: 'Lullaby. Drown it out: hammer or spark!' },
+    },
+    facts: [
+      ['loud', 'Such a delicate tune. It needs total silence.', 'A hammer clang or a spark thunderclap shatters her song.'],
+      ['sleep', 'Your eyelids are getting heavy.', 'Hear the whole song and you nod off while she feeds.'],
+      ['soft', 'She does not seem to notice quiet things.', 'Blades, arrows, fire and frost are too quiet to stop the song.'],
+    ],
+    hit(b, c) {
+      if (b.m.move !== 'song') return;
+      if (c.t === 'hammer' || c.t === 'spark') { c.mult = 2.6; c.msg = c.t === 'hammer' ? 'CLANNNG! Her high note cracks!' : 'KRAKA-BOOM! Nobody can sing over that!'; b.cancel(1); b.learn('loud'); } else { c.msg = 'She sings on, undisturbed.'; b.learn('soft'); }
+    },
+    run(b) { b.say('Your eyes close... She leans in and bites.'); b.hurt(b.m.atk * .8); b.heal(.08, 'She licks her lips.'); b.p.stone = 1; b.sleep = 1; b.learn('sleep'); },
+  },
   hydra: {
     name: 'Mirehydra', boss: 1, area: 1, hp: 209, atk: 12, res: { hammer: .35, bow: .35, fire: .4, frost: .4, spark: .6 }, init: { heads: 3 },
     look: 'Arguing with it is pointless: it outvotes you.',
@@ -299,6 +348,27 @@ export const MON = {
     },
     landed(b) { if (b.m.st.burn) b.learn('blaze'); },
     end(b) { const s = b.m.st; if (s.burn) { s.burn--; b.sear(.05, 'It burns.'); } },
+  },
+  gargoyle: {
+    name: 'Stonewatcher', area: 2, hp: 120, atk: 14, res: {}, opener: 'stone',
+    look: 'Only a statue. It was facing the other way a moment ago.',
+    moves: {
+      stone: { k: 'own', tell: 'It is a statue. Was it always this close?', means: 'Stone while you watch. Hide behind your shield!' },
+    },
+    facts: [
+      ['blink', 'It never moves while you are looking. So do not look.', 'Guard hides your eyes: it comes alive, pounces, and is flesh.'],
+      ['stare', 'Keep your eyes on it.', 'Attack or Study and you are watching it: it stays stone.'],
+      ['creep', 'Is it closer than before?', 'Each time you watch, it creeps closer. The third time, it grabs you.'],
+    ],
+    hit(b, c) { c.mult = c.t === 'hammer' ? .15 : .08; c.msg = 'Tink. Solid stone.'; b.learn('stare'); },
+    run(b) {
+      const s = b.m.st, a = b.act_;
+      if (a === 'guard') { b.say('You look away... and it leaps!'); b.hurt(b.m.atk * .3); s.near = 0; b.expose(2.7, 2, 'It hits your shield, warm and very much alive!', 'live'); b.learn('blink'); return; }
+      if (a === 'dodge') { b.say('You roll, and lose sight of it for a moment!'); b.hurt(b.m.atk * 1.2); return; }
+      s.near = (s.near || 0) + 1;
+      if (s.near > 2) { s.near = 0; b.say('You blink. Cold hands close round your neck!'); b.hurt(b.m.atk * 2.2); b.learn('creep'); } else b.say(s.near > 1 ? 'It is right in front of you now.' : 'It has not moved. It is nearer, though.');
+    },
+    next: () => 'stone',
   },
   baron: {
     name: 'Baron Von Vein', boss: 1, area: 2, hp: 270, atk: 16, res: { blade: .5, hammer: .45, bow: .4, fire: .5, frost: .5, spark: .5 },
@@ -411,6 +481,27 @@ export const MON = {
     },
     next: (b, r) => b.m.st.loot ? (b.m.move === 'flee' ? 'flee2' : 'flee') : b.m.move === 'grab' ? 'slap' : r < .55 ? 'grab' : 'slap',
   },
+  snowman: {
+    name: 'Old Nippy', area: 3, hp: 165, atk: 15, res: { blade: .4, hammer: .45, bow: .35, fire: .8, spark: .4 },
+    look: 'Some children built him. The children have since moved away.',
+    moves: {
+      throw: { k: 'quick', d: 1, tell: 'He packs a snowball. It has a rock in it.', means: 'Snowball. Guard.' },
+      roll: { k: 'heavy', d: 2, tell: 'He hoists a giant snowball overhead.', means: 'Boulder of snow. Dodge!' },
+      gust: { k: 'own', tell: 'He calls up a gale. His hat wobbles!', means: 'Blizzard. Shoot the hat off before it hits!' },
+    },
+    facts: [
+      ['hat', 'There must have been some magic in that old silk hat.', 'An arrow takes his hat in the gale. Without it, he is just snow.'],
+      ['pack', 'You knock a lump off. He pats it back on.', 'He packs fresh snow back on every turn.'],
+      ['drip', 'He stands well back from your campfire.', 'Fire makes him drip: no fresh snow for three turns.'],
+    ],
+    hit(b, c) {
+      if (c.t === 'frost') { c.heal = .12; c.msg = 'More snow! He is delighted.'; return; }
+      if (c.t === 'fire') { b.m.st.drip = 4; c.msg = 'He starts to drip. He does not like it.'; b.learn('drip'); }
+      if (b.m.move === 'gust' && c.t === 'bow') { c.mult = 1.8; c.msg = 'Thwip! Off goes the magic hat!'; b.expose(2.3, 2); b.learn('hat'); }
+    },
+    run(b) { b.say('A howling blizzard tears at you!'); b.hurt(b.m.atk * 1.6 * (b.act_ === 'guard' ? .5 : 1)); if (b.p.mp > 0) { b.p.mp--; b.say('The cold numbs your magic.'); } },
+    end(b) { const s = b.m.st; if (s.drip) s.drip--; else if (!b.m.stun && b.m.hp < b.m.max) { b.heal(.04, 'He pats fresh snow into place.'); b.learn('pack'); } },
+  },
   mirror: {
     name: 'Sir Reflectalot', boss: 1, area: 3, hp: 351, atk: 18.5, res: {},
     look: 'A knight in shining armour. Very, very shining.',
@@ -521,6 +612,26 @@ export const MON = {
     end(b) { const s = b.m.st; if (s.jam) s.jam--; },
     next(b) { const s = b.m.st; s.beat = (s.beat + 1) % 4; if (s.beat === 0) b.learn('beat'); return ['wind', 'jab', 'slam', 'vent'][s.beat]; },
   },
+  grudge: {
+    name: 'Grudgemaw', area: 4, hp: 235, atk: 19, res: { blade: .6, hammer: .6, bow: .55, fire: .4, frost: .6, spark: .6 }, opener: 'punch',
+    look: 'Remembers every insult since the dawn of fire.',
+    moves: {
+      punch: { k: 'quick', d: .9, tell: 'It cracks its knuckles, glaring.', means: 'Jab. Guard.' },
+      stomp: { k: 'heavy', d: 1.8, tell: 'It lifts one great fist up high.', means: 'Pound. Dodge!' },
+      unleash: { k: 'own', tell: 'Every wound on its body blazes with light!', means: 'All your damage comes back. Guard to reflect it!' },
+    },
+    facts: [
+      ['return', 'It throws your own strength at you. Throw it back.', 'Guard when its wounds blaze: the whole grudge hits it instead.'],
+      ['store', 'Each wound starts to glow. It is counting.', 'It stores up the damage you deal, then lets it all out.'],
+      ['calm', 'It seems calmer after a nice cold drink.', 'Frost cools its temper and wipes the grudge away.'],
+    ],
+    hit(b, c) { const s = b.m.st; if (c.t === 'frost' && s.grudge) { s.grudge = 0; if (b.m.move === 'unleash') b.cancel(0); c.mult = 1; c.msg = 'Tsssss. It forgets what it was angry about.'; b.learn('calm'); return; } s.grudge = Math.min(3, (s.grudge || 0) + 1); c.msg = s.grudge > 2 ? 'All its wounds are glowing now!' : 'The wound glows. It will remember that.'; },
+    run(b) {
+      const s = b.m.st, n = s.grudge || 0; s.grudge = 0; b.learn('store');
+      if (b.act_ === 'guard') { b.say('The blast hits your shield and bounces back!'); b.sear(.13 * n); b.expose(1.6, 1, 'It reels from its own fury.'); b.learn('return'); } else { b.say('It gives back everything you gave it!'); b.hurt(b.m.atk * (.6 + n * 1) * (b.act_ === 'dodge' ? .7 : 1)); }
+    },
+    next: (b, r) => (b.m.st.grudge || 0) >= 3 || (b.m.st.grudge === 2 && r < .3) ? 'unleash' : r < .6 ? 'punch' : 'stomp',
+  },
   dragon: {
     name: 'Vyrmaxia', boss: 1, area: 4, hp: 418, atk: 22, res: { blade: .3, hammer: .3, bow: .25, fire: .2, frost: .35, spark: .4 }, opener: 'tail',
     look: 'The last dragon. She made sure of that.',
@@ -529,6 +640,7 @@ export const MON = {
       claw: { k: 'heavy', d: 1.9, tell: 'She lifts one great claw.', means: 'Claw slam. Dodge, and it sticks.' },
       breathR: { k: 'own', tell: 'Her chest glows ORANGE as she inhales.', means: 'Fire breath. Choke it with frost!' },
       breathB: { k: 'own', tell: 'Her chest glows BLUE as she inhales.', means: 'Ice breath. Choke it with fire!' },
+      breathX: { k: 'own', low: 1, tell: 'Fire AND ice swirl PURPLE in her chest!', means: 'Unstable breath. Set it off with spark!' },
       fly: { k: 'own', tell: 'She beats her wings and takes off.', means: 'Dive bomb. Shoot her down!' },
     },
     facts: [
@@ -538,13 +650,18 @@ export const MON = {
     ],
     hit(b, c) {
       const m = b.m.move;
-      if (b.m.hp < b.m.max / 2) b.m.st.low = 1;
-      if ((m === 'breathR' && c.t === 'frost') || (m === 'breathB' && c.t === 'fire')) { c.mult = 1.8; c.msg = 'She chokes! The breath backfires!'; b.expose(2.2, 2); b.learn('choke'); } else if (m === 'fly') { if (c.t === 'bow') { c.mult = 1.6; c.msg = 'The arrow tears her wing. She crashes!'; b.expose(2.2, 2); b.learn('wing'); } else if (c.melee) { c.mult = 0; c.msg = 'She is far above your reach.'; } } else c.msg = 'Scales like castle walls.';
+      if ((m === 'breathR' && c.t === 'frost') || (m === 'breathB' && c.t === 'fire') || (m === 'breathX' && c.t === 'spark')) { c.mult = 1.8; c.msg = m === 'breathX' ? 'The spark sets it off inside her! KABOOM!' : 'She chokes! The breath backfires!'; b.expose(2.2, 2); b.learn('choke'); } else if (m === 'fly') { if (c.t === 'bow') { c.mult = 1.6; c.msg = 'The arrow tears her wing. She crashes!'; b.expose(2.2, 2); b.learn('wing'); } else if (c.melee) { c.mult = 0; c.msg = 'She is far above your reach.'; } } else c.msg = 'Scales like castle walls.';
     },
     dodged(b, m) { if (m === 'claw') { b.expose(2, 1, 'Her claw sinks into the rock and sticks!'); b.learn('stuck'); } },
     run(b, m) {
       const g = b.act_ === 'guard', d = b.act_ === 'dodge';
-      if (m === 'fly') { b.say('She drops on you like a falling tower!'); b.hurt(b.m.atk * 2.2 * (d ? .4 : g ? .8 : 1)); } else { b.say(m === 'breathR' ? 'A river of fire!' : 'A storm of ice!'); b.hurt(b.m.atk * 2.3 * (g ? .5 : d ? .6 : 1)); }
+      if (m === 'fly') { b.say('She drops on you like a falling tower!'); b.hurt(b.m.atk * 2.2 * (d ? .4 : g ? .8 : 1)); } else { b.say({ breathR: 'A river of fire!', breathB: 'A storm of ice!', breathX: 'Fire and ice at once! The cave shakes!' }[m]); b.hurt(b.m.atk * (m === 'breathX' ? 2.7 : 2.3) * (g ? .5 : d ? .6 : 1)); }
+    },
+    end(b) { const s = b.m.st; if (!s.low && b.m.hp < b.m.max / 2) { s.low = 1; b.say('Vyrmaxia ROARS! Her scales crack and glow!'); b.wake(); } },
+    next(b, r) {
+      const s = b.m.st, ks = s.low ? ['breathX', 'breathX', 'breathR', 'breathB', 'fly', 'claw', 'tail'] : ['breathR', 'breathB', 'fly', 'claw', 'tail'], o = ks.filter(k => k !== b.m.move);
+      if (s.low === 1) { s.low = 2; return 'breathX'; }
+      return o[r * o.length | 0];
     },
   },
 };
@@ -554,15 +671,15 @@ const clone = o => JSON.parse(JSON.stringify(o));
 export const newPage = () => ({ kills: 0, facts: {}, tells: {}, tools: {}, done: 0 });
 
 export class Battle {
-  /** p: {hp,max,mp,mpMax,pow,tools[],potions,gold}; page: journal entry for this monster; tier: new-game-plus scaling */
-  constructor(p, id, page, rnd = Math.random, tier = 1) {
+  /** p: {hp,max,mp,mpMax,pow,tools[],potions,gold}; page: journal entry for this monster; tier: scales health and attack */
+  constructor(p, id, page, rnd = Math.random, tier = { hp: 1, atk: 1 }) {
     const d = MON[id];
     this.id = id; this.def = d; this.p = p; this.page = page; this.rnd = rnd;
-    p.locks = {}; p.poison = 0; p.stone = 0; p.focus = 0;
-    const hp = Math.round(d.hp * tier);
-    this.m = { hp, max: hp, atk: d.atk * tier, st: clone(d.init || {}), move: d.opener || 'idle', stun: 0, exp: 1, spose: 0, off: 0 };
+    p.locks = {}; p.poison = 0; p.stone = 0; this.perks = p.perks || []; p.focus = this.perks.includes('first') ? 1.5 : 0;
+    const hp = Math.round(d.hp * tier.hp);
+    this.m = { hp, max: hp, atk: d.atk * tier.atk, st: clone(d.init || {}), move: d.opener || 'idle', stun: 0, exp: 1, spose: 0, off: 0 };
     if (!d.moves[this.m.move]) this.m.move = Object.keys(d.moves)[0];
-    this.over = null; this.ev = []; this.stolen = { gold: 0, potions: 0 }; this.turns = 0;
+    this.over = null; this.ev = []; this.used = {}; this.lost = 0; this.stolen = { gold: 0, potions: 0 }; this.turns = 0;
   }
   get pose() {
     const own = this.def.pose && this.def.pose(this);
@@ -578,7 +695,7 @@ export class Battle {
     this.page.facts[key] = 2;
     this.push('learn', { text: this.def.facts.find(f => f[0] === key)[2] });
   }
-  hurt(n) { n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); this.p.hp = Math.max(0, this.p.hp - n); this.push('phit', { n }); }
+  hurt(n) { n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); if (this.act_ === 'study' && this.perks.includes('scholar')) n = Math.ceil(n / 2); const save = n >= this.p.hp && this.p.hp > 0 && !this.winded && this.perks.includes('wind'); if (save) { this.winded = 1; n = this.p.hp - 1; } this.p.hp = Math.max(0, this.p.hp - n); this.lost += n; this.push('phit', { n }); if (save) this.say('Second Wind! You refuse to fall.'); }
   heal(f, text) { const n = Math.min(this.m.max - this.m.hp, Math.round(this.m.max * f)); if (n <= 0) return; this.m.hp += n; this.push('mheal', { n, text }); }
   sear(f, text) { const n = Math.round(this.m.max * f); this.m.hp = Math.max(0, this.m.hp - n); this.push('mhit', { n, text, cls: 2, t: 'fire' }); }
   poison(n) { this.p.poison = Math.max(this.p.poison, n); }
@@ -596,19 +713,19 @@ export class Battle {
 
   /** Play one round. Returns the events to animate. */
   act(a) {
-    this.ev = []; this.act_ = a; this.attacked = !!TOOLS[a]; this.cut = 0; this.turns++;
+    this.ev = []; this.act_ = a; this.attacked = !!TOOLS[a]; this.cut = 0; this.turns++; this.used[a] = 1;
     const { p, m, def } = this, wasStun = m.stun > 0;
     this.push('act', { a });
     if (TOOLS[a]) this.attack(a, wasStun);
     else {
       if (a === 'guard') { p.mp = Math.min(p.mpMax, p.mp + 1); this.push('pose', { a }); }
-      if (a === 'potion') { p.potions--; const n = Math.min(p.max - p.hp, Math.round(p.max * .55)); p.hp += n; p.poison = 0; this.push('pheal', { n }); }
+      if (a === 'potion') { p.potions--; const n = Math.min(p.max - p.hp, Math.round(p.max * (this.perks.includes('brew') ? .83 : .55))); p.hp += n; p.poison = 0; this.push('pheal', { n }); }
       if (a === 'study') this.study();
     }
     if (p.hp <= 0) return this.finish('lost');
     if (m.hp <= 0 && !(def.zero && def.zero(this))) return this.finish('won');
     this.foe(wasStun);
-    while (p.stone && !this.over && p.hp > 0) { p.stone = 0; this.act_ = 'stone'; this.attacked = false; this.cut = 0; this.say('You are stone. You can only watch.'); this.foe(false); }
+    while (p.stone && !this.over && p.hp > 0) { p.stone = 0; this.act_ = 'stone'; this.attacked = false; this.cut = 0; this.say(this.sleep ? 'You are fast asleep.' : 'You are stone. You can only watch.'); this.foe(false); this.sleep = 0; }
     if (this.over) return this.finish(this.over);
     if (p.hp <= 0) return this.finish('lost');
     if (m.hp <= 0) return this.finish('won');
@@ -619,7 +736,7 @@ export class Battle {
     p.mp -= T.mp || 0;
     const c = { t, melee: !!T.melee, phys: !!T.phys, spell: !T.phys, mult: def.res[t] ?? 1, msg: null, heal: 0, kill: 0 };
     const from = this.ev.length, php = p.hp;
-    if (wasStun) { if (def.stunHit) def.stunHit(this, c); else c.mult = Math.max(1, c.mult > 1.3 ? 1.25 : 1) * m.exp; } else { def.hit && def.hit(this, c); if (m.off) c.mult *= 1.5; }
+    if (wasStun) { if (def.stunHit) def.stunHit(this, c); else c.mult = Math.max(1, c.mult > 1.3 ? 1.25 : 1) * m.exp; if (this.perks.includes('cruel')) c.mult *= 1.25; } else { def.hit && def.hit(this, c); if (m.off) c.mult *= 1.5; }
     m.off = 0;
     if (c.heal) { this.push('swing', { t }); if (c.msg) this.say(c.msg); this.heal(c.heal); this.rate(t, -1); return; }
     let n = Math.round(p.pow * T.base * c.mult * (.92 + this.rnd() * .16) * (p.focus || 1)); p.focus = 0;
@@ -628,6 +745,7 @@ export class Battle {
     const cls = c.kill ? 3 : c.mult >= 1.6 ? 3 : c.mult >= .75 ? 2 : c.mult > 0 ? 1 : 0;
     m.hp = Math.max(0, m.hp - n);
     if (!wasStun) this.rate(t, cls);
+    if (cls === 3 && this.perks.includes('tap')) p.mp = Math.min(p.mpMax, p.mp + 1);
     // Show the blow first, then whatever the monster's rule caused (journal entries, counter-hits).
     const caused = this.ev.splice(from);
     this.push('mhit', { n, t, cls, text: c.msg });
@@ -648,16 +766,16 @@ export class Battle {
       if (mv.k === 'own') { this.push('lunge'); def.run(this, id); this.know(id); } else if (mv.k !== 'none') {
         const base = m.atk * mv.d * (def.dmg ? def.dmg(this) : 1);
         this.push('lunge', { heavy: mv.k === 'heavy' });
-        if (mv.k === 'heavy' && a === 'dodge') { this.push('miss'); m.off = 1; if (def.dodged) def.dodged(this, id); if (m.off && !m.stun) this.say('You roll clear. It is off balance!'); } else if (mv.k === 'quick' && a === 'guard') { this.push('block'); this.hurt(base * .12); if (def.guarded) def.guarded(this, id); } else {
+        if (mv.k === 'heavy' && a === 'dodge') { this.push('miss'); m.off = 1; if (def.dodged) def.dodged(this, id); if (m.off && !m.stun) this.say('You roll clear. It is off balance!'); } else if (mv.k === 'quick' && a === 'guard') { this.push('block'); this.hurt(base * .12); if (this.perks.includes('spikes')) { const n = Math.min(m.hp - 1, Math.round(p.pow * .45)); if (n > 0) { m.hp -= n; this.push('mhit', { n, t: 'blade', cls: 2, text: 'It impales itself on your shield spikes.' }); } } if (def.guarded) def.guarded(this, id); } else {
           if (mv.k === 'heavy' && a === 'guard') this.say('It smashes straight through your guard!');
           if (mv.k === 'quick' && a === 'dodge') this.say('Too fast! It catches you mid-roll.');
-          this.hurt(base * (a === 'guard' ? .75 : 1)); if (p.hp > 0 && def.landed) def.landed(this, id);
+          this.hurt(base * (a === 'guard' ? .75 : a === 'dodge' && mv.k === 'quick' && this.perks.includes('feet') ? .5 : 1)); if (p.hp > 0 && def.landed) def.landed(this, id);
         }
         this.know(id);
       }
     }
     if (this.over || p.hp <= 0) return;
-    if (p.poison) { p.poison--; const n = Math.max(1, Math.round(p.max * .05)); p.hp = Math.max(0, p.hp - n); this.push('phit', { n, t: 'poison' }); }
+    if (p.poison) { p.poison--; const n = Math.max(1, Math.round(p.max * .05)); p.hp = Math.max(0, p.hp - n); this.lost += n; this.push('phit', { n, t: 'poison' }); }
     for (const k in p.locks) if (!--p.locks[k]) delete p.locks[k];
     if (def.end && m.hp > 0) def.end(this);
     if (m.hp <= 0 || p.hp <= 0) return;
