@@ -370,6 +370,29 @@ export const MON = {
     },
     next: () => 'stone',
   },
+  clock: {
+    name: 'Sir Tickalot', area: 2, hp: 150, atk: 17.5, res: { blade: .22, hammer: .28, bow: .15, fire: .2, frost: .25, spark: .28 }, opener: 'tick',
+    look: 'A clockwork knight. Tick. Tick. Tick. It gives nothing away.',
+    moves: {
+      tick: { k: 'own', tell: 'It stands there, ticking. It always looks the same.', means: 'No pose to read. Count its four beats!' },
+    },
+    facts: [
+      ['key', 'On the fourth beat, the ticking stops.', 'It rewinds on beat four. Hammer it then, and the spring bursts.'],
+      ['beat', 'Do not watch it. Count it.', 'Its beats never change: quick, quick, heavy, rest.'],
+      ['plate', 'Those plates are thick.', 'Its armour shrugs off blows on beats one to three.'],
+    ],
+    hit(b, c) {
+      const s = b.m.st; if ((s.beat || 0) < 3) { c.msg = 'Clang! Its plates are locked tight.'; b.learn('plate'); return; }
+      if (c.t === 'hammer') { c.mult = 1.9; s.beat = 0; b.expose(2.3, 2, 'SPROINGGG! The mainspring bursts out!', 'jam'); b.learn('key'); } else { c.mult = 1; c.msg = 'Its plates hang open while it rewinds!'; }
+    },
+    run(b) {
+      const s = b.m.st, n = s.beat || 0, a = b.act_; s.beat = (n + 1) % 4;
+      if (n < 2) { b.say(n ? 'TOCK! A second quick thrust!' : 'TICK! A quick thrust!'); if (a === 'guard') b.push('block'); b.hurt(b.m.atk * (a === 'guard' ? .12 : 1)); } else if (n === 2) {
+        b.say('BONG! The great sword swings right round!'); if (a === 'dodge') { b.push('miss'); b.learn('beat'); } else b.hurt(b.m.atk * (a === 'guard' ? 1.6 : 2.1));
+      } else b.say('Click-click-click. It has wound itself up again. Back to beat one!');
+    },
+    next: () => 'tick',
+  },
   baron: {
     name: 'Baron Von Vein', boss: 1, area: 2, hp: 270, atk: 16, res: { blade: .5, hammer: .45, bow: .4, fire: .5, frost: .5, spark: .5 },
     look: 'Excellent host. You are the canape.',
