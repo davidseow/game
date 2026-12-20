@@ -447,7 +447,28 @@ function drawJournal() {
     y += 2; text(ctx, 'Best result with each attack', 8, y, C.dim); y += 12; const w = (W - 8) / 6 | 0;
     Object.keys(TOOLS).forEach((t, i) => { const r = p.tools[t], x = 4 + i * w, [l, c] = r === undefined ? ['?', C.dim] : r < 0 ? ['Heals', C.red] : r === 0 ? ['None', C.red] : r === 1 ? ['Weak', C.dim] : r === 2 ? ['OK', C.txt] : ['Great', C.green]; box(x, y, w - 1, 38, '#1c1428', '#4a3e60'); ctx.drawImage(icons[t], x + (w - 25) / 2 | 0, y + 1); text(ctx, l, x + w / 2, y + 27, c, { align: 'c' }); });
   } else for (const [k, m] of Object.entries(d.moves)) { const q = p.tells[k], a = wrap(q ? m.tell : 'A move you have not read yet.', W - 24); a.forEach((l, n) => text(ctx, l, 12, y + n * 10, q ? C.txt : '#7a6e90')); y += a.length * 10; if (q) { const b = wrap(m.means, W - 24); b.forEach((l, n) => text(ctx, l, 12, y + n * 10, C.gold)); y += b.length * 10; } y += 5; }
-  button(4, H - 28, W - 8, 25, J.lock ? 'Back to the fight' : 'Back', () => { if (J.lock) scene = J.back; else J.id = null; }, { gold: 1 });
+  if (!J.lock) button(W / 2 + 2, H - 28, W / 2 - 6, 25, 'Share', () => shareBeast(id), { icon: null });
+  button(4, H - 28, J.lock ? W - 8 : W / 2 - 6, 25, J.lock ? 'Back to the fight' : 'Back', () => { if (J.lock) scene = J.back; else J.id = null; }, { gold: 1 });
+}
+
+/** A picture of one journal page, three times life size, for the share sheet. Its secret stays secret. */
+function beastCard(id) {
+  const d = MON[id], p = page(id), w = 200, h = 250, c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d'); q.imageSmoothingEnabled = false;
+  q.fillStyle = C.ink; q.fillRect(0, 0, w, h); q.drawImage(backdrop(d.area, w, 150, 136), 0, 0); q.drawImage(monster(id, d.chest ? 'open' : id === 'yeti' ? 'out' : 'idle', 0, d.init || {}), (w - 144) / 2 | 0, 8);
+  q.fillStyle = 'rgba(20,11,28,.8)'; q.fillRect(0, 0, w, 18); text(q, d.name, 6, 6, C.gold); text(q, AREAS[d.area], w - 6, 6, C.dim, { align: 'r' });
+  let y = 156; for (const l of wrap(d.look, w - 16)) { text(q, l, w / 2, y, C.txt, { align: 'c' }); y += 10; } y += 6;
+  const n = d.facts.filter(f => p.facts[f[0]] === 2).length; text(q, p.done ? 'MASTERED' : n ? `${n} of 3 facts proven` : 'Still a mystery', w / 2, y, p.done ? C.green : C.gold, { align: 'c' }); y += 12;
+  text(q, `Beaten ${p.kills} ${p.kills === 1 ? 'time' : 'times'}`, w / 2, y, C.dim, { align: 'c' }); if (p.best >= 0) { text(q, 'Best grade', w / 2 - 6, y + 14, C.dim, { align: 'r' }); text(q, GRADES[p.best], w / 2 + 2, y + 10, GRADE_COL[p.best], { z: 2 }); }
+  q.fillStyle = C.line; q.fillRect(0, h - 20, w, 1); text(q, 'Beast Intentions: know your monster', w / 2, h - 13, C.gold, { align: 'c' });
+  const big = document.createElement('canvas'); big.width = w * 3; big.height = h * 3; const g = big.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, w * 3, h * 3); return big;
+}
+function shareBeast(id) {
+  track('share', { kind: 'beast', beast: id }); const url = location.origin + location.pathname, name = MON[id].name;
+  beastCard(id).toBlob(async blob => {
+    const file = new File([blob], `${id}.png`, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text: `${name}, from my Beast Intentions journal. ${url}` }); } catch { /* closed the share sheet */ } return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'image/png');
 }
 
 // ---------- battle ----------
