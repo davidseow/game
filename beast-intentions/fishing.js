@@ -80,5 +80,10 @@ export function step(F, dt, hold, rnd = Math.random) {
   }
   return null;
 }
+/** The cook's order for the day: one common or uncommon fish from a land you have opened, the same all day. */
+export const wanted = (day, open) => {
+  const ids = Object.keys(FISH).filter(i => FISH[i].area <= open && FISH[i].rare < 2); let h = [...day].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 2654435761), 7);
+  h = Math.imul(h ^ h >>> 15, 2246822507); h ^= h >>> 13; return ids[(h >>> 0) % ids.length];
+};
 /** What the Guild cook pays. */
 export const price = (id, cm) => { const f = FISH[id], [lo, hi] = f.cm; return Math.round((9 + f.area * 8) * [1, 1.8, 3.4][f.rare] * (.8 + .6 * (cm - lo) / (hi - lo))); };

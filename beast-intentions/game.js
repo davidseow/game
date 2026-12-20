@@ -3,7 +3,7 @@ import { ART } from './art-monsters.js';
 import { HATS, hero, chibi, propCanvas, gate, iconCanvas, hitCanvas, HITS, ICONS, ground, backdrop, underwater, themeProps, themeFx } from './art-world.js';
 import { MON, IDS, AREAS, TOOLS, PERKS, Battle, INSTINCT, RANKS, RANK_UP, rankOf, newPage, stats, xpFor } from './monsters.js';
 import { newBounty, RULES } from './bounty.js';
-import { dailyHunt, dailyRecord, dailyGold, TWISTS } from './daily.js';
+import { dailyHunt, dailyRecord, dailyGold, TWISTS, dayKey } from './daily.js';
 import { makeMap, flood, MW, MH, CAMP, GATE } from './map.js';
 import { sfx, wake, setMuted } from './sound.js';
 import { tick as music, setMusic } from './music.js';
@@ -15,7 +15,7 @@ import { newRival } from './rival.js';
 import { TRAITS, randomTrait } from './traits.js';
 import { PALS, BONDS, heartsOf, treat, FORAGE, FINDS } from './pals.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
-import { FISH, fishCanvas, fishIcon, fishSpots, cast, step as fishStep, price } from './fishing.js';
+import { FISH, fishCanvas, fishIcon, fishSpots, cast, step as fishStep, price, wanted } from './fishing.js';
 import { pack, unpack, askCode } from './backup.js';
 import { MEALS, MEAL_FIGHTS, portions } from './meals.js';
 
@@ -199,7 +199,7 @@ function updateFish(dt) {
   if (ev === 'caught') {
     const d = FISH[F.id], r = (S.fish ||= {})[F.id], first = !r, best = first || F.cm > r.best, g = price(F.id, F.cm), s = st(), hp = Math.min(s.max - S.hp, Math.round(s.max * [.3, .5, 1][d.rare])); S.fish[F.id] = { n: (r?.n || 0) + 1, best: best ? F.cm : r.best }; S.killed[a + '.' + F.ent.id] = 1; F.ent.gone = 1; F.won = 1; const bonus = first ? 15 + a * 15 : 0; S.gold += bonus;
     track('fish_caught', { fish: F.id, cm: F.cm, kinds: Object.keys(S.fish).length }); save();
-    ask(`${d.n}!`, [{ t: d.t, col: C.dim }, { t: `${F.cm} cm${first ? '' : best ? '. Your biggest yet!' : `. Your best is ${r.best} cm.`}` }, ...(first ? [{ icon: 'coin', t: `New in your fish log: +${bonus} gold`, col: C.green }] : [])], [[`Sell it: ${g} gold`, () => { S.gold += g; sfx('buy'); back(); }, { gold: 1 }], ...(hp > 0 ? [[`Eat it: +${hp} health`, () => { S.hp += hp; sfx('heal'); back(); }]] : []), [`Keep it to cook: ${portions(d.rare)} ${d.rare ? 'meals' : 'meal'}`, () => { const L = S.larder ||= [0, 0, 0, 0, 0]; L[a] += portions(d.rare); sfx('chest'); back(); if (!S.tips.cook) { S.tips.cook = 1; ask('In the bag', [{ icon: 'pot', t: 'Cook it at camp for a boost in your next few fights.' }]); } }]], { pic: fishCanvas(F.id) });
+    ask(`${d.n}!`, [{ t: d.t, col: C.dim }, { t: `${F.cm} cm${first ? '' : best ? '. Your biggest yet!' : `. Your best is ${r.best} cm.`}` }, ...(first ? [{ icon: 'coin', t: `New in your fish log: +${bonus} gold`, col: C.green }] : [])], [...(order() === F.id ? [[`Give it to the cook: ${g * 3} gold`, () => { S.gold += g * 3; S.order = dayKey(); sfx('win'); track('fish_order', { fish: F.id }); back(); }, { gold: 1 }]] : []), [`Sell it: ${g} gold`, () => { S.gold += g; sfx('buy'); back(); }, { gold: order() !== F.id }], ...(hp > 0 ? [[`Eat it: +${hp} health`, () => { S.hp += hp; sfx('heal'); back(); }]] : []), [`Keep it to cook: ${portions(d.rare)} ${d.rare ? 'meals' : 'meal'}`, () => { const L = S.larder ||= [0, 0, 0, 0, 0]; L[a] += portions(d.rare); sfx('chest'); back(); if (!S.tips.cook) { S.tips.cook = 1; ask('In the bag', [{ icon: 'pot', t: 'Cook it at camp for a boost in your next few fights.' }]); } }]], { pic: fishCanvas(F.id) });
   }
 }
 /** A hard-edged line, to match the pixels. sag: how far the middle hangs. */
@@ -359,12 +359,15 @@ function drawCamp() {
   const y = y0 + 22 + 5 * (rh + 1), w = (W - 24) / 3 | 0; button(12 + w, y, w, 24, 'Hats', hats); button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ...(rushBosses().length > 1 ? [['Boss Rush' + (S.rush ? `  (best ${S.rush.rounds} rounds)` : ''), rushIntro, { gold: 1 }]] : []), ...(S.won ? [['Nightmare: ' + (S.nightmare ? 'on' : 'off'), nightmareIntro]] : []), ['Cancel']]), { off: !S.open }); button(16 + w * 2, y, w, 24, 'Hunt!', () => { scene = 'map'; save(); }, { gold: 1 });
 }
 
+/** Today's order from the camp cook, unless it has been filled. */
+const order = () => { const day = dayKey(), id = wanted(day, S.open); return S.order === day ? null : id; };
 /** Every wild fight uses up some of the meal, even one you run from. */
 function digest() { if (S.meal && --S.meal.n <= 0) { toast = { card: { n: 'Hungry again', t: `${MEALS[S.meal.k].n} has worn off`, icon: 'pot' }, t: 2.6 }; S.meal = null; } }
 /** One meal at a time, made from fish you kept. */
 function cook() {
   const L = S.larder || [0, 0, 0, 0, 0], have = MEALS.map((m, i) => i).filter(i => L[i] > 0), on = S.meal && MEALS[S.meal.k];
-  ask('The cooking pot', [...have.map(i => ({ icon: 'f_' + Object.keys(FISH).find(k => FISH[k].area === i && FISH[k].rare === 1), t: `${MEALS[i].n}: ${MEALS[i].t}` })), on ? { t: `You are full of ${on.n}: ${S.meal.n} more ${S.meal.n === 1 ? 'fight' : 'fights'}. A new meal replaces it.`, col: C.green } : { t: have.length ? `A meal lasts ${MEAL_FIGHTS} fights, won or lost.` : 'Nothing to cook. Catch a fish and keep it: look for rings on the water.', col: C.dim }],
+  const o = order();
+  ask('The cooking pot', [...(o ? [{ icon: (S.fish?.[o] ? 'f_' : 's_') + o, t: `The cook wants a ${FISH[o].n} today, from ${AREAS[FISH[o].area]}. Triple price!`, col: C.gold }] : []), ...have.map(i => ({ icon: 'f_' + Object.keys(FISH).find(k => FISH[k].area === i && FISH[k].rare === 1), t: `${MEALS[i].n}: ${MEALS[i].t}` })), on ? { t: `You are full of ${on.n}: ${S.meal.n} more ${S.meal.n === 1 ? 'fight' : 'fights'}. A new meal replaces it.`, col: C.green } : { t: have.length ? `A meal lasts ${MEAL_FIGHTS} fights, won or lost.` : 'Nothing to cook. Catch a fish and keep it: look for rings on the water.', col: C.dim }],
     [...have.map(i => [`Cook ${MEALS[i].n} (${L[i]} left)`, () => { L[i]--; S.meal = { k: i, n: MEAL_FIGHTS }; (S.count ||= {}).meals = (S.count.meals || 0) + 1; sfx('heal'); track('meal', { dish: MEALS[i].n }); save(); }, { gold: 1 }]), ['Back']]);
 }
 
