@@ -3,6 +3,7 @@ import { ART } from './art-monsters.js';
 import { hero, chibi, propCanvas, gate, iconCanvas, hitCanvas, HITS, ICONS, ground, backdrop, themeProps, themeFx } from './art-world.js';
 import { MON, IDS, AREAS, TOOLS, PERKS, Battle, newPage, stats, xpFor } from './monsters.js';
 import { newBounty, RULES } from './bounty.js';
+import { dailyHunt, dailyRecord, dailyGold, TWISTS } from './daily.js';
 import { makeMap, flood, MW, MH, CAMP, GATE } from './map.js';
 import { sfx, wake, setMuted } from './sound.js';
 import { tick as music, setMusic } from './music.js';
@@ -191,6 +192,8 @@ function drawCamp() {
   const jobs = [];
   jobs.push([bn ? `Bounty: ${MON[bn.mon].name}, ${bn.gold} gold` : 'Bounties: beat a beast first', 'Bounty', () => ask('Guild bounty', [{ t: `Beat ${MON[bn.mon].name} ${RULES[bn.rule].t}.` }, { icon: 'coin', t: `${bn.gold} gold and bonus XP` }, { t: `Found in ${AREAS[MON[bn.mon].area]}. Claimed so far: ${S.bounties || 0}`, col: C.dim }], [['I will do it', null, { gold: 1 }], ['Offer me another', () => { S.bounty = newBounty(S.pages, bn.mon) || bn; save(); }]], { mon: bn.mon }), !bn]);
 
+  const dr = S.daily = dailyRecord(S.daily, S.open); jobs.push(['', dr.won ? `Daily done` : 'Daily hunt', dailyIntro, !allKills(), !dr.won && allKills()]);
+
   const jw = (W - 16 - (jobs.length - 1) * 3) / jobs.length; jobs.forEach(([long, short, fn, off, gold], i) => button(8 + i * (jw + 3), by, jw | 0, 24, jobs.length > 1 ? short : long, fn, { off, gold }));
   const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
 }
@@ -243,15 +246,38 @@ function arenaEnd(id) {
   } else { const n = arena.n; arena.pot = 0; sfx('lose'); ask('The crowd goes quiet', [`You won ${n} ${n === 1 ? 'fight' : 'fights'} before you fell. The pot is gone.`, { t: `Best run: ${S.arenaBest || 0}`, col: C.gold }], [['Back to camp', arenaLeave, { gold: 1 }]]); }
   save();
 }
+// Daily Hunt: free to try and free to lose. You fight at full strength and get your own health, mana and potions back after.
+const allKills = () => Object.values(S.pages).reduce((n, p) => n + p.kills, 0);
+let dailyKit = null;
+function dailyIntro() {
+  const d = S.daily, { mon, twist } = dailyHunt(d.day, d.open), T = TWISTS[twist], known = S.pages[mon];
+  ask('Daily Hunt', [{ t: `${known ? MON[mon].name : 'A beast you have never met'}, from ${AREAS[MON[mon].area]}` }, { t: `${T.n}: ${T.t}`, col: C.gold }, d.won ? { t: 'Done for today! A new hunt comes at midnight.', col: C.green } : { icon: 'coin', t: `${dailyGold(d.open, d.streak + 1)} gold. Losing costs nothing.` }, { t: `Streak: ${d.streak} ${d.streak === 1 ? 'day' : 'days'}. Best: ${d.best}`, col: C.dim }], [[d.won ? 'Fight it again for fun' : 'Hunt', dailyStart, { gold: !d.won }], ['Not now']], { mon });
+}
+function dailyStart() {
+  const d = S.daily, { mon, twist } = dailyHunt(d.day, d.open), a = MON[mon].area, s = st(), big = twist === 'giant' ? 1.7 : 1, glass = twist === 'glass' ? 2 : 1;
+  dailyKit = { hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold }; Object.assign(S, { hp: s.max, mp: twist === 'parched' ? 0 : s.mpMax, potions: twist === 'dry' ? 0 : 2 });
+  startBattle(mon, { type: 'daily', twist, tier: { hp: HPS[d.open] / HPS[a] * big, atk: ATKS[d.open] / ATKS[a] * glass * (big > 1 ? .85 : 1) } });
+  B.p.pow *= glass; V.msg = `${TWISTS[twist].n}! ${TWISTS[twist].t}`; V.col = C.gold; Object.assign(S, dailyKit); save();
+}
+const dailyLeave = () => { scene = 'camp'; save(); };
+function dailyEnd() {
+  Object.assign(S, dailyKit); V.result = 1; const d = S.daily;
+  if (B.over === 'won') {
+    sfx('win'); const lines = [];
+    if (!d.won) { d.won = 1; d.streak++; d.lastWin = d.day; d.best = Math.max(d.best, d.streak); const g = dailyGold(d.open, d.streak); S.gold += g; lines.push({ icon: 'coin', t: `+${g} gold` }, { t: `Streak: ${d.streak} ${d.streak === 1 ? 'day' : 'days'}`, col: C.green }, { t: 'Come back tomorrow for a new beast.', col: C.dim }); track('daily_won', { beast: B.id, twist: V.ent.twist, streak: d.streak }); } else lines.push('Still got it.');
+    ask('Daily Hunt won!', lines, [['Back to camp', dailyLeave, { gold: 1 }]]);
+  } else { sfx('lose'); ask('Beaten, this time', ['No harm done. The beast will wait until midnight.'], [['Try again', () => { track('retry', { beast: B.id, level: S.lv }); dailyStart(); }, { gold: 1 }], ['Back to camp', dailyLeave]]); }
+  save();
+}
 function startBattle(id, ent) {
   const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools, perks: S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   scene = 'battle'; sfx('start'); track('fight_start', { beast: id, first_meeting: first ? 'yes' : 'no', level: S.lv }); save();
   if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (gold) { V.msg = 'A gilded beast! Tougher and meaner, but it pays triple gold.'; V.col = C.gold; } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
-  if (S.bounty?.mon === id && !V.msg && ent.type !== 'arena') { V.msg = `Bounty: win ${RULES[S.bounty.rule].t}.`; V.col = C.gold; }
+  if (S.bounty?.mon === id && !V.msg && ent.type !== 'arena' && ent.type !== 'daily') { V.msg = `Bounty: win ${RULES[S.bounty.rule].t}.`; V.col = C.gold; }
 }
 // One event per finished fight: which beast, how it went, and whether its secret was known.
-const trackFight = result => track('fight_end', { beast: B.id, result, kind: V.ent.type === 'arena' ? 'arena' : V.ent.gold ? 'gilded' : B.def.boss ? 'boss' : 'wild', rounds: B.turns, hp_left: Math.round(100 * B.p.hp / B.p.max), secret: page(B.id).facts[B.def.facts[0][0]] === 2 ? 'proven' : 'unknown', level: S.lv });
+const trackFight = result => track('fight_end', { beast: B.id, result, kind: ['arena', 'daily'].includes(V.ent.type) ? V.ent.type : V.ent.gold ? 'gilded' : B.def.boss ? 'boss' : 'wild', rounds: B.turns, hp_left: Math.round(100 * B.p.hp / B.p.max), secret: page(B.id).facts[B.def.facts[0][0]] === 2 ? 'proven' : 'unknown', level: S.lv });
 const COLS = { blade: '#e8f4ff', hammer: '#e0c090', bow: '#f0e0b0', fire: '#ff8a2c', frost: '#9ae0ff', spark: '#fff06a', poison: '#a8e04a' };
 const mx = () => W - 150 + 66, gyOf = () => Math.round((H - 122) * .84);
 const num = (x, y, s, col, z = 2) => V.nums.push({ x, y, s: String(s), col, t: 0, z });
@@ -298,6 +324,7 @@ function takeBack() { const p = B.p; Object.assign(S, { hp: p.hp, mp: p.mp, poti
 function endBattle() {
   takeBack(); trackFight(B.over); const id = B.id, d = MON[id], a = d.area, lines = [];
   if (V.ent.type === 'arena') { arenaEnd(id); return; }
+  if (V.ent.type === 'daily') { dailyEnd(); return; }
   if (B.over === 'won') {
     if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; }
     const pg = page(id), firstM = pg.done && !pg.paid, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][a], 1.35)), over = Math.max(0, S.lv - [3, 6, 8, 11, 14][a]), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1)), gold = Math.round((V.ent.gold ? 3 : 1) * (9 + a * 7) * (d.rich || 1) * (d.boss ? 5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
@@ -338,10 +365,10 @@ function drawBattle() {
   ctx.restore();
   // monster plate
   box(2, 2, W - 60, 24); text(ctx, (V.ent.gold ? 'Gilded ' : '') + d.name, 8, 6, V.ent.gold ? C.gold : C.txt); bar(8, 17, W - 74, 4, V.hp / B.m.max, V.hp / B.m.max < .3 ? C.red : C.green, '#2a1a2c'); if (page(B.id).done && !V.ent.gold) text(ctx, 'mastered', W - 66, 6, C.green, { align: 'r' });
-  button(W - 56, 2, 26, 26, '', () => { if (V.ready) openJournal(B.id, 1); }, { icon: 'book' }); button(W - 29, 2, 27, 26, 'Run', () => { if (!V.ready) return; if (V.ent.type === 'arena') { ask('No running here', ['The arena gates are shut until the fight is over.']); return; } ask('Run away?', ['It will get one free hit in.'], [['Run', flee], ['Stay and fight']]); }, {});
+  button(W - 56, 2, 26, 26, '', () => { if (V.ready) openJournal(B.id, 1); }, { icon: 'book' }); button(W - 29, 2, 27, 26, 'Run', () => { if (!V.ready) return; if (V.ent.type === 'arena') { ask('No running here', ['The arena gates are shut until the fight is over.']); return; } if (V.ent.type === 'daily') { ask('Leave the hunt?', ['You can try again any time today.'], [['Leave', () => { trackFight('ran'); Object.assign(S, dailyKit); dailyLeave(); }], ['Stay and fight']]); return; } ask('Run away?', ['It will get one free hit in.'], [['Run', flee], ['Stay and fight']]); }, {});
   // message panel
   const py = sh, mv = d.moves[B.m.move], known = page(B.id).tells[B.m.move]; let say = [];
-  if (V.ready && !V.msg) { const s = B.m.stun > 0 || B.m.st.pile ? [stunText(), '', 1] : [mv.tell, known ? mv.means : Object.values(S.pages).reduce((n, p) => n + p.kills, 0) < 3 ? 'Not sure? Study it.' : 'What will it do?', known]; say = [...wrap(s[0], W - 16).map(l => [l]), ...wrap(s[1], W - 16).map(l => [l, s[2] ? C.gold : '#7a6e90'])]; } else if (V.msg) say = wrap(V.msg, W - 16).map(l => [l, V.col]);
+  if (V.ready && !V.msg) { const s = B.m.stun > 0 || B.m.st.pile ? [stunText(), '', 1] : V.ent.twist === 'fog' ? ['Something moves in the fog...', 'Read its pose.', 0] : [mv.tell, known ? mv.means : Object.values(S.pages).reduce((n, p) => n + p.kills, 0) < 3 ? 'Not sure? Study it.' : 'What will it do?', known]; say = [...wrap(s[0], W - 16).map(l => [l]), ...wrap(s[1], W - 16).map(l => [l, s[2] ? C.gold : '#7a6e90'])]; } else if (V.msg) say = wrap(V.msg, W - 16).map(l => [l, V.col]);
   const top = py - Math.max(0, say.length - 3) * 10; box(0, top, W, H - top); hot(0, 0, W, py + 46, () => { if (!V.ready) V.t = Math.min(V.t, .02); }); // grows upward for long hints
   say.forEach((l, i) => text(ctx, l[0], 8, top + 6 + i * 10, l[1]));
   if (V.ready && V.msg) hot(0, 0, W, py + 46, () => { V.msg = ''; });
