@@ -10,6 +10,7 @@ import { tick as music, setMusic } from './music.js';
 import { track } from './analytics.js';
 import { FEATS, nextFeat } from './feats.js';
 import { GRADES, GRADE_COL, grade, gradeTip } from './grades.js';
+import { VISITORS, EVERY, nextVisitor, quiz, bagPrice, openBag } from './visitors.js';
 import { PALS, treat } from './pals.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
 
@@ -109,7 +110,7 @@ function walkTo(x, y) {
 }
 function touch(e) {
   me.path = []; me.goal = null; const a = S.area;
-  if (e.type === 'camp') { scene = 'camp'; sfx('heal'); } else if (e.type === 'mon') startBattle(e.mon, e); else if (e.type === 'sign') {
+  if (e.type === 'visitor') meet(e); else if (e.type === 'camp') { scene = 'camp'; sfx('heal'); } else if (e.type === 'mon') startBattle(e.mon, e); else if (e.type === 'sign') {
     const id = areaMons(a).find(i => !page(i).facts[MON[i].facts[0][0]]) || areaMons(a, 1).find(i => !page(i).facts[MON[i].facts[0][0]]);
     if (id) { page(id).facts[MON[id].facts[0][0]] = 1; sfx('clue'); ask('A hunter scratched this here', [`"${MON[id].facts[0][1]}"`, { t: `Clue added: ${MON[id].name}`, col: C.gold }], undefined, { mon: id }); save(); } else ask('A weathered sign', [a === 4 ? '"If you can read this, turn back."' : '"Nothing left to teach you. Go and fight something bigger."']);
   } else if (e.type === 'chest') {
@@ -120,12 +121,36 @@ function touch(e) {
     if (S.bosses[a]) { if (a < 4) ask(AREAS[a + 1], [`The way on lies open. ${MON[boss].name} still lurks nearby, if you want a rematch.`], [['Travel there', () => enterArea(a + 1), { gold: 1 }], [`Fight ${MON[boss].name}`, () => startBattle(boss, e)], ['Stay here']]); else ask('The lair is quiet', ['Vyrmaxia is gone. Fight her memory?'], [['Fight again', () => startBattle(boss, e)], ['Leave']]); } else if (n < NEED) ask('The sealed gate', [`It opens only for hunters who understand. Master ${NEED} kinds of beast here: prove a monster's secret, then beat it.`, { t: `Mastered: ${n} of ${NEED}`, col: C.gold }]); else ask(MON[boss].name, [MON[boss].look, 'The gate grinds open. Ready?'], [['Enter', () => startBattle(boss, e), { gold: 1 }], ['Not yet']], { mon: boss });
   }
 }
+// ---------- visitors ----------
+/** Put the next visitor a short walk away, once enough fights have been won. */
+function callVisitor() {
+  const f = flood(map.cell, [Math.round(me.x), Math.round(me.y)], (x, y) => !!entAt(x, y)), near = f.cells.filter(k => { const x = k % MW, y = k / MW | 0, d = Math.hypot(x - me.x, y - me.y); return d > 3 && d < 6 && y > 4 && !map.path[k] && Math.hypot(x - CAMP[0], y - CAMP[1]) > 2; });
+  if (!near.length) return; const k = near[Math.random() * near.length | 0], kind = nextVisitor(S.pages, S.lastVisitor), x = k % MW, y = k / MW | 0;
+  map.ents.push({ type: 'visitor', kind, x, y, tx: x, ty: y, left: 16 }); S.wins = 0; S.lastVisitor = kind; toast = { card: { ...VISITORS[kind], icon: kind === 'beetle' ? 'coin' : 'book' }, t: 3.4 }; sfx('visitor'); puff(x, y, '#9ae0ff', 20);
+}
+const bye = e => { e.gone = 1; puff(e.x, e.y, '#ffffff', 18); save(); };
+function meet(e) {
+  const a = S.area, s = st(), k = e.kind, leave = ['Goodbye', () => bye(e)]; track('visitor', { kind: k });
+  if (k === 'beetle') { const g = 30 + a * 30; S.gold += g; sfx('chest'); puff(e.x, e.y, C.gold, 40); ask('Gotcha!', [{ icon: 'coin', t: `The beetle pays you ${g} gold to let it go.` }], [['Fly, little one', () => bye(e), { gold: 1 }]]); } else if (k === 'owl') {
+    const q = quiz(S.pages), g = 25 + a * 20; sfx('clue'); ask('Professor Hoot', ['"Which beast is this about?"', { t: `"${q.fact}"`, col: C.gold }], q.choices.map(i => [MON[i].name, () => { const ok = i === q.right; if (ok) { S.gold += g; S.instinct = Math.min(INSTINCT, S.instinct + 1); } sfx(ok ? 'win' : 'lose'); ask(ok ? 'Correct!' : 'Hoo dear, no.', [ok ? { icon: 'coin', t: `+${g} gold, and one Instinct gem.` } : `It was ${MON[q.right].name}. "Read your own book, hunter!"`], [leave], { mon: q.right }); }]));
+  } else if (k === 'pedlar') {
+    const g = bagPrice(a); ask('Madam Swap', ['"Mystery bag, dear? No peeking, no refunds."', { t: `You have ${S.gold} gold.`, col: C.dim }], [...(S.gold >= g ? [[`Buy a bag: ${g} gold`, () => { S.gold -= g; const [what, n, say] = openBag(a); if (what === 'gold') S.gold += n; else if (what === 'potion') S.potions += n; else if (what !== 'junk') S.up[what]++; sfx(what === 'junk' ? 'nope' : 'chest'); if (what !== 'junk') puff(e.x, e.y, C.gold, 30); ask(what === 'junk' ? 'Oh.' : 'Ooh!', [{ icon: { gold: 'coin', junk: 'book' }[what] || what, t: say }, ...(what === 'gold' ? [{ t: `+${n} gold`, col: C.gold }] : [])], [leave]); }, { gold: 1 }]] : []), [S.gold >= g ? 'No thanks' : `A bag costs ${g} gold. Goodbye`, () => bye(e)]]);
+  } else ask('A wishing stone', ['It is warm, and it would like something from you.'], [...(S.hp > s.max * .35 && S.instinct < INSTINCT ? [['Give health: fill Instinct', () => { S.hp -= Math.round(s.max * .3); S.instinct = INSTINCT; sfx('full'); bye(e); }, { gold: 1 }]] : []), ...(S.hp < s.max || S.mp < s.mpMax ? [['Give a memory: heal fully', () => { S.hp = s.max; S.mp = s.mpMax; S.instinct = 0; sfx('heal'); bye(e); }]] : []), ['Leave it be', () => bye(e)]]);
+  save();
+}
+/** The beetle darts away from you, one tile at a time, until it tires of the game. */
+function moveBeetle(e, dt) {
+  if ((e.left -= dt) < 0) { bye(e); toast = { card: { n: 'The beetle got away', t: 'Cut it off next time', icon: 'coin' }, t: 2.6 }; return; }
+  const dx = e.tx - e.x, dy = e.ty - e.y, d = Math.hypot(dx, dy), v = 4.6 * dt; if (Math.random() < .3) parts.push({ x: e.x * T + 12, y: e.y * T + 8, vx: 0, vy: -10, t: .5, col: '#fff0a0' });
+  if (d > v) { e.x += dx / d * v; e.y += dy / d * v; return; } e.x = e.tx; e.y = e.ty; if (Math.hypot(e.x - me.x, e.y - me.y) > 3.2 && Math.random() > dt * 2) return;
+  const o = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [e.x + a, e.y + b]).filter(([x, y]) => !solidAt(x, y) && !entAt(x, y, e) && Math.hypot(x - me.x, y - me.y) > .9).sort((p, q) => Math.hypot(q[0] - me.x, q[1] - me.y) + Math.random() - Math.hypot(p[0] - me.x, p[1] - me.y) - Math.random() * .5); if (o.length) [e.tx, e.ty] = o[0];
+}
 function puff(x, y, col, n = 14) { for (let i = 0; i < n; i++) parts.push({ x: x * T + 12, y: y * T + 12, vx: (Math.random() - .5) * 70, vy: -Math.random() * 70, t: .6, col }); }
 const keys = {};
 // Your pal walks in your footsteps. Tap it to make a fuss of it.
 let trail = [], petT = 0;
 const palAt = () => S.pal && trail.length ? trail[0] : null;
-function follow() { const e = trail[trail.length - 1]; if (!S.pal) return; if (!e || Math.hypot(e.x - me.x, e.y - me.y) > 3) trail = [{ x: me.x, y: me.y }]; else if (Math.hypot(e.x - me.x, e.y - me.y) > .1) { trail.push({ x: me.x, y: me.y }); if (trail.length > 11) trail.shift(); } }
+function follow() { const e = trail[trail.length - 1]; if (!S.pal) return; if (!e || Math.hypot(e.x - me.x, e.y - me.y) > 3) trail = [{ x: me.x, y: me.y }]; else if (Math.hypot(e.x - me.x, e.y - me.y) > .1) { trail.push({ x: me.x, y: me.y }); if (trail.length > 9) trail.shift(); } }
 function pet() { const p = palAt(); petT = .8; sfx('purr'); for (let i = 0; i < 6; i++) parts.push({ x: p.x * T + 12 + (Math.random() - .5) * 20, y: p.y * T - 12 - Math.random() * 8, vx: (Math.random() - .5) * 30, vy: -50 - Math.random() * 40, t: .7 + Math.random() * .3, col: '#ff6a8a', heart: 1 }); }
 function updateMap(dt) {
   follow(); petT = Math.max(0, petT - dt);
@@ -138,8 +163,10 @@ function updateMap(dt) {
       const [x, y] = me.path[0], e = entAt(x, y);
       if (e) { face(x - me.x, y - me.y); touch(e); return; }
       const dx = x - me.x, dy = y - me.y, d = Math.hypot(dx, dy), v = 5.6 * dt; face(dx, dy); const w0 = me.walk; me.walk += dt * 9; if ((w0 / 2 | 0) !== (me.walk / 2 | 0)) sfx('step');
-      if (d <= v) { me.x = x; me.y = y; me.path.shift(); if (me.goal && me.goal.type === 'mon' && !me.goal.gone) walkTo(Math.round(me.goal.x), Math.round(me.goal.y)); } else { me.x += dx / d * v; me.y += dy / d * v; }
+      if (d <= v) { me.x = x; me.y = y; me.path.shift(); if (me.goal && (me.goal.type === 'mon' || me.goal.kind === 'beetle') && !me.goal.gone) walkTo(Math.round(me.goal.x), Math.round(me.goal.y)); } else { me.x += dx / d * v; me.y += dy / d * v; }
     } else me.walk = 0;
+    if ((S.wins || 0) >= EVERY && !toast && banner <= 0 && !map.ents.some(e => e.type === 'visitor' && !e.gone)) callVisitor();
+    for (const e of map.ents) if (e.kind === 'beetle' && !e.gone) { moveBeetle(e, dt); if (!e.gone && Math.hypot(e.x - me.x, e.y - me.y) < .75) { touch(e); return; } }
     for (const e of map.ents) if (e.type === 'mon' && !e.gone && !MON[e.mon].chest && e.mon !== 'yeti') {
       const dx = e.tx - e.x, dy = e.ty - e.y, d = Math.hypot(dx, dy), v = 1.3 * dt;
       if (d > v) { e.x += dx / d * v; e.y += dy / d * v; } else { e.x = e.tx; e.y = e.ty; if ((e.wait -= dt) < 0) { e.wait = .8 + Math.random() * 2.6; const [a, b] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.random() * 4 | 0], X = e.x + a, Y = e.y + b; if (!solidAt(X, Y) && !entAt(X, Y, e) && Math.abs(X - e.hx) + Math.abs(Y - e.hy) < 4 && !(Math.round(me.x) === X && Math.round(me.y) === Y) && !map.ents.some(o => o.tx === X && o.ty === Y && !o.gone)) { e.tx = X; e.ty = Y; } } }
@@ -156,7 +183,7 @@ function drawMap() {
   for (let y = Math.max(0, y0); y <= Math.min(MH - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(MW - 1, x1); x++) if (solidAt(x, y) === 1) { const h = hash(x * 7 + a, y * 13), v = hash(x + 50, y) * 3 | 0; list.push([y * T + 20 + (hash(y, x) * 4 | 0), prop(P[h * 5 | 0], v), x * T - 8 + ((hash(x, y + 9) - .5) * 7 | 0), -49]); }
   for (const e of map.ents) if (!e.gone) {
     const X = e.x * T, Y = e.y * T + 20;
-    if (e.type === 'gate') { const k = a + '|' + mastered(a) + '|' + !!S.bosses[a]; if (gateKey !== k) { gateKey = k; gateCv = gate(mastered(a) >= NEED || S.bosses[a], Math.min(NEED, mastered(a)), NEED); } list.push([Y, gateCv, X - 26, -68]); } else if (e.type === 'camp') { list.push([Y, prop('camp'), X - 22, -48]); list.push([Y + 2, prop('fire', f), X + 4, -50]); } else if (e.type === 'sign') list.push([Y, prop('sign'), X - 8, -50]); else if (e.type === 'chest') list.push([Y, monster('mimic', 'shut', f, {}, 's'), X - 13, -43]); else if (e.type === 'mon') {
+    if (e.type === 'gate') { const k = a + '|' + mastered(a) + '|' + !!S.bosses[a]; if (gateKey !== k) { gateKey = k; gateCv = gate(mastered(a) >= NEED || S.bosses[a], Math.min(NEED, mastered(a)), NEED); } list.push([Y, gateCv, X - 26, -68]); } else if (e.type === 'camp') { list.push([Y, prop('camp'), X - 22, -48]); list.push([Y + 2, prop('fire', f), X + 4, -50]); } else if (e.type === 'visitor') list.push([Y, prop(e.kind, f), X - 8, -50, 4]); else if (e.type === 'sign') list.push([Y, prop('sign'), X - 8, -50]); else if (e.type === 'chest') list.push([Y, monster('mimic', 'shut', f, {}, 's'), X - 13, -43]); else if (e.type === 'mon') {
       const d = MON[e.mon], s0 = d.init || {}, pose = d.chest ? 'shut' : e.mon === 'yeti' ? (time % 3 < 1.5 ? 'in' : 'out') : 'idle', done = S.pages[e.mon]?.done; ctx.fillStyle = 'rgba(16,8,24,.35)'; ctx.fillRect(Math.round(X + 1 - c.x), Math.round(Y - 2 - c.y), 24, 4);
       list.push([Y, monster(e.mon, pose, f, s0, e.gold ? 'sg' : 's'), X - 13, -43, d.chest ? 0 : done ? 2 : 1]); if (e.gold && Math.random() < .05) parts.push({ x: X + Math.random() * 24, y: Y - 6 - Math.random() * 26, vx: 0, vy: -24, t: .5, col: '#fff0a0' });
     }
@@ -164,14 +191,14 @@ function drawMap() {
   const mf = me.path.length ? (me.walk | 0) % 4 : 0; list.push([me.y * T + 20, chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), me.x * T - 2, -30, 3]);
   const pl = palAt(); if (pl && Math.hypot(pl.x - me.x, pl.y - me.y) > .4) list.push([pl.y * T + 19, monster(S.pal, 'idle', f, MON[S.pal].init || {}, 's'), pl.x * T - 13, -43 - (petT ? Math.abs(Math.sin(petT * 12)) * 7 : me.path.length ? Math.abs(Math.sin(time * 11)) * 3 : 0)]);
   list.sort((p, q) => p[0] - q[0]);
-  for (const [y, img, x, oy, mark] of list) { if (mark === 3) { ctx.fillStyle = 'rgba(16,8,24,.4)'; ctx.fillRect(Math.round(x - c.x + 7), Math.round(y - c.y - 2), 14, 3); } ctx.drawImage(img, Math.round(x - c.x), Math.round(y + oy - c.y)); if (mark === 1) text(ctx, '?', x - c.x + 26, y + oy - c.y - 4 + Math.sin(time * 4) * 1.5, C.gold, { align: 'c' }); if (mark === 2) { ctx.fillStyle = C.ink; ctx.fillRect(Math.round(x - c.x + 23), Math.round(y + oy - c.y), 5, 5); ctx.fillStyle = C.green; ctx.fillRect(Math.round(x - c.x + 24), Math.round(y + oy - c.y) + 1, 3, 3); } }
+  for (const [y, img, x, oy, mark] of list) { if (mark === 3) { ctx.fillStyle = 'rgba(16,8,24,.4)'; ctx.fillRect(Math.round(x - c.x + 7), Math.round(y - c.y - 2), 14, 3); } ctx.drawImage(img, Math.round(x - c.x), Math.round(y + oy - c.y)); if (mark === 1) text(ctx, '?', x - c.x + 26, y + oy - c.y - 4 + Math.sin(time * 4) * 1.5, C.gold, { align: 'c' }); if (mark === 4) text(ctx, '!', x - c.x + 20, y + oy - c.y - 6 + Math.sin(time * 6) * 2, '#9ae0ff', { align: 'c', z: 2 }); if (mark === 2) { ctx.fillStyle = C.ink; ctx.fillRect(Math.round(x - c.x + 23), Math.round(y + oy - c.y), 5, 5); ctx.fillStyle = C.green; ctx.fillRect(Math.round(x - c.x + 24), Math.round(y + oy - c.y) + 1, 3, 3); } }
   // the hero shows faintly through scenery
   ctx.globalAlpha = .3; ctx.drawImage(chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), Math.round(me.x * T - 2 - c.x), Math.round(me.y * T - 10 - c.y)); ctx.globalAlpha = 1;
   for (let i = 0; i < 26; i++) { const sp = a === 3 ? 22 : a === 4 ? -16 : 4, X = ((hash(i, 1) * W + Math.sin(time * .7 + i) * 12 - c.x * .6) % W + W) % W, Y = ((hash(i, 2) * H + time * sp * (1 + hash(i, 3)) - c.y * .8) % H + H) % H; if (a === 3 || Math.sin(time * 2 + i * 2) > 0) { ctx.fillStyle = themeFx(a); ctx.fillRect(X | 0, Y | 0, hash(i, 4) > .7 ? 2 : 1, hash(i, 4) > .7 ? 2 : 1); } }
   for (const p of parts) { ctx.fillStyle = p.col; const x = p.x - c.x | 0, y = p.y - c.y | 0; if (p.heart) { ctx.fillRect(x - 2, y, 2, 2); ctx.fillRect(x + 1, y, 2, 2); ctx.fillRect(x - 2, y + 1, 5, 2); ctx.fillRect(x - 1, y + 3, 3, 1); ctx.fillRect(x, y + 4, 1, 1); } else ctx.fillRect(x, y, 2, 2); }
   if (me.path.length) { const [x, y] = me.path[me.path.length - 1]; ctx.strokeStyle = C.gold; ctx.strokeRect(x * T - c.x + 4.5, y * T - c.y + 4.5, 15, 15); }
   hot(0, 0, W, H, null);
-  drawMini(); const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax);
+  drawMini(); const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax); for (let i = 0; i < INSTINCT; i++) for (let q = -3; q <= 3; q++) { const w = 3 - Math.abs(q); ctx.fillStyle = i < S.instinct ? q < 0 ? '#ffe68a' : C.gold : '#3a2e4c'; ctx.fillRect(48 + s.mpMax * 9 + i * 8 - w, 22 + q, w * 2 + 1, 1); }
   text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, S.won && S.nightmare ? C.red : C.dim, { align: 'r' });
   const bw = (W - 8) / 3 | 0, by = H - 36; button(3, by, bw, 34, 'Journal', () => openJournal(), { icon: 'book' }); button(4 + bw, by, bw, 34, 'Drink x' + S.potions, () => { S.potions--; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .55)); sfx('heal'); save(); }, { icon: 'potion', off: !S.potions || S.hp >= s.max });
   const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Feats', () => { scene = 'feats'; }], ['Settings', settings]]), { icon: 'seal' });
@@ -190,7 +217,7 @@ function drawMini() {
   }
   ctx.fillStyle = C.ink; ctx.fillRect(x0 - 2, y0 - 2, w + 4, h + 4); ctx.fillStyle = C.line; ctx.fillRect(x0 - 1, y0 - 1, w + 2, h + 2); ctx.drawImage(mini.c, x0, y0);
   const dot = (x, y, col, n = 2) => { ctx.fillStyle = col; ctx.fillRect(x0 + Math.round(x * z), y0 + Math.round(y * z), n, n); };
-  for (const e of map.ents) if (!e.gone) { if (e.type === 'gate') dot(e.x - .5, e.y - .5, (time * 2 | 0) % 2 || mastered(a) < NEED ? C.gold : '#ffffff', 4); else if (e.type === 'camp') dot(e.x, e.y, '#ff8a3c', 3); else if (e.type === 'mon' && !MON[e.mon].chest && Math.hypot(e.x - me.x, e.y - me.y) < 9) dot(e.x, e.y, e.gold ? C.gold : C.red); }
+  for (const e of map.ents) if (!e.gone) { if (e.type === 'gate') dot(e.x - .5, e.y - .5, (time * 2 | 0) % 2 || mastered(a) < NEED ? C.gold : '#ffffff', 4); else if (e.type === 'visitor') dot(e.x, e.y, (time * 3 | 0) % 2 ? '#9ae0ff' : '#ffffff', 3); else if (e.type === 'camp') dot(e.x, e.y, '#ff8a3c', 3); else if (e.type === 'mon' && !MON[e.mon].chest && Math.hypot(e.x - me.x, e.y - me.y) < 9) dot(e.x, e.y, e.gold ? C.gold : C.red); }
   dot(me.x - .25, me.y - .25, '#ffffff', 3);
 }
 function pips(x, y, n, max) { for (let i = 0; i < max; i++) { ctx.fillStyle = C.ink; ctx.fillRect(x + i * 9, y, 8, 8); ctx.fillStyle = i < n ? C.blue : '#2a2444'; ctx.fillRect(x + 1 + i * 9, y + 1, 6, 6); if (i < n) { ctx.fillStyle = '#c8ecff'; ctx.fillRect(x + 2 + i * 9, y + 2, 2, 2); } } }
@@ -225,8 +252,8 @@ function checkFeats() { const k = nextFeat(S); if (!k) return; (S.feats ||= {})[
 /** A card that slides in over the map or camp and leaves on its own. */
 function drawToast(dt) {
   if (dialog || (scene !== 'map' && scene !== 'camp')) return; if (!toast) { if (S.started && banner <= 0) checkFeats(); return; }
-  const f = FEATS[toast.k], k = clamp(Math.min(3.4 - toast.t, toast.t) * 5, 0, 1), w = Math.min(W - 4, Math.max(170, textWidth(f.t) + 44)), x = (W - w) / 2 | 0, y = Math.round(36 - (1 - k) * 80); toast.t -= dt;
-  box(x, y, w, 34, '#4a3418', C.gold); ctx.drawImage(icons.seal, x + 5, y + 5); text(ctx, 'Feat: ' + f.n, x + 34, y + 7, C.gold); text(ctx, `${f.t}`, x + 34, y + 19, C.txt); text(ctx, `+${f.gold}`, x + w - 7, y + 7, C.gold, { align: 'r' });
+  const f = toast.card || FEATS[toast.k], k = clamp(Math.min(3.4 - toast.t, toast.t) * 5, 0, 1), w = Math.min(W - 4, Math.max(170, textWidth(f.t) + 44)), x = (W - w) / 2 | 0, y = Math.round(36 - (1 - k) * 80); toast.t -= dt;
+  box(x, y, w, 34, '#4a3418', C.gold); ctx.drawImage(icons[f.icon || 'seal'], x + 5, y + 5); text(ctx, (toast.card ? '' : 'Feat: ') + f.n, x + 34, y + 7, C.gold); text(ctx, `${f.t}`, x + 34, y + 19, C.txt); if (f.gold) text(ctx, `+${f.gold}`, x + w - 7, y + 7, C.gold, { align: 'r' });
   if (toast.t <= 0) toast = null;
 }
 function drawFeats() {
@@ -405,7 +432,7 @@ function endBattle() {
   if (V.ent.type === 'arena') { arenaEnd(id); return; }
   if (V.ent.type === 'daily') { dailyEnd(); return; }
   if (B.over === 'won') {
-    if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; }
+    if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; } S.wins = (S.wins || 0) + 1;
     const pg = page(id), firstM = pg.done && !pg.paid, dark = nightmare(V.ent), pay = dark ? 4 : a, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][pay], 1.35)), over = Math.max(0, S.lv - (dark ? 99 : [3, 6, 8, 11, 14][a])), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1) * (dark ? 1.3 : 1)), gold = Math.round((dark ? 1.5 : 1) * (V.ent.gold ? 3 : 1) * (9 + pay * 7) * (d.rich || 1) * (d.boss ? S.bosses[a] ? 2 : 5 : 1) * (S.charm === 'mimic' ? 1.5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
     S.xp += xp; S.gold += gold; S.mp = Math.min(st().mpMax, S.mp + 2); lines.push({ icon: 'coin', t: `+${gold} gold   +${xp} XP` }); if (over > 1 && !firstM && a < S.open) lines.push({ icon: 'study', t: 'These beasts have little left to teach you. Try a new land.', col: C.dim });
     const run = { lost: B.lost, max: B.p.max, turns: B.turns, boss: d.boss }, gr = grade(run), best = gr > (pg.best ?? -1), sPay = gr === 3 && !pg.sPaid ? 25 + a * 20 : 0; if (best) pg.best = gr; if (sPay) { pg.sPaid = 1; S.gold += sPay; track('grade_s', { beast: id }); }
