@@ -157,7 +157,7 @@ function drawMap() {
   if (me.path.length) { const [x, y] = me.path[me.path.length - 1]; ctx.strokeStyle = C.gold; ctx.strokeRect(x * T - c.x + 4.5, y * T - c.y + 4.5, 15, 15); }
   hot(0, 0, W, H, null);
   drawMini(); const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax);
-  text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, C.dim, { align: 'r' });
+  text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, S.won && S.nightmare ? C.red : C.dim, { align: 'r' });
   const bw = (W - 8) / 3 | 0, by = H - 36; button(3, by, bw, 34, 'Journal', () => openJournal(), { icon: 'book' }); button(4 + bw, by, bw, 34, 'Drink x' + S.potions, () => { S.potions--; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .55)); sfx('heal'); save(); }, { icon: 'potion', off: !S.potions || S.hp >= s.max });
   const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Sound: ' + (S.muted ? 'off' : 'on'), () => { S.muted = !S.muted; setMuted(S.muted); save(); }], ['Music: ' + (S.music === false ? 'off' : 'on'), () => { S.music = S.music === false; setMusic(S.music); save(); }]]), { icon: 'seal' });
 }
@@ -198,7 +198,7 @@ function drawCamp() {
   const dr = S.daily = dailyRecord(S.daily, S.open); jobs.push(['', dr.won ? `Daily done` : 'Daily hunt', dailyIntro, !allKills(), !dr.won && allKills()]);
 
   const jw = (W - 16 - (jobs.length - 1) * 3) / jobs.length; jobs.forEach(([long, short, fn, off, gold], i) => button(8 + i * (jw + 3), by, jw | 0, 24, jobs.length > 1 ? short : long, fn, { off, gold }));
-  const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
+  const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ...(S.won ? [['Nightmare: ' + (S.nightmare ? 'on' : 'off'), nightmareIntro]] : []), ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
 }
 
 // ---------- charms ----------
@@ -287,8 +287,11 @@ function dailyEnd() {
   } else { sfx('lose'); ask('Beaten, this time', ['No harm done. The beast will wait until midnight.'], [['Try again', () => { track('retry', { beast: B.id, level: S.lv }); dailyStart(); }, { gold: 1 }], ['Back to camp', dailyLeave]]); }
   save();
 }
+// Nightmare: unlocked by the ending. Beasts everywhere are brought up past Ember Deep strength, and pay to match.
+const nightmare = ent => S.won && S.nightmare && (ent.type === 'mon' || ent.type === 'gate');
+const nightmareIntro = () => ask('Nightmare', ['Every beast in every land is now tougher than the Ember Deep.', { icon: 'coin', t: 'Gold and XP to match, wherever you hunt.' }, { t: `Bosses beaten on Nightmare: ${Object.keys(S.darkBosses || {}).length} of 5`, col: C.gold }], [[S.nightmare ? 'Turn it off' : 'Turn it on', () => { S.nightmare = !S.nightmare; track('nightmare', { on: S.nightmare ? 'yes' : 'no' }); save(); }, { gold: 1 }], ['Back']]);
 function startBattle(id, ent) {
-  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
+  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2) } : ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   if (MON[id].boss) { V.card = 2.2; V.shake = .5; sfx('roar'); }
   scene = 'battle'; sfx('start'); track('fight_start', { beast: id, first_meeting: first ? 'yes' : 'no', level: S.lv }); save();
@@ -347,7 +350,7 @@ function endBattle() {
   if (V.ent.type === 'daily') { dailyEnd(); return; }
   if (B.over === 'won') {
     if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; }
-    const pg = page(id), firstM = pg.done && !pg.paid, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][a], 1.35)), over = Math.max(0, S.lv - [3, 6, 8, 11, 14][a]), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1)), gold = Math.round((V.ent.gold ? 3 : 1) * (9 + a * 7) * (d.rich || 1) * (d.boss ? S.bosses[a] ? 2 : 5 : 1) * (S.charm === 'mimic' ? 1.5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
+    const pg = page(id), firstM = pg.done && !pg.paid, dark = nightmare(V.ent), pay = dark ? 4 : a, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][pay], 1.35)), over = Math.max(0, S.lv - (dark ? 99 : [3, 6, 8, 11, 14][a])), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1) * (dark ? 1.3 : 1)), gold = Math.round((dark ? 1.5 : 1) * (V.ent.gold ? 3 : 1) * (9 + pay * 7) * (d.rich || 1) * (d.boss ? S.bosses[a] ? 2 : 5 : 1) * (S.charm === 'mimic' ? 1.5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
     S.xp += xp; S.gold += gold; S.mp = Math.min(st().mpMax, S.mp + 2); lines.push({ icon: 'coin', t: `+${gold} gold   +${xp} XP` }); if (over > 1 && !firstM && a < S.open) lines.push({ icon: 'study', t: 'These beasts have little left to teach you. Try a new land.', col: C.dim });
     if (firstM) track('mastered', { beast: id, total: allMastered() });
     if (firstM) lines.push({ icon: 'seal', t: `${d.name} mastered! Bonus XP.`, col: C.green }); else if (!pg.done) lines.push({ icon: 'study', t: 'You won, but its secret is still unproven. Check your journal.', col: C.gold });
@@ -356,6 +359,7 @@ function endBattle() {
     while (S.xp >= xpFor(S.lv)) { S.xp -= xpFor(S.lv); S.lv++; track('level_up', { level: S.lv }); const s = st(); S.hp = s.max; S.mp = s.mpMax; lines.push({ icon: 'edge', t: `Level ${S.lv}! Stronger, and fully healed.`, col: C.gold }); }
     if (d.boss && !S.bosses[a]) { S.bosses[a] = 1; track('area_cleared', { area: AREAS[a], level: S.lv }); S.open = Math.max(S.open, Math.min(4, a + 1)); if (a === 0) { S.tools.push('frost'); lines.push({ icon: 'frost', t: 'You learn FROST magic!', col: C.blue }); } if (a === 1) { S.tools.push('spark'); lines.push({ icon: 'spark', t: 'You learn SPARK magic!', col: C.gold }); } if (a === 2) { S.up.vial++; S.mp++; lines.push({ icon: 'vial', t: 'Blood-red vial: +1 max mana', col: C.blue }); } if (a === 3) { S.up.edge++; lines.push({ icon: 'edge', t: 'Mirror steel: you hit harder', col: C.txt }); } if (a < 4) lines.push({ icon: 'book', t: `The way to ${AREAS[a + 1]} is open.` }); }
     if (!V.calm) V.hp = 0; sfx('win'); const end = id === 'dragon';
+    if (d.boss && nightmare(V.ent) && !S.darkBosses?.[id]) { (S.darkBosses ||= {})[id] = 1; const n = Object.keys(S.darkBosses).length; lines.push({ icon: 'seal', t: n === 5 ? 'All five bosses beaten on Nightmare! There is no greater hunter.' : `Nightmare bosses beaten: ${n} of 5`, col: C.red }); track('nightmare_boss', { beast: id, total: n }); }
     V.result = 1; ask(V.ent.type === 'gate' ? `${d.name} falls!` : V.calm ? 'A friend made!' : 'Victory!', lines, [['Continue', () => { if (end && !S.won) { S.won = true; scene = 'ending'; track('ending', { level: S.lv, total: allMastered() }); } else scene = 'map'; save(); }, { gold: 1 }], ['Read its page', () => { scene = 'map'; save(); openJournal(id); }]]);
   } else if (B.over === 'lost') {
     const g = Math.round(S.gold * .25), s = st(); S.gold -= g; S.hp = s.max; S.mp = s.mpMax; sfx('lose'); V.result = 1; const go = () => { me.x = CAMP[0]; me.y = CAMP[1]; me.path = []; scene = 'map'; save(); };
@@ -421,7 +425,7 @@ function drawTitle() {
 function newGame() { const m = S.muted, mu = S.music; S = fresh(); S.muted = m; S.music = mu; S.started = true; track('new_game'); map = null; enterArea(0); ask('The Guild needs a new book', ['The old beast journal burned, along with its author.', 'Walk up to monsters, learn how each one works, and write it all down.', { t: 'Tap the ground to walk. Tap a beast to fight it.', col: C.gold }], [['Off I go', null, { gold: 1 }]]); }
 function drawEnding() {
   const gy = Math.round(H * .6), f = (time * 4 | 0) % 4, n = IDS.filter(i => S.pages[i]?.done).length; ctx.drawImage(memo(bgCache, 'end', () => backdrop(0, W, H, gy)), 0, 0); ctx.drawImage(heroSpr('study', f), W / 2 - 40 | 0, gy - 50);
-  bigText('THE END', H * .08 | 0, 4, '#ffd85a'); let y = (H * .08 | 0) + 44; for (const s of ['The last dragon is down, and the Guild has its book back.', n === IDS.length ? 'Every page is complete. No hunter has ever managed that.' : `${n} of ${IDS.length} beasts mastered. The blank pages are waiting.`]) y += wrap(s, W - 30).reduce((h, l, i) => { text(ctx, l, W / 2, y + i * 11, C.txt, { align: 'c' }); return h + 11; }, 6);
+  bigText('THE END', H * .08 | 0, 4, '#ffd85a'); let y = (H * .08 | 0) + 44; for (const s of ['The last dragon is down, and the Guild has its book back.', 'Nightmare mode is now open: look under Travel at camp.', n === IDS.length ? 'Every page is complete. No hunter has ever managed that.' : `${n} of ${IDS.length} beasts mastered. The blank pages are waiting.`]) y += wrap(s, W - 30).reduce((h, l, i) => { text(ctx, l, W / 2, y + i * 11, C.txt, { align: 'c' }); return h + 11; }, 6);
   button(24, H - 44, W - 48, 30, 'Keep hunting', () => { scene = 'map'; }, { gold: 1 });
 }
 
