@@ -290,6 +290,7 @@ function dailyEnd() {
 function startBattle(id, ent) {
   const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
+  if (MON[id].boss) { V.card = 2.2; V.shake = .5; sfx('roar'); }
   scene = 'battle'; sfx('start'); track('fight_start', { beast: id, first_meeting: first ? 'yes' : 'no', level: S.lv }); save();
   if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (gold) { V.msg = 'A gilded beast! Tougher and meaner, but it pays triple gold.'; V.col = C.gold; } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
   if (S.bounty?.mon === id && !V.msg && ent.type !== 'arena' && ent.type !== 'daily') { V.msg = `Bounty: win ${RULES[S.bounty.rule].t}.`; V.col = C.gold; }
@@ -332,7 +333,7 @@ function updateBattle(dt) {
   if (V.shot) V.shot.t += dt;
   if (V.fx && (V.fx.t += dt) > .34) V.fx = null;
   if (V.die) { V.die = Math.max(.001, V.die - dt); if (Math.random() < .8) V.sparks.push({ x: mx() + (Math.random() - .5) * 90, y: gyOf() - Math.random() * 100, vx: (Math.random() - .5) * 20, vy: -70, t: .6, col: themeFx(MON[B.id].area), s: 2 }); }
-  V.intro = Math.max(0, V.intro - dt * 1.8);
+  V.intro = Math.max(0, V.intro - dt * 1.8); if (V.card) V.card = Math.max(0, V.card - dt * (V.ready ? 1 : 6));
   if (V.ready && V.php < B.p.max * .25 && (V.beat = (V.beat ?? 0) - dt) <= 0) { V.beat = 1.05; sfx('heart'); }
   for (const n of V.nums) n.t += dt; V.nums = V.nums.filter(n => n.t < 1.1);
   for (const s of V.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 220 * dt; s.t -= dt; } V.sparks = V.sparks.filter(s => s.t > 0);
@@ -385,6 +386,8 @@ function drawBattle() {
   if (V.php > 0 && V.php < p.max * .25 && !V.result) { const k = .5 + .5 * Math.sin(time * 6); ctx.fillStyle = '#e02840'; for (let i = 0; i < 4; i++) { ctx.globalAlpha = (.12 + .3 * k) * (1 - i / 4); const q = i * 3; ctx.fillRect(q, q, W - q * 2, 3); ctx.fillRect(q, sh - q - 3, W - q * 2, 3); ctx.fillRect(q, q + 3, 3, sh - q * 2 - 6); ctx.fillRect(W - q - 3, q + 3, 3, sh - q * 2 - 6); } ctx.globalAlpha = 1; }
   V.nums.forEach((n, i) => text(ctx, n.s, clamp(n.x, 30, W - 34), n.y - Math.min(n.t * 60, 22) , n.col, { align: 'c', z: n.z }));
   ctx.restore();
+  // boss entrance: a name card sweeps across the middle
+  if (V.card > 0) { const t = 2.2 - V.card, k = clamp(Math.min(t * 4, V.card * 4), 0, 1), y = sh * .3 | 0, hh = Math.round(23 * k), dx = (1 - clamp(t * 3, 0, 1)) * W; ctx.fillStyle = 'rgba(20,6,16,.86)'; ctx.fillRect(0, y - hh, W, hh * 2); ctx.fillStyle = C.red; ctx.fillRect(0, y - hh, W, 2); ctx.fillRect(0, y + hh - 2, W, 2); if (k > .9) { text(ctx, d.name, W / 2 + dx, y - 14, C.gold, { align: 'c', z: textWidth(d.name, 2) < W - 8 ? 2 : 1 }); text(ctx, `Ruler of ${AREAS[a]}`, W / 2 - dx, y + 8, C.txt, { align: 'c' }); } }
   // monster plate
   box(2, 2, W - 60, 24); text(ctx, (V.ent.gold ? 'Gilded ' : '') + d.name, 8, 6, V.ent.gold ? C.gold : C.txt); bar(8, 17, W - 74, 4, V.hp / B.m.max, V.hp / B.m.max < .3 ? C.red : C.green, '#2a1a2c'); if (page(B.id).done && !V.ent.gold) text(ctx, 'mastered', W - 66, 6, C.green, { align: 'r' });
   button(W - 56, 2, 26, 26, '', () => { if (V.ready) openJournal(B.id, 1); }, { icon: 'book' }); button(W - 29, 2, 27, 26, 'Run', () => { if (!V.ready) return; if (V.ent.type === 'arena') { ask('No running here', ['The arena gates are shut until the fight is over.']); return; } if (V.ent.type === 'daily') { ask('Leave the hunt?', ['You can try again any time today.'], [['Leave', () => { trackFight('ran'); Object.assign(S, dailyKit); dailyLeave(); }], ['Stay and fight']]); return; } ask('Run away?', ['It will get one free hit in.'], [['Run', flee], ['Stay and fight']]); }, {});
