@@ -12,7 +12,7 @@ import { FEATS, nextFeat } from './feats.js';
 import { GRADES, GRADE_COL, grade, gradeTip } from './grades.js';
 import { VISITORS, EVERY, nextVisitor, quiz, bagPrice, openBag } from './visitors.js';
 import { TRAITS, randomTrait } from './traits.js';
-import { PALS, treat } from './pals.js';
+import { PALS, BONDS, heartsOf, treat } from './pals.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
 
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), KEY = 'beast-intentions.save', T = 24, PI = Math.PI;
@@ -42,7 +42,7 @@ const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}`, () => 
 const prop = (n, v = 0) => memo(props, n + v, () => propCanvas(n, v));
 
 // ---------- saved state ----------
-const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, seen: {}, perks: [], instinct: 0, pal: null, pals: {}, skill: {}, muted: false, won: false, started: false });
+const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, seen: {}, perks: [], instinct: 0, pal: null, pals: {}, bond: {}, skill: {}, muted: false, won: false, started: false });
 let S = fresh();
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.lv) S = { ...fresh(), ...j }; } catch { /* no save, or storage blocked */ }
 setMuted(S.muted); setMusic(S.music !== false);
@@ -168,12 +168,14 @@ function moveBeetle(e, dt) {
 function puff(x, y, col, n = 14) { for (let i = 0; i < n; i++) parts.push({ x: x * T + 12, y: y * T + 12, vx: (Math.random() - .5) * 70, vy: -Math.random() * 70, t: .6, col }); }
 const keys = {};
 // Your pal walks in your footsteps. Tap it to make a fuss of it.
-let trail = [], petT = 0;
+let trail = [], petT = 0, bubble = null, chatT = 14;
+const chat = () => { const L = PALS[S.pal].says; let s; do s = L[Math.random() * L.length | 0]; while (s === bubble?.s); bubble = { s, t: 2.6 }; chatT = 25 + Math.random() * 25; };
+const heart = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x - 2, y, 2, 2); ctx.fillRect(x + 1, y, 2, 2); ctx.fillRect(x - 2, y + 1, 5, 2); ctx.fillRect(x - 1, y + 3, 3, 1); ctx.fillRect(x, y + 4, 1, 1); };
 const palAt = () => S.pal && trail.length ? trail[0] : null;
 function follow() { const e = trail[trail.length - 1]; if (!S.pal) return; if (!e || Math.hypot(e.x - me.x, e.y - me.y) > 3) trail = [{ x: me.x, y: me.y }]; else if (Math.hypot(e.x - me.x, e.y - me.y) > .1) { trail.push({ x: me.x, y: me.y }); if (trail.length > 9) trail.shift(); } }
-function pet() { const p = palAt(); petT = .8; sfx('purr'); for (let i = 0; i < 6; i++) parts.push({ x: p.x * T + 12 + (Math.random() - .5) * 20, y: p.y * T - 12 - Math.random() * 8, vx: (Math.random() - .5) * 30, vy: -50 - Math.random() * 40, t: .7 + Math.random() * .3, col: '#ff6a8a', heart: 1 }); }
+function pet() { const p = palAt(); petT = .8; sfx('purr'); chat(); for (let i = 0; i < 6; i++) parts.push({ x: p.x * T + 12 + (Math.random() - .5) * 20, y: p.y * T - 12 - Math.random() * 8, vx: (Math.random() - .5) * 30, vy: -50 - Math.random() * 40, t: .7 + Math.random() * .3, col: '#ff6a8a', heart: 1 }); }
 function updateMap(dt) {
-  follow(); petT = Math.max(0, petT - dt);
+  follow(); petT = Math.max(0, petT - dt); if (bubble && (bubble.t -= dt) < 0) bubble = null; if (palAt() && !dialog && (chatT -= dt) < 0) chat();
   if (!dialog && S.perks.length < 6 && allMastered() >= (S.perks.length + 1) * 5) offerPerk();
   if (!dialog) {
     if (press && press.map && time - press.t0 > .25) { const c = cam(); walkTo(Math.floor((press.x + c.x) / T), Math.floor((press.y + c.y) / T)); }
@@ -216,8 +218,9 @@ function drawMap() {
   // the hero shows faintly through scenery
   ctx.globalAlpha = .3; ctx.drawImage(chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), Math.round(me.x * T - 2 - c.x), Math.round(me.y * T - 10 - c.y)); ctx.globalAlpha = 1;
   for (let i = 0; i < 26; i++) { const sp = a === 3 ? 22 : a === 4 ? -16 : 4, X = ((hash(i, 1) * W + Math.sin(time * .7 + i) * 12 - c.x * .6) % W + W) % W, Y = ((hash(i, 2) * H + time * sp * (1 + hash(i, 3)) - c.y * .8) % H + H) % H; if (a === 3 || Math.sin(time * 2 + i * 2) > 0) { ctx.fillStyle = themeFx(a); ctx.fillRect(X | 0, Y | 0, hash(i, 4) > .7 ? 2 : 1, hash(i, 4) > .7 ? 2 : 1); } }
-  for (const p of parts) { ctx.fillStyle = p.col; const x = p.x - c.x | 0, y = p.y - c.y | 0; if (p.heart) { ctx.fillRect(x - 2, y, 2, 2); ctx.fillRect(x + 1, y, 2, 2); ctx.fillRect(x - 2, y + 1, 5, 2); ctx.fillRect(x - 1, y + 3, 3, 1); ctx.fillRect(x, y + 4, 1, 1); } else ctx.fillRect(x, y, 2, 2); }
+  for (const p of parts) { ctx.fillStyle = p.col; const x = p.x - c.x | 0, y = p.y - c.y | 0; if (p.heart) heart(x, y, p.col); else ctx.fillRect(x, y, 2, 2); }
   if (me.path.length) { const [x, y] = me.path[me.path.length - 1]; ctx.strokeStyle = C.gold; ctx.strokeRect(x * T - c.x + 4.5, y * T - c.y + 4.5, 15, 15); }
+  if (bubble && pl) { const w = textWidth(bubble.s) + 9, x = clamp(pl.x * T + 12 - c.x - w / 2, 4, W - w - 4) | 0, y = pl.y * T - 36 - c.y | 0, tx = clamp(pl.x * T + 11 - c.x, x + 4, x + w - 8) | 0; box(x, y, w, 14, '#f4ead0', '#f4ead0'); ctx.fillStyle = C.ink; ctx.fillRect(tx - 1, y + 13, 5, 3); ctx.fillRect(tx, y + 16, 3, 1); ctx.fillStyle = '#f4ead0'; ctx.fillRect(tx, y + 12, 3, 3); text(ctx, bubble.s, x + 5, y + 4, '#2a1a3c', { sh: null }); }
   hot(0, 0, W, H, null);
   drawMini(); const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax); for (let i = 0; i < INSTINCT; i++) for (let q = -3; q <= 3; q++) { const w = 3 - Math.abs(q); ctx.fillStyle = i < S.instinct ? q < 0 ? '#ffe68a' : C.gold : '#3a2e4c'; ctx.fillRect(48 + s.mpMax * 9 + i * 8 - w, 22 + q, w * 2 + 1, 1); }
   text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, S.won && S.nightmare ? C.red : C.dim, { align: 'r' });
@@ -297,6 +300,7 @@ function drawPals() {
     const y = 32 + i * rh, d = MON[id], got = S.pals[id], on = S.pal === id, done = S.pages[id]?.done, c = PALS[id], cost = treat(d.area); box(2, y, W - 4, rh - 2, on ? '#4a3418' : C.panel, on ? C.gold : got ? '#6a9a4a' : C.line);
     ctx.save(); ctx.beginPath(); ctx.rect(4, y + 2, 50, rh - 6); ctx.clip(); ctx.drawImage(monster(id, 'idle', f, d.init || {}, S.pages[id] ? 's' : 'sd'), 4, y + rh - 50 - (on ? Math.abs(Math.sin(time * 5)) * 3 | 0 : 0)); ctx.restore();
     text(ctx, got ? c.n : S.pages[id] ? d.name : '? ? ?', 58, y + 6, on ? C.gold : got || done ? C.txt : C.dim); text(ctx, on ? 'with you' : got ? 'at camp' : done ? `${cost} gold` : '', W - 8, y + 6, on || (done && !got && S.gold >= cost) ? C.gold : C.dim, { align: 'r' });
+    if (got) for (let h = 0; h < BONDS.length; h++) heart(60 + textWidth(c.n) + 8 + h * 8, y + 7, h < heartsOf(S.bond[id]) ? '#ff6a8a' : '#4a3e60');
     const L = wrap(done ? c.t : S.pages[id] ? 'Master it, and it may follow you.' : `Lives in ${AREAS[d.area]}`, W - 66); L.slice(0, rh > 42 ? 2 : 1).forEach((l, n) => text(ctx, l, 58, y + 18 + n * 10, got ? C.green : done ? C.txt : '#7a6e90'));
     if (got) hot(2, y, W - 4, rh - 2, () => { sfx('learn'); takePal(on ? null : id); }); else if (done) hot(2, y, W - 4, rh - 2, () => { if (S.gold < cost) { sfx('nope'); return; } sfx('tap'); ask(`Befriend ${d.name}?`, [`It wants ${cost} gold of snacks. You will call it ${c.n}.`, { t: c.t, col: C.green }], [['Open the snacks', () => { S.gold -= cost; S.pals[id] = 1; sfx('win'); track('pal', { beast: id }); takePal(id); }, { gold: 1 }], ['Not yet']], { mon: id }); });
   });
@@ -400,7 +404,7 @@ function dailyEnd() {
 const nightmare = ent => S.won && S.nightmare && (ent.type === 'mon' || ent.type === 'gate');
 const nightmareIntro = () => ask('Nightmare', ['Every beast in every land is now tougher than the Ember Deep.', { icon: 'coin', t: 'Gold and XP to match, wherever you hunt.' }, { t: `Bosses beaten on Nightmare: ${Object.keys(S.darkBosses || {}).length} of 5`, col: C.gold }], [[S.nightmare ? 'Turn it off' : 'Turn it on', () => { S.nightmare = !S.nightmare; track('nightmare', { on: S.nightmare ? 'yes' : 'no' }); save(); }, { gold: 1 }], ['Back']]);
 function startBattle(id, ent) {
-  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct, pal: S.pal, skill: S.skill, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2), trait: ent.trait } : ent.gold ? { hp: 1.5, atk: 1.3, trait: ent.trait } : undefined));
+  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct, pal: S.pal, hearts: heartsOf(S.bond[S.pal]), skill: S.skill, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2), trait: ent.trait } : ent.gold ? { hp: 1.5, atk: 1.3, trait: ent.trait } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, ins: p.instinct, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   if (MON[id].boss) { V.card = 2.2; V.shake = .5; sfx('roar'); }
   scene = 'battle'; sfx('start'); track('fight_start', { beast: id, first_meeting: first ? 'yes' : 'no', level: S.lv }); save();
@@ -467,8 +471,9 @@ function endBattle() {
   if (V.ent.type === 'daily') { dailyEnd(); return; }
   if (B.over === 'won') {
     if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; } S.wins = (S.wins || 0) + 1;
+    if (S.pal) { const n = S.bond[S.pal] = (S.bond[S.pal] || 0) + 1; if (BONDS.includes(n)) { const h = heartsOf(n); lines.push({ icon: 'seal', t: `${PALS[S.pal].n} trusts you more. ${h} ${h === 1 ? 'heart' : 'hearts'}: hits harder!`, col: '#ff8aa0' }); track('bond', { beast: S.pal, hearts: h }); } }
     const pg = page(id), firstM = pg.done && !pg.paid, dark = nightmare(V.ent), pay = dark ? 4 : a, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][pay], 1.35)), over = Math.max(0, S.lv - (dark ? 99 : [3, 6, 8, 11, 14][a])), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1) * (dark ? 1.3 : 1) * (moon() ? MOON_XP : 1)), gold = Math.round((dark ? 1.5 : 1) * (V.ent.gold ? 3 : 1) * (9 + pay * 7) * (d.rich || 1) * (d.boss ? S.bosses[a] ? 2 : 5 : 1) * (S.charm === 'mimic' ? 1.5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
-    S.xp += xp; S.gold += gold; S.mp = Math.min(st().mpMax, S.mp + 2); lines.push({ icon: 'coin', t: `+${gold} gold   +${xp} XP` }); if (over > 1 && !firstM && a < S.open) lines.push({ icon: 'study', t: 'These beasts have little left to teach you. Try a new land.', col: C.dim });
+    S.xp += xp; S.gold += gold; S.mp = Math.min(st().mpMax, S.mp + 2); lines.unshift({ icon: 'coin', t: `+${gold} gold   +${xp} XP` }); if (over > 1 && !firstM && a < S.open) lines.push({ icon: 'study', t: 'These beasts have little left to teach you. Try a new land.', col: C.dim });
     const run = { lost: B.lost, max: B.p.max, turns: B.turns, boss: d.boss }, gr = grade(run), best = gr > (pg.best ?? -1), sPay = gr === 3 && !pg.sPaid ? 25 + a * 20 : 0; if (best) pg.best = gr; if (sPay) { pg.sPaid = 1; S.gold += sPay; track('grade_s', { beast: id }); }
     if (sPay) lines.push({ icon: 'coin', t: `First S on this beast: +${sPay} gold!`, col: C.gold }); else if (gr < 3 && pg.best < 3 && pg.done) lines.push({ t: gradeTip(run), col: C.dim });
     if (firstM) track('mastered', { beast: id, total: allMastered() });

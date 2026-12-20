@@ -2,7 +2,7 @@
 // moves: k = quick (guard it) | heavy (dodge it) | cast (guard or dodge halves it) | none | own (custom `run`)
 //        tell = what you can see before it happens; means = what the journal says once you have learned it
 // facts: [key, clue from Study, proven fact]. The first is the monster's secret: prove it to master the monster.
-import { PALS } from './pals.js';
+import { PALS, BOND_UP } from './pals.js';
 export const AREAS = ['Mossmeadow', 'Sunken Fen', 'Ashen Crypt', 'Frostfang Peaks', 'Ember Deep'];
 export const TOOLS = {
   blade: { n: 'Blade', base: 1, melee: 1, phys: 1 },
@@ -782,7 +782,7 @@ export class Battle {
   steal() { const p = this.p; this.m.st.loot = 1; if (p.potions > 0 && this.rnd() < .5) { p.potions--; this.stolen.potions++; this.say('It nicks a potion!'); } else { const g = Math.min(p.gold, 20 + Math.round(p.gold * .15)); p.gold -= g; this.stolen.gold += g; this.say(`It swipes ${g} gold!`); } }
   read() { const p = this.p; if ((p.instinct || 0) < INSTINCT) { p.instinct = (p.instinct || 0) + 1; this.push('read', { n: p.instinct }); } }
   /** A blow that ignores hide, shell and tricks, for `x` times your strength. */
-  strike(x, text) { const n = Math.min(this.m.hp, Math.max(1, Math.round(this.p.pow * x * (.92 + this.rnd() * .16)))); this.m.hp -= n; this.push('mhit', { n, t: 'instinct', cls: 3, text }); }
+  strike(x, text) { if (this.p.pal) x *= 1 + BOND_UP * (this.p.hearts || 0); const n = Math.min(this.m.hp, Math.max(1, Math.round(this.p.pow * x * (.92 + this.rnd() * .16)))); this.m.hp -= n; this.push('mhit', { n, t: 'instinct', cls: 3, text }); }
   mend(f) { const p = this.p, n = Math.min(p.max - p.hp, Math.round(p.max * f)); p.hp += n; p.poison = 0; this.push('pheal', { n }); }
   instinct() { this.p.instinct = 0; const pal = PALS[this.p.pal]; if (pal) pal.go(this); else { this.strike(1.8, 'You see the opening, and take it!'); this.cancel(1); } if (this.m.hp > 0 && this.def.sensed) this.def.sensed(this); }
   back() { const s = this.stolen, p = this.p; if (s.gold || s.potions) { p.gold += s.gold; p.potions += s.potions; this.stolen = { gold: 0, potions: 0 }; this.m.st.loot = 0; this.say('It drops everything it stole!'); } this.m.st.loot = 0; }
