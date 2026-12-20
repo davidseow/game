@@ -333,6 +333,7 @@ function updateBattle(dt) {
   if (V.fx && (V.fx.t += dt) > .34) V.fx = null;
   if (V.die) { V.die = Math.max(.001, V.die - dt); if (Math.random() < .8) V.sparks.push({ x: mx() + (Math.random() - .5) * 90, y: gyOf() - Math.random() * 100, vx: (Math.random() - .5) * 20, vy: -70, t: .6, col: themeFx(MON[B.id].area), s: 2 }); }
   V.intro = Math.max(0, V.intro - dt * 1.8);
+  if (V.ready && V.php < B.p.max * .25 && (V.beat = (V.beat ?? 0) - dt) <= 0) { V.beat = 1.05; sfx('heart'); }
   for (const n of V.nums) n.t += dt; V.nums = V.nums.filter(n => n.t < 1.1);
   for (const s of V.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 220 * dt; s.t -= dt; } V.sparks = V.sparks.filter(s => s.t > 0);
   if (!V.ready && !V.result && V.t <= 0) { const ev = V.q.shift(); if (ev) V.t = begin(ev); else if (B.over) endBattle(); else { V.ready = true; V.msg = ''; if (V.hero !== 'down') V.hero = 'idle'; } }
@@ -380,6 +381,8 @@ function drawBattle() {
   if (V.shot) { const t = Math.min(1, V.shot.t / .26), k = V.shot.k, X = 66 + (mx() - 66) * t, Y = hy - 46 + (gy - 60 - hy + 46) * t - Math.sin(t * PI) * 10; if (k === 'bow') { ctx.fillStyle = '#f0e0b0'; ctx.fillRect(X - 14 | 0, Y | 0, 14, 2); ctx.fillStyle = '#c8d8e8'; ctx.fillRect(X | 0, Y - 1 | 0, 4, 4); } else if (k === 'spark') { let yy = Y; for (let i = 0; i < X - 66; i += 4) { const n = hy - 46 + (gy - 60 - hy + 46) * (i / (mx() - 66)) + (Math.random() - .5) * 14; ctx.fillStyle = i & 4 ? '#ffffff' : '#fff06a'; ctx.fillRect(66 + i, Math.min(yy, n) | 0, 3, Math.abs(yy - n) + 2 | 0); yy = n; } } else ctx.drawImage(icons[k], X - 12 | 0, Y - 12 | 0); if (Math.random() < .7) V.sparks.push({ x: X, y: Y, vx: -20, vy: -10, t: .3, col: COLS[k], s: 2 }); }
   if (V.fx) { const z = Math.round(80 * V.fx.z); ctx.drawImage(memo(props, 'hit' + V.fx.k + (V.fx.t / .085 | 0), () => hitCanvas(V.fx.k, Math.min(3, V.fx.t / .085 | 0))), Math.round(mx() - z / 2), Math.round(gy - 58 - z / 2), z, z); }
   for (const s of V.sparks) { ctx.fillStyle = s.col; ctx.fillRect(s.x | 0, s.y | 0, s.s, s.s); }
+  // low health: the edges of the screen pulse red
+  if (V.php > 0 && V.php < p.max * .25 && !V.result) { const k = .5 + .5 * Math.sin(time * 6); ctx.fillStyle = '#e02840'; for (let i = 0; i < 4; i++) { ctx.globalAlpha = (.12 + .3 * k) * (1 - i / 4); const q = i * 3; ctx.fillRect(q, q, W - q * 2, 3); ctx.fillRect(q, sh - q - 3, W - q * 2, 3); ctx.fillRect(q, q + 3, 3, sh - q * 2 - 6); ctx.fillRect(W - q - 3, q + 3, 3, sh - q * 2 - 6); } ctx.globalAlpha = 1; }
   V.nums.forEach((n, i) => text(ctx, n.s, clamp(n.x, 30, W - 34), n.y - Math.min(n.t * 60, 22) , n.col, { align: 'c', z: n.z }));
   ctx.restore();
   // monster plate

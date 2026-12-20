@@ -25,6 +25,7 @@ const FX = {
   ouch: () => { tone(320, 80, .22, 'sawtooth', .08); hiss(.12, 400, .25); }, block: () => { tone(800, 500, .08, 'square', .06); hiss(.06, 2800, .12); }, dodge: () => hiss(.2, 1500, .12),
   hiss: () => { hiss(.7, 900, .22); tone(260, 40, .7, 'triangle', .07); },
   heal: () => tune([523, 659, 784], .07, 'triangle', .08), learn: () => tune([784, 988, 1319, 1568], .07, 'square', .045), clue: () => tune([660, 880], .09, 'triangle', .07),
+  heart: () => { tone(70, 45, .12, 'sine', .22); tone(62, 40, .14, 'sine', .16, .18); },
   win: () => tune([523, 659, 784, 1047, 784, 1047], .1, 'square', .05), lose: () => tune([392, 349, 311, 196], .2, 'triangle', .09), start: () => tune([220, 220, 330, 440], .07, 'sawtooth', .05), chest: () => tune([440, 554, 659, 880], .08, 'triangle', .08), buy: () => tune([988, 1319], .07, 'square', .05),
 };
 export function sfx(n) { if (!muted && ac && FX[n]) FX[n](); }
