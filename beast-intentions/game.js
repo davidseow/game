@@ -376,12 +376,18 @@ function dailyStart() {
   B.p.pow *= glass; V.msg = `${TWISTS[twist].n}! ${TWISTS[twist].t}`; V.col = C.gold; Object.assign(S, dailyKit); save();
 }
 const dailyLeave = () => { scene = 'camp'; save(); };
+/** Brag about today's hunt through the phone's share sheet, or copy it where there is none. */
+function shareDaily(gr) {
+  const d = S.daily, { twist } = dailyHunt(d.day, d.open), flames = '\u{1F525}'.repeat(Math.min(d.streak, 7)), msg = `Beast Intentions, Daily Hunt ${d.day}\n${MON[B.id].name} (${TWISTS[twist].n})\nGrade ${GRADES[gr]} in ${B.turns} ${B.turns === 1 ? 'round' : 'rounds'} ${flames}`, url = location.origin + location.pathname;
+  track('share', { kind: 'daily', grade: GRADES[gr] }); const done = t => ask(t, ['Your hunt is on the clipboard.'], [['Back to camp', dailyLeave, { gold: 1 }]]);
+  if (navigator.share) { navigator.share({ text: msg, url }).catch(() => { /* closed the share sheet */ }); dailyLeave(); } else if (navigator.clipboard) navigator.clipboard.writeText(msg + '\n' + url).then(() => done('Copied!'), dailyLeave); else dailyLeave();
+}
 function dailyEnd() {
   Object.assign(S, dailyKit); V.result = 1; const d = S.daily;
   if (B.over === 'won') {
     sfx('win'); const lines = [];
     if (!d.won) { d.won = 1; d.streak++; d.lastWin = d.day; d.best = Math.max(d.best, d.streak); const g = dailyGold(d.open, d.streak); S.gold += g; lines.push({ icon: 'coin', t: `+${g} gold` }, { t: `Streak: ${d.streak} ${d.streak === 1 ? 'day' : 'days'}`, col: C.green }, { t: 'Come back tomorrow for a new beast.', col: C.dim }); track('daily_won', { beast: B.id, twist: V.ent.twist, streak: d.streak }); } else lines.push('Still got it.');
-    ask('Daily Hunt won!', lines, [['Back to camp', dailyLeave, { gold: 1 }]]);
+    const gr = grade({ lost: B.lost, max: B.p.max, turns: B.turns }); ask('Daily Hunt won!', lines, [['Back to camp', dailyLeave, { gold: 1 }], ['Share this hunt', () => shareDaily(gr)]], { stamp: gr, at: time });
   } else { sfx('lose'); ask('Beaten, this time', ['No harm done. The beast will wait until midnight.'], [['Try again', () => { track('retry', { beast: B.id, level: S.lv }); dailyStart(); }, { gold: 1 }], ['Back to camp', dailyLeave]]); }
   save();
 }
