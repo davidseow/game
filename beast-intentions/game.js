@@ -13,7 +13,7 @@ let W = 234, H = 500, SC = 5, time = 0, last = 0;
 function resize() {
   const cs = getComputedStyle(document.body), ih = innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), fw = Math.min(innerWidth, ih * .64), d = devicePixelRatio || 1;
   SC = Math.max(1, Math.round(fw * d / 232)); W = Math.floor(fw * d / SC); H = Math.floor(ih * d / SC);
-  if (H < 372 && SC > 1) { SC = Math.max(1, Math.floor(ih * d / 372)); W = Math.floor(fw * d / SC); H = Math.floor(ih * d / SC); }
+  if (H < 356 && SC > 1) { SC = Math.max(1, Math.floor(ih * d / 356)); W = Math.floor(fw * d / SC); H = Math.floor(ih * d / SC); }
   cv.width = W; cv.height = H; cv.style.width = W * SC / d + 'px'; cv.style.height = H * SC / d + 'px'; ctx.imageSmoothingEnabled = false; bgCache.clear();
 }
 
