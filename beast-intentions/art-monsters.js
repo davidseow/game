@@ -411,33 +411,6 @@ export const ART = {
     if (pose === 'live') stars(g, 52, 0, f);
   },
 
-  clock(g, { pose, f, b, st }) {
-    const jam = pose === 'jam' || pose === 'stun', R = ramp('#b98a3e'), S = ramp('#71809a'), P = ramp('#b8364a'), T = tex.wart(.5, .12), y = jam ? 7 : 0, t = f & 1;
-    // wind-up key on its back
-    g.l([[84, 58 + y, 3], [102, 56 + y, 3]], GOLD).e(108, 47 + y, 8, 9, GOLD).e(108, 66 + y, 8, 9, GOLD).e(108, 47 + y, 3.6, 4.6, DARK, { deco: 1 }).e(108, 66 + y, 3.6, 4.6, DARK, { deco: 1 });
-    // legs
-    each([[74, 1], [46, 0]], ([x]) => { g.l([[x, 80 + y, 8], [x, 94, 6.5]], S, { t: tex.bands(4, .25, 1) }).e(x, 88, 7.5, 6, R).p([[x - 17, 104], [x - 14, 96], [x - 4, 92], [x + 9, 93], [x + 11, 104]], S, { bev: 2 }); });
-    // far arm
-    g.l([[84, 50 + y, 8], [94, 66 + y, 6], [86, 78 + y, 6]], S, { t: tex.bands(5, .25, 1) }).e(83, 48 + y, 12, 10, R, { t: T }).e(85, 80 + y, 7, 6.5, R);
-    // barrel body and clock face
-    g.e(60, 64 + y, 28, 26, R, { t: T }).l([[36, 78 + y, 3], [60, 84 + y, 3.6], [84, 78 + y, 3]], S).l([[40, 45 + y, 2.6], [60, 41 + y, 3], [80, 45 + y, 2.6]], S);
-    g.e(54, 63 + y, 18, 18, GOLD).e(54, 63 + y, 14.5, 14.5, flat(jam ? '#b8a888' : '#f2e6c4'), { deco: 1 });
-    for (let i = 0; i < 12; i++) { const a = i * PI / 6; g.d(Math.round(54 + Math.cos(a) * 12), Math.round(63 + y + Math.sin(a) * 12), '#4a3226', i % 3 ? 1 : 2, i % 3 ? 1 : 2); }
-    const ha = f * PI / 2 - PI / 2; g.ln(54, 63 + y, 54 + Math.cos(ha) * 10, 63 + y + Math.sin(ha) * 10, '#2a1a2c').ln(54, 63 + y, 49, 58 + y, '#a02a3a').e(54, 63 + y, 2, 2, GOLD, { deco: 1 });
-    // helmet, tilting side to side with the tick
-    const hx = 54 + (jam ? -8 : t ? 1 : -1), hy = 27 + y + (jam ? 7 : 0);
-    g.l([[hx + 3, hy - 16, 4], [hx + 14, hy - 24 + t, 6], [hx + 27, hy - 17 + t, 5], [hx + 33, hy - 5 + t, 2]], P, { t: tex.shag(.6) });
-    g.e(hx, hy, 18, 18, S, { t: T }).p([[hx - 23, hy + 3], [hx - 14, hy - 6], [hx + 13, hy - 5], [hx + 16, hy + 14], [hx - 12, hy + 17]], S, { bev: 2.4 }).l([[hx - 4, hy - 18, 2], [hx - 8, hy - 8, 2]], R).e(hx + 14, hy + 2, 4, 4, R);
-    g.p([[hx - 20, hy + 1], [hx + 9, hy], [hx + 9, hy + 5], [hx - 19, hy + 5]], flat('#170d1f'), { deco: 1 });
-    if (jam) each([-13, -1], o => g.ln(hx + o - 2, hy, hx + o + 2, hy + 4, '#ffd040').ln(hx + o - 2, hy + 4, hx + o + 2, hy, '#ffd040')); else each([-14, -1], o => g.d(hx + o, hy + 1, '#ffd040', 4, 3).d(hx + o + 1, hy + 2, '#ffffff', 1, 1));
-    each([-14, -8, -2], o => g.ln(hx + o, hy + 9, hx + o, hy + 13, '#2a2438'));
-    // near arm and sword
-    const ax = jam ? 20 : 24, ay = jam ? 88 : 66 + (t ? 1 : 0);
-    if (jam) g.p([[ax + 4, ay + 8], [ax - 18, ay + 13], [ax - 17, ay + 16], [ax + 4, ay + 14]], STEEL, { bev: 1.4 }); else g.p([[ax - 4, ay - 2], [ax - 5, ay - 46], [ax, ay - 55], [ax + 5, ay - 46], [ax + 4, ay - 2]], STEEL, { bev: 2 }).ln(ax, ay - 46, ax, ay - 6, '#5a6a84');
-    if (!jam) g.l([[ax - 10, ay - 3, 2.4], [ax + 10, ay - 3, 2.4]], GOLD).l([[ax, ay, 2], [ax, ay + 10, 2]], WOOD);
-    g.l([[38, 50 + y, 8], [27, 64 + y, 6], [ax, ay + 4, 6]], S, { t: tex.bands(5, .25, 1) }).e(38, 48 + y, 12, 10, R, { t: T }).e(ax, ay + 5, 7, 6.5, R);
-    if (jam) { for (let i = 0; i < 6; i++) g.l([[64 + i * 5, 58 - i * 7 + y, 1.2], [76 + i * 5, 54 - i * 7 + y, 1.2], [69 + i * 5, 51 - i * 7 + y, 1.2]], STEEL); stars(g, hx, hy - 20, f); }
-  },
   baron(g, { pose, f, b }) {
     if (pose === 'mist') {
       for (let i = 0; i < 9; i++) { const x = 60 + Math.sin(i * 2.1 + f * .5) * 36, y = 26 + i * 8; g.glow(x, y, 26, i & 1 ? '#8a3a5a' : '#b890b8', .8).glow(120 - x, y + 5, 18, '#d8c8e0', .5); }
