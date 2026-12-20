@@ -26,6 +26,7 @@ const FX = {
   hiss: () => { hiss(.7, 900, .22); tone(260, 40, .7, 'triangle', .07); },
   heal: () => tune([523, 659, 784], .07, 'triangle', .08), learn: () => tune([784, 988, 1319, 1568], .07, 'square', .045), clue: () => tune([660, 880], .09, 'triangle', .07),
   heart: () => { tone(70, 45, .12, 'sine', .22); tone(62, 40, .14, 'sine', .16, .18); },
+  stamp: () => { hiss(.12, 260, .5); tone(130, 50, .16, 'square', .1); },
   purr: () => { for (let i = 0; i < 4; i++) tone(95, 80, .07, 'triangle', .14, i * .09); tune([784, 1047], .08, 'triangle', .05); },
   read: () => tune([880, 1175], .05, 'triangle', .07), full: () => tune([659, 880, 1175, 1760], .06, 'square', .05), instinct: () => { tone(200, 1400, .45, 'sawtooth', .05); hiss(.5, 1800, .12); },
   roar: () => { tone(110, 38, 1, 'sawtooth', .1); tone(83, 30, 1.1, 'square', .05); hiss(.9, 260, .4); },

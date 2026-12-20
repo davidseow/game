@@ -9,6 +9,7 @@ import { sfx, wake, setMuted } from './sound.js';
 import { tick as music, setMusic } from './music.js';
 import { track } from './analytics.js';
 import { FEATS, nextFeat } from './feats.js';
+import { GRADES, GRADE_COL, grade, gradeTip } from './grades.js';
 import { PALS, treat } from './pals.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
 
@@ -80,6 +81,11 @@ function drawDialog() {
   box(x, y, w, h); text(ctx, d.title, W / 2, y + 10, C.gold, { align: 'c' }); let yy = y + 26;
   if (d.mon) { ctx.drawImage(monster(d.mon, 'idle', (time * 5 | 0) % 4, MON[d.mon].init || {}, 's'), W / 2 - 25, yy); yy += 56; }
   rows.forEach((r, i) => { const l = d.lines[i]; if (l.icon) ctx.drawImage(icons[l.icon], x + 10, yy); r.forEach((s, k) => text(ctx, s, l.icon ? x + 40 : W / 2, yy + k * 10 + (l.icon && r.length === 1 ? 7 : 0), l.col || C.txt, { align: l.icon ? 'l' : 'c' })); yy += hs[i]; });
+  if (d.stamp !== undefined) { // the grade thumps down onto the corner of the card
+    const t = time - d.at, k = clamp(t * 4 - 1, 0, 1), z = k < 1 ? 9 - Math.round(k * 5) : 4, g = GRADES[d.stamp], sx = x + w - 20, sy = y + 18;
+    if (t > .25) { if (!d.hit && k === 1) { d.hit = 1; sfx('stamp'); if (S.buzz !== false && d.stamp === 3) navigator.vibrate?.(40); } ctx.globalAlpha = .35 + .65 * k; for (const [a, b] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2], [-2, 2]]) text(ctx, g, sx + a, sy - z * 3.5 + b, C.ink, { align: 'c', z, sh: null }); text(ctx, g, sx, sy - z * 3.5, GRADE_COL[d.stamp], { align: 'c', z, sh: null }); ctx.globalAlpha = 1;
+      if (d.stamp === 3 && k === 1) for (let i = 0; i < 7; i++) { const a = time * 1.4 + i * .9, r = 17 + Math.sin(time * 5 + i * 2) * 4; ctx.fillStyle = i % 2 ? '#fff4b0' : C.gold; ctx.fillRect(sx + Math.cos(a) * r | 0, sy + Math.sin(a) * r | 0, 2, 2); } }
+  }
   d.btns.forEach(([l, fn, o], i) => button(x + 12, yy + 2 + i * 28, w - 24, 24, l, () => { dialog = null; fn && fn(); }, o));
 }
 
@@ -276,7 +282,7 @@ function drawJournal() {
     const L = areaMons(J.tab, 1), rh = Math.min(66, (H - 44 - 30) / L.length | 0);
     L.forEach((id, i) => {
       const y = 44 + i * rh, p = S.pages[id], seen = !!p; box(2, y, W - 4, rh - 2, p?.done ? '#2c3a2c' : C.panel, p?.done ? '#6a9a4a' : C.line); ctx.save(); ctx.beginPath(); ctx.rect(4, y + 2, 54, rh - 6); ctx.clip(); ctx.drawImage(monster(id, MON[id].chest ? 'open' : id === 'yeti' ? 'out' : 'idle', f, MON[id].init || {}, seen ? 's' : 'sd'), 6, y + rh - 50); ctx.restore();
-      text(ctx, seen ? MON[id].name : '? ? ?', 64, y + 7, seen ? C.txt : C.dim); if (MON[id].boss) text(ctx, 'BOSS', W - 10, y + 7, C.red, { align: 'r' });
+      text(ctx, seen ? MON[id].name : '? ? ?', 64, y + 7, seen ? C.txt : C.dim); if (MON[id].boss) text(ctx, 'BOSS', W - (p?.best >= 0 ? 28 : 10), y + 7, C.red, { align: 'r' }); if (p?.best >= 0) text(ctx, GRADES[p.best], W - 10, y + 7, GRADE_COL[p.best], { align: 'r', z: 2 });
       if (seen) { const n = MON[id].facts.filter(q => p.facts[q[0]] === 2).length; text(ctx, `Beaten ${p.kills}`, W - 10, y + rh - 14, C.dim, { align: 'r' }); for (let k = 0; k < 3; k++) { ctx.fillStyle = k < n ? C.green : '#140b1c'; ctx.fillRect(64 + k * 11, y + rh - 14, 8, 7); } if (rh > 46) text(ctx, p.done ? 'Mastered' : secretState(id) === 2 ? 'Secret proven. Now win!' : secretState(id) === 1 ? 'You have a clue' : 'Secret unknown', 64, y + 20, p.done ? C.green : C.gold); hot(2, y, W - 4, rh - 2, () => { sfx('tap'); J.id = id; J.sub = 0; }); }
     });
     button(4, H - 28, W - 8, 25, 'Close', () => { scene = J.back; }, { gold: 1 }); return;
@@ -402,6 +408,8 @@ function endBattle() {
     if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; }
     const pg = page(id), firstM = pg.done && !pg.paid, dark = nightmare(V.ent), pay = dark ? 4 : a, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][pay], 1.35)), over = Math.max(0, S.lv - (dark ? 99 : [3, 6, 8, 11, 14][a])), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1) * (dark ? 1.3 : 1)), gold = Math.round((dark ? 1.5 : 1) * (V.ent.gold ? 3 : 1) * (9 + pay * 7) * (d.rich || 1) * (d.boss ? S.bosses[a] ? 2 : 5 : 1) * (S.charm === 'mimic' ? 1.5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
     S.xp += xp; S.gold += gold; S.mp = Math.min(st().mpMax, S.mp + 2); lines.push({ icon: 'coin', t: `+${gold} gold   +${xp} XP` }); if (over > 1 && !firstM && a < S.open) lines.push({ icon: 'study', t: 'These beasts have little left to teach you. Try a new land.', col: C.dim });
+    const run = { lost: B.lost, max: B.p.max, turns: B.turns, boss: d.boss }, gr = grade(run), best = gr > (pg.best ?? -1), sPay = gr === 3 && !pg.sPaid ? 25 + a * 20 : 0; if (best) pg.best = gr; if (sPay) { pg.sPaid = 1; S.gold += sPay; track('grade_s', { beast: id }); }
+    if (sPay) lines.push({ icon: 'coin', t: `First S on this beast: +${sPay} gold!`, col: C.gold }); else if (gr < 3 && pg.best < 3 && pg.done) lines.push({ t: gradeTip(run), col: C.dim });
     if (firstM) track('mastered', { beast: id, total: allMastered() });
     if (firstM) lines.push({ icon: 'seal', t: `${d.name} mastered! Bonus XP.`, col: C.green }); else if (!pg.done) lines.push({ icon: 'study', t: 'You won, but its secret is still unproven. Check your journal.', col: C.gold });
     if (CHARMS[id] && earned(S.pages, id) && !S.charmSeen?.[id]) { (S.charmSeen ||= {})[id] = 1; lines.push({ icon: 'seal', t: `Charm earned: ${CHARMS[id].n}. Wear it from camp.`, col: C.green }); track('charm_earned', { beast: id }); }
@@ -411,7 +419,7 @@ function endBattle() {
     if (d.boss && !S.bosses[a]) { S.bosses[a] = 1; track('area_cleared', { area: AREAS[a], level: S.lv }); S.open = Math.max(S.open, Math.min(4, a + 1)); if (a === 0) { S.tools.push('frost'); lines.push({ icon: 'frost', t: 'You learn FROST magic!', col: C.blue }); } if (a === 1) { S.tools.push('spark'); lines.push({ icon: 'spark', t: 'You learn SPARK magic!', col: C.gold }); } if (a === 2) { S.up.vial++; S.mp++; lines.push({ icon: 'vial', t: 'Blood-red vial: +1 max mana', col: C.blue }); } if (a === 3) { S.up.edge++; lines.push({ icon: 'edge', t: 'Mirror steel: you hit harder', col: C.txt }); } if (a < 4) lines.push({ icon: 'book', t: `The way to ${AREAS[a + 1]} is open.` }); }
     if (!V.calm) V.hp = 0; sfx('win'); const end = id === 'dragon';
     if (d.boss && nightmare(V.ent) && !S.darkBosses?.[id]) { (S.darkBosses ||= {})[id] = 1; const n = Object.keys(S.darkBosses).length; lines.push({ icon: 'seal', t: n === 5 ? 'All five bosses beaten on Nightmare! There is no greater hunter.' : `Nightmare bosses beaten: ${n} of 5`, col: C.red }); track('nightmare_boss', { beast: id, total: n }); }
-    V.result = 1; ask(V.ent.type === 'gate' ? `${d.name} falls!` : V.calm ? 'A friend made!' : 'Victory!', lines, [['Continue', () => { if (end && !S.won) { S.won = true; scene = 'ending'; track('ending', { level: S.lv, total: allMastered() }); } else scene = 'map'; save(); }, { gold: 1 }], ['Read its page', () => { scene = 'map'; save(); openJournal(id); }]]);
+    V.result = 1; ask(V.ent.type === 'gate' ? `${d.name} falls!` : V.calm ? 'A friend made!' : 'Victory!', lines, [['Continue', () => { if (end && !S.won) { S.won = true; scene = 'ending'; track('ending', { level: S.lv, total: allMastered() }); } else scene = 'map'; save(); }, { gold: 1 }], ['Read its page', () => { scene = 'map'; save(); openJournal(id); }]], { stamp: gr, at: time });
   } else if (B.over === 'lost') {
     const g = Math.round(S.gold * .25), s = st(); S.gold -= g; S.hp = s.max; S.mp = s.mpMax; sfx('lose'); V.result = 1; const go = () => { me.x = CAMP[0]; me.y = CAMP[1]; me.path = []; scene = 'map'; save(); };
     // Losing always teaches something: the next clue you have not seen.
