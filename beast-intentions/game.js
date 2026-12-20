@@ -192,7 +192,7 @@ function updateFish(dt) {
   F.rock = Math.max(0, F.rock - dt); if (hold && F.phase === 'reel' && (F.click = (F.click || 0) - dt) < 0) { F.click = .11; sfx('reel'); }
   if (F.phase === 'reel' && F.surge <= 0 && F.say === SAYS.dart[0]) { F.say = 'Hold to reel.'; F.col = C.txt; }
   if (!ev) return; if (SAYS[ev]) [F.say, F.col] = SAYS[ev];
-  sfx({ scare: 'nope', nibble: 'step', bite: 'plop', missed: 'nope', hook: 'weak', dart: 'dodge', snap: 'ouch', gone: 'nope', caught: 'win' }[ev]); if (ev === 'bite' || ev === 'dart') F.rock = .3; if (ev === 'bite' && S.buzz !== false) navigator.vibrate?.(40);
+  sfx({ scare: 'nope', nibble: 'step', bite: 'plop', missed: 'nope', hook: 'weak', dart: 'dodge', snap: 'ouch', gone: 'nope', caught: 'win' }[ev]); if (ev === 'bite' || ev === 'dart') F.rock = .3; if (S.buzz !== false && (ev === 'bite' || ev === 'dart')) navigator.vibrate?.(ev === 'bite' ? 40 : [20, 40, 20]);
   const back = () => { scene = 'map'; save(); }, again = ['Cast again', () => startFishing(F.ent), { gold: 1 }];
   if (ev === 'snap') ask('Snap!', ['The line breaks. Let go when the fish darts, or when the marker nears the red.'], [again, ['Leave it', back]]);
   if (ev === 'gone') ask('It slipped away', ['Keep the marker in the green band, and it will tire.'], [again, ['Leave it', back]]);
