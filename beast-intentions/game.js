@@ -6,6 +6,7 @@ import { newBounty, RULES } from './bounty.js';
 import { makeMap, flood, MW, MH, CAMP, GATE } from './map.js';
 import { sfx, wake, setMuted } from './sound.js';
 import { tick as music, setMusic } from './music.js';
+import { track } from './analytics.js';
 
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), KEY = 'beast-intentions.save', T = 24, PI = Math.PI;
 const C = { ink: '#140b1c', panel: '#241a34', hi: '#3c2e54', line: '#6a5688', txt: '#f4ead0', dim: '#a094b4', gold: '#ffc83c', red: '#e8485a', green: '#7ad858', blue: '#5ab0f0' };
@@ -47,7 +48,7 @@ const NEED = 3;
 const allMastered = () => IDS.filter(i => S.pages[i]?.done).length;
 function offerPerk() {
   const left = Object.keys(PERKS).filter(k => !S.perks.includes(k)), n = S.perks.length, r = k => hash(k.charCodeAt(0) * 31 + k.length, n * 7 + k.charCodeAt(1)), three = left.sort((a, b) => r(a) - r(b)).slice(0, 3);
-  sfx('learn'); ask('Choose a hunter perk', [{ t: `${(n + 1) * 5} beasts mastered! The Guild is impressed.`, col: C.green }, ...three.map(k => ({ icon: PERKS[k].icon, t: PERKS[k].t }))], three.map(k => [PERKS[k].n, () => { S.perks.push(k); save(); }, { gold: 1 }]));
+  sfx('learn'); ask('Choose a hunter perk', [{ t: `${(n + 1) * 5} beasts mastered! The Guild is impressed.`, col: C.green }, ...three.map(k => ({ icon: PERKS[k].icon, t: PERKS[k].t }))], three.map(k => [PERKS[k].n, () => { S.perks.push(k); track('perk', { perk: k }); save(); }, { gold: 1 }]));
 }
 
 // ---------- UI kit: widgets register hit boxes as they draw ----------
@@ -182,7 +183,7 @@ function drawCamp() {
   const y0 = (H * .42 | 0) + 2, rh = 27; box(2, y0, W - 4, H - y0 - 2); text(ctx, 'Camp', 10, y0 + 8, C.gold); text(ctx, `${S.gold} gold`, W - 10, y0 + 8, C.gold, { align: 'r' });
   const cost = { potion: 12 + a * 6, edge: 45 + S.up.edge * 45, mail: 40 + S.up.mail * 40, vial: 60 + S.up.vial * 60 };
   const rows = [['fire', 'Rest: heal up, beasts return', 0, () => { rest(); sfx('heal'); }], ['potion', `Potion (have ${S.potions})`, cost.potion, () => S.potions++], ['edge', 'Whetstone: hit harder', cost.edge, () => S.up.edge++], ['mail', 'Mail: +14 health', cost.mail, () => { S.up.mail++; S.hp += 14; }], ['vial', 'Vial: +1 mana', cost.vial, () => { S.up.vial++; S.mp++; }]];
-  rows.forEach(([ic, l, g, fn], i) => { button(8, y0 + 20 + i * (rh + 1), W - 16, rh, l, () => { if (g) { S.gold -= g; sfx('buy'); } fn(); save(); }, { icon: ic, row: 1, off: g > S.gold }); if (g) text(ctx, g, W - 14, y0 + 30 + i * (rh + 1), g > S.gold ? '#6a5e7c' : C.gold, { align: 'r' }); });
+  rows.forEach(([ic, l, g, fn], i) => { button(8, y0 + 20 + i * (rh + 1), W - 16, rh, l, () => { if (g) { S.gold -= g; sfx('buy'); track('buy', { item: ic }); } fn(); save(); }, { icon: ic, row: 1, off: g > S.gold }); if (g) text(ctx, g, W - 14, y0 + 30 + i * (rh + 1), g > S.gold ? '#6a5e7c' : C.gold, { align: 'r' }); });
   if (!S.bounty) S.bounty = newBounty(S.pages);
   const bn = S.bounty, by = y0 + 22 + 5 * (rh + 1) + 27;
   if (by + 24 <= H - 3) button(8, by, W - 16, 24, bn ? `Bounty: ${MON[bn.mon].name}, ${bn.gold} gold` : 'Bounties: beat a beast first', () => ask('Guild bounty', [{ t: `Beat ${MON[bn.mon].name} ${RULES[bn.rule].t}.` }, { icon: 'coin', t: `${bn.gold} gold and bonus XP` }, { t: `Found in ${AREAS[MON[bn.mon].area]}. Claimed so far: ${S.bounties || 0}`, col: C.dim }], [['I will do it', null, { gold: 1 }], ['Offer me another', () => { S.bounty = newBounty(S.pages, bn.mon) || bn; save(); }]], { mon: bn.mon }), { off: !bn });
@@ -228,7 +229,7 @@ function arenaNext() {
   const boss = arena.n % 5 === 4, pool = IDS.filter(i => MON[i].area <= S.open && !!MON[i].boss === boss && i !== arena.last && i !== 'snatchkin' && (!boss || S.bosses[MON[i].area])), id = pool[Math.random() * pool.length | 0], a = MON[id].area, grow = .8 + arena.n * .06;
   arena.last = id; startBattle(id, { type: 'arena', tier: { hp: HPS[S.open] / HPS[a] * grow, atk: ATKS[S.open] / ATKS[a] * grow } });
 }
-const arenaLeave = () => { S.gold += arena.pot; arena = null; const s = st(); S.hp = s.max; S.mp = s.mpMax; scene = 'camp'; save(); };
+const arenaLeave = () => { track('arena_end', { wins: arena.n, gold: arena.pot }); S.gold += arena.pot; arena = null; const s = st(); S.hp = s.max; S.mp = s.mpMax; scene = 'camp'; save(); };
 function arenaEnd(id) {
   V.result = 1;
   if (B.over === 'won') {
@@ -240,10 +241,12 @@ function arenaEnd(id) {
 function startBattle(id, ent) {
   const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools, perks: S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
-  scene = 'battle'; sfx('start'); save();
+  scene = 'battle'; sfx('start'); track('fight_start', { beast: id, first_meeting: first ? 'yes' : 'no', level: S.lv }); save();
   if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (gold) { V.msg = 'A gilded beast! Tougher and meaner, but it pays triple gold.'; V.col = C.gold; } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
   if (S.bounty?.mon === id && !V.msg && ent.type !== 'arena') { V.msg = `Bounty: win ${RULES[S.bounty.rule].t}.`; V.col = C.gold; }
 }
+// One event per finished fight: which beast, how it went, and whether its secret was known.
+const trackFight = result => track('fight_end', { beast: B.id, result, kind: V.ent.type === 'arena' ? 'arena' : V.ent.gold ? 'gilded' : B.def.boss ? 'boss' : 'wild', rounds: B.turns, hp_left: Math.round(100 * B.p.hp / B.p.max), secret: page(B.id).facts[B.def.facts[0][0]] === 2 ? 'proven' : 'unknown', level: S.lv });
 const COLS = { blade: '#e8f4ff', hammer: '#e0c090', bow: '#f0e0b0', fire: '#ff8a2c', frost: '#9ae0ff', spark: '#fff06a', poison: '#a8e04a' };
 const mx = () => W - 150 + 66, gyOf = () => Math.round((H - 122) * .84);
 const num = (x, y, s, col, z = 2) => V.nums.push({ x, y, s: String(s), col, t: 0, z });
@@ -288,18 +291,19 @@ function updateBattle(dt) {
 function doAct(a) { if (!V.ready || !B.can(a)) { sfx('nope'); return; } V.ready = false; V.t = 0; V.msg = ''; V.q = B.act(a).slice(); }
 function takeBack() { const p = B.p; Object.assign(S, { hp: p.hp, mp: p.mp, potions: p.potions, gold: p.gold }); }
 function endBattle() {
-  takeBack(); const id = B.id, d = MON[id], a = d.area, lines = [];
+  takeBack(); trackFight(B.over); const id = B.id, d = MON[id], a = d.area, lines = [];
   if (V.ent.type === 'arena') { arenaEnd(id); return; }
   if (B.over === 'won') {
     if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; }
     const pg = page(id), firstM = pg.done && !pg.paid, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][a], 1.35)), over = Math.max(0, S.lv - [3, 6, 8, 11, 14][a]), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1)), gold = Math.round((V.ent.gold ? 3 : 1) * (9 + a * 7) * (d.rich || 1) * (d.boss ? 5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
     S.xp += xp; S.gold += gold; S.mp = Math.min(st().mpMax, S.mp + 2); lines.push({ icon: 'coin', t: `+${gold} gold   +${xp} XP` }); if (over > 1 && !firstM && a < S.open) lines.push({ icon: 'study', t: 'These beasts have little left to teach you. Try a new land.', col: C.dim });
+    if (firstM) track('mastered', { beast: id, total: allMastered() });
     if (firstM) lines.push({ icon: 'seal', t: `${d.name} mastered! Bonus XP.`, col: C.green }); else if (!pg.done) lines.push({ icon: 'study', t: 'You won, but its secret is still unproven. Check your journal.', col: C.gold });
-    const bn = S.bounty; if (bn && bn.mon === id && RULES[bn.rule].ok({ turns: B.turns, lost: B.lost, max: B.p.max, used: B.used })) { S.gold += bn.gold; S.xp += xp; S.bounties = (S.bounties || 0) + 1; S.bounty = newBounty(S.pages, id); lines.push({ icon: 'book', t: `Bounty claimed! +${bn.gold} gold`, col: C.gold }); } else if (bn && bn.mon === id) lines.push({ icon: 'book', t: `No bounty: beat it ${RULES[bn.rule].t}.`, col: C.dim });
-    while (S.xp >= xpFor(S.lv)) { S.xp -= xpFor(S.lv); S.lv++; const s = st(); S.hp = s.max; S.mp = s.mpMax; lines.push({ icon: 'edge', t: `Level ${S.lv}! Stronger, and fully healed.`, col: C.gold }); }
-    if (d.boss && !S.bosses[a]) { S.bosses[a] = 1; S.open = Math.max(S.open, Math.min(4, a + 1)); if (a === 0) { S.tools.push('frost'); lines.push({ icon: 'frost', t: 'You learn FROST magic!', col: C.blue }); } if (a === 1) { S.tools.push('spark'); lines.push({ icon: 'spark', t: 'You learn SPARK magic!', col: C.gold }); } if (a === 2) { S.up.vial++; S.mp++; lines.push({ icon: 'vial', t: 'Blood-red vial: +1 max mana', col: C.blue }); } if (a === 3) { S.up.edge++; lines.push({ icon: 'edge', t: 'Mirror steel: you hit harder', col: C.txt }); } if (a < 4) lines.push({ icon: 'book', t: `The way to ${AREAS[a + 1]} is open.` }); }
+    const bn = S.bounty; if (bn && bn.mon === id && RULES[bn.rule].ok({ turns: B.turns, lost: B.lost, max: B.p.max, used: B.used })) { S.gold += bn.gold; S.xp += xp; S.bounties = (S.bounties || 0) + 1; track('bounty', { beast: id, rule: bn.rule }); S.bounty = newBounty(S.pages, id); lines.push({ icon: 'book', t: `Bounty claimed! +${bn.gold} gold`, col: C.gold }); } else if (bn && bn.mon === id) lines.push({ icon: 'book', t: `No bounty: beat it ${RULES[bn.rule].t}.`, col: C.dim });
+    while (S.xp >= xpFor(S.lv)) { S.xp -= xpFor(S.lv); S.lv++; track('level_up', { level: S.lv }); const s = st(); S.hp = s.max; S.mp = s.mpMax; lines.push({ icon: 'edge', t: `Level ${S.lv}! Stronger, and fully healed.`, col: C.gold }); }
+    if (d.boss && !S.bosses[a]) { S.bosses[a] = 1; track('area_cleared', { area: AREAS[a], level: S.lv }); S.open = Math.max(S.open, Math.min(4, a + 1)); if (a === 0) { S.tools.push('frost'); lines.push({ icon: 'frost', t: 'You learn FROST magic!', col: C.blue }); } if (a === 1) { S.tools.push('spark'); lines.push({ icon: 'spark', t: 'You learn SPARK magic!', col: C.gold }); } if (a === 2) { S.up.vial++; S.mp++; lines.push({ icon: 'vial', t: 'Blood-red vial: +1 max mana', col: C.blue }); } if (a === 3) { S.up.edge++; lines.push({ icon: 'edge', t: 'Mirror steel: you hit harder', col: C.txt }); } if (a < 4) lines.push({ icon: 'book', t: `The way to ${AREAS[a + 1]} is open.` }); }
     V.hp = 0; sfx('win'); const end = id === 'dragon';
-    V.result = 1; ask(V.ent.type === 'gate' ? `${d.name} falls!` : 'Victory!', lines, [['Continue', () => { if (end && !S.won) { S.won = true; scene = 'ending'; } else scene = 'map'; save(); }, { gold: 1 }], ['Read its page', () => { scene = 'map'; save(); openJournal(id); }]]);
+    V.result = 1; ask(V.ent.type === 'gate' ? `${d.name} falls!` : 'Victory!', lines, [['Continue', () => { if (end && !S.won) { S.won = true; scene = 'ending'; track('ending', { level: S.lv, total: allMastered() }); } else scene = 'map'; save(); }, { gold: 1 }], ['Read its page', () => { scene = 'map'; save(); openJournal(id); }]]);
   } else if (B.over === 'lost') {
     const g = Math.round(S.gold * .25), s = st(); S.gold -= g; S.hp = s.max; S.mp = s.mpMax; sfx('lose'); V.result = 1; const go = () => { me.x = CAMP[0]; me.y = CAMP[1]; me.path = []; scene = 'map'; save(); };
     // Losing always teaches something: the next clue you have not seen.
@@ -343,7 +347,7 @@ function drawBattle() {
     const r = own && TOOLS[k] ? page(B.id).tools[k] : undefined; if (r !== undefined && r !== 2) { const art = r === 3 ? ['..#..', '.###.', '##.##', '#...#', '.....'] : r === 1 ? ['.....', '#...#', '##.##', '.###.', '..#..'] : ['#...#', '.#.#.', '..#..', '.#.#.', '#...#']; ctx.globalAlpha = off ? .45 : 1; ctx.fillStyle = C.ink; ctx.fillRect(X + 3, Y + 3, 7, 7); ctx.fillStyle = r === 3 ? C.green : r === 1 ? C.dim : C.red; art.forEach((l, j) => [...l].forEach((c, n) => c === '#' && ctx.fillRect(X + 4 + n, Y + 4 + j, 1, 1))); ctx.globalAlpha = 1; } });
 }
 function flee() {
-  const mv = B.def.moves[B.m.move]; if (B.m.stun <= 0 && mv.k !== 'none' && !B.def.boss) B.p.hp = Math.max(1, B.p.hp - Math.round(B.m.atk)); takeBack();
+  const mv = B.def.moves[B.m.move]; if (B.m.stun <= 0 && mv.k !== 'none' && !B.def.boss) B.p.hp = Math.max(1, B.p.hp - Math.round(B.m.atk)); takeBack(); trackFight('ran');
   const e = V.ent; scene = 'map'; sfx('dodge'); if (e.type === 'mon') { // step away so the fight does not restart at once
     const f = flood(map.cell, [Math.round(me.x), Math.round(me.y)], (x, y) => !!entAt(x, y)); const c = f.cells.find(k => Math.abs(k % MW - e.x) + Math.abs((k / MW | 0) - e.y) > 2.5); if (c !== undefined) { me.x = c % MW; me.y = c / MW | 0; } e.wait = 4; e.tx = Math.round(e.x); e.ty = Math.round(e.y); } me.path = []; save();
 }
@@ -355,9 +359,9 @@ function drawTitle() {
   ctx.drawImage(monster('dragon', time % 7 > 5 ? 'breathR' : 'idle', f), W - 150, gy - 122); ctx.drawImage(heroSpr('idle', f), 2, gy - 56);
   for (let i = 0; i < 20; i++) { ctx.fillStyle = '#ff9a3c'; ctx.fillRect((hash(i, 1) * W + Math.sin(time + i) * 10) | 0, ((hash(i, 2) * H - time * 18) % H + H) % H | 0, 1 + i % 2, 1 + i % 2); }
   bigText('BEAST', H * .08 | 0, 5, '#ffd85a'); bigText('INTENTIONS', (H * .08 | 0) + 44, 3, '#ffb03c'); text(ctx, 'Know your monster. Then hit it.', W / 2, (H * .08 | 0) + 74, C.txt, { align: 'c' });
-  const y = H - 72; if (S.started) { button(24, y, W - 48, 28, 'Continue   Lv ' + S.lv, () => { enterArea(S.area, S.pos); }, { gold: 1 }); button(24, y + 32, W - 48, 24, 'New game', () => ask('Start again?', ['This wipes your journal and all progress.'], [['Keep my save', null, { gold: 1 }], ['Wipe and start again', newGame]])); } else button(24, y + 8, W - 48, 32, 'Begin the hunt', newGame, { gold: 1 });
+  const y = H - 72; if (S.started) { button(24, y, W - 48, 28, 'Continue   Lv ' + S.lv, () => { track('continue', { level: S.lv, area: AREAS[S.area], total: allMastered() }); enterArea(S.area, S.pos); }, { gold: 1 }); button(24, y + 32, W - 48, 24, 'New game', () => ask('Start again?', ['This wipes your journal and all progress.'], [['Keep my save', null, { gold: 1 }], ['Wipe and start again', newGame]])); } else button(24, y + 8, W - 48, 32, 'Begin the hunt', newGame, { gold: 1 });
 }
-function newGame() { const m = S.muted, mu = S.music; S = fresh(); S.muted = m; S.music = mu; S.started = true; map = null; enterArea(0); ask('The Guild needs a new book', ['The old beast journal burned, along with its author.', 'Walk up to monsters, learn how each one works, and write it all down.', { t: 'Tap the ground to walk. Tap a beast to fight it.', col: C.gold }], [['Off I go', null, { gold: 1 }]]); }
+function newGame() { const m = S.muted, mu = S.music; S = fresh(); S.muted = m; S.music = mu; S.started = true; track('new_game'); map = null; enterArea(0); ask('The Guild needs a new book', ['The old beast journal burned, along with its author.', 'Walk up to monsters, learn how each one works, and write it all down.', { t: 'Tap the ground to walk. Tap a beast to fight it.', col: C.gold }], [['Off I go', null, { gold: 1 }]]); }
 function drawEnding() {
   const gy = Math.round(H * .6), f = (time * 4 | 0) % 4, n = IDS.filter(i => S.pages[i]?.done).length; ctx.drawImage(memo(bgCache, 'end', () => backdrop(0, W, H, gy)), 0, 0); ctx.drawImage(heroSpr('study', f), W / 2 - 40 | 0, gy - 50);
   bigText('THE END', H * .08 | 0, 4, '#ffd85a'); let y = (H * .08 | 0) + 44; for (const s of ['The last dragon is down, and the Guild has its book back.', n === IDS.length ? 'Every page is complete. No hunter has ever managed that.' : `${n} of ${IDS.length} beasts mastered. The blank pages are waiting.`]) y += wrap(s, W - 30).reduce((h, l, i) => { text(ctx, l, W / 2, y + i * 11, C.txt, { align: 'c' }); return h + 11; }, 6);
