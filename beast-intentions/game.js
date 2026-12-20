@@ -81,7 +81,7 @@ function enterArea(a, pos) {
   S.area = a; map = makeMap(a);
   for (const e of map.ents) { if (e.type === 'chest' && S.chests[a + '.' + e.id]) e.gone = 1; if (e.type === 'mon') { e.hx = e.x; e.hy = e.y; e.tx = e.x; e.ty = e.y; e.wait = Math.random() * 3; if (S.killed[a + '.' + e.id]) e.gone = 1; e.gold = e.id.endsWith('1') && !!S.pages[e.mon]?.done && !MON[e.mon].chest; } }
   groundCv = ground(a, MW, MH, T, (x, y) => map.path[y * MW + x] ? 1 : 0, (x, y) => map.cell[y * MW + x] === 2 ? 1 : 0);
-  [me.x, me.y] = pos && !solidAt(...pos) && !entAt(...pos) ? pos : CAMP; me.path = []; me.goal = null; scene = 'map'; parts = []; save();
+  [me.x, me.y] = pos && !solidAt(...pos) && !entAt(...pos) ? pos : CAMP; me.path = []; me.goal = null; scene = 'map'; parts = []; if (bannerArea !== a) { bannerArea = a; banner = 2.6; } save();
 }
 const rest = () => { for (const k in S.killed) if (k.startsWith(S.area + '.')) delete S.killed[k]; const s = st(); S.hp = s.max; S.mp = s.mpMax; enterArea(S.area); };
 function walkTo(x, y) {
@@ -339,13 +339,27 @@ function drawEnding() {
   button(24, H - 44, W - 48, 30, 'Keep hunting', () => { scene = 'map'; }, { gold: 1 });
 }
 
+// ---------- screen changes ----------
+let shown = null, fade = 0, banner = 0, bannerArea = -1; const snapCv = document.createElement('canvas');
+/** Old screen breaks up into blocks to reveal the new one. Fights sweep in from the middle. */
+function drawFade(dt) {
+  const key = scene + (scene === 'map' ? S.area : '') + (scene === 'battle' ? B.id : '');
+  if (key !== shown) { if (shown && snapCv.width === W) fade = 1; shown = key; }
+  if (fade > 0) { const z = 18, k = 1 - fade; for (let y = 0; y < H; y += z) for (let x = 0; x < W; x += z) { const d = scene === 'battle' ? Math.hypot(x - W / 2, y - H / 2) / Math.hypot(W / 2, H / 2) : y / H, s = clamp((d * .6 + hash(x, y) * .25 + .25 - k * 1.15) * 5, 0, 1) * z; if (s > 1) { const o = (z - s) / 2; ctx.drawImage(snapCv, x + o, y + o, s, s, x + o, y + o, s, s); } } fade = Math.max(0, fade - dt * 2.6); }
+  else { if (snapCv.width !== W || snapCv.height !== H) { snapCv.width = W; snapCv.height = H; } snapCv.getContext('2d').drawImage(cv, 0, 0); }
+}
+function drawBanner(dt) {
+  if (banner <= 0 || scene !== 'map' || dialog) return; banner -= dt; const a = clamp(Math.min(2.6 - banner, banner) * 3, 0, 1), y = H * .2 | 0, n = areaMons(S.area).length;
+  ctx.globalAlpha = a; ctx.fillStyle = 'rgba(16,8,26,.78)'; ctx.fillRect(0, y, W, 40); ctx.fillStyle = C.gold; ctx.fillRect(0, y, W, 1); ctx.fillRect(0, y + 39, W, 1); text(ctx, AREAS[S.area], W / 2, y + 7, C.gold, { align: 'c', z: 2 }); text(ctx, `${mastered(S.area)} of ${n} beasts mastered`, W / 2, y + 27, C.txt, { align: 'c' }); ctx.globalAlpha = 1;
+}
+
 // ---------- loop and input ----------
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; time += dt;
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0);
   music(document.hidden ? null : V && !V.result && (scene === 'battle' || J?.lock && scene === 'journal') ? { area: MON[B.id].area, fight: MON[B.id].boss ? 2 : 1 } : { area: scene === 'title' ? 4 : scene === 'ending' ? 0 : S.area, fight: 0 });
   if (scene === 'map') updateMap(dt); if (scene === 'battle') updateBattle(dt);
-  ui = []; ({ title: drawTitle, map: drawMap, camp: drawCamp, journal: drawJournal, battle: drawBattle, ending: drawEnding })[scene](); if (dialog) drawDialog();
+  ui = []; ({ title: drawTitle, map: drawMap, camp: drawCamp, journal: drawJournal, battle: drawBattle, ending: drawEnding })[scene](); drawBanner(dt); drawFade(dt); if (dialog) drawDialog();
   requestAnimationFrame(frame);
 }
 const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
