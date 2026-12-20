@@ -394,7 +394,7 @@ function begin(ev) {
   const say = (s, col = C.txt) => { V.msg = s; V.col = col; };
   switch (ev.e) {
     case 'act': { const a = ev.a; V.hero = { blade: 'slash', hammer: 'smash', bow: 'bow', fire: 'cast', frost: 'cast', spark: 'cast', instinct: 'slash', potion: 'drink' }[a] || a; V.heroT = 9; sfx(a === 'dodge' ? 'dodge' : a === 'guard' ? 'block' : a === 'instinct' ? 'instinct' : TOOLS[a] ? a : ''); if (a === 'instinct') { V.flare = .5; if (S.pal) { V.hero = 'study'; V.pal = .6; } } if (a === 'bow' || TOOLS[a]?.mp) V.shot = { t: 0, k: a }; say(TOOLS[a] ? '' : { guard: 'You raise your shield.', dodge: 'You get ready to roll.', study: 'You watch closely and take notes.', potion: 'You gulp down a potion.', instinct: S.pal ? `"${PALS[S.pal].n}, now!"` : 'Everything slows down...' }[a]); return a === 'instinct' ? .6 : TOOLS[a] ? .28 : .35; }
-    case 'mhit': { snap(ev.s); V.shot = null; if (HITS[ev.t] && ev.cls > 0) V.fx = { t: 0, k: ev.t, z: ev.cls === 3 ? 1.5 : ev.cls === 2 ? 1 : .6 }; V.flash = ev.cls > 1 ? .16 : .06; V.knock = ev.cls; const y = gy - 60; if (ev.cls === 0) { num(X, y - 10, 'No effect', C.dim, 1); sfx('nope'); } else { num(X, y - 16, ev.n, ev.cls === 3 ? C.gold : ev.cls === 1 ? C.dim : '#ffffff', ev.cls === 3 ? 3 : 2); if (ev.cls === 3) { num(X, y - 34, ev.t === 'instinct' ? S.pal ? PALS[S.pal].n + '!' : 'INSTINCT!' : 'WEAK POINT!', C.gold, 1); V.shake = .35; sfx('weak'); } else sfx(ev.cls === 1 ? 'nope' : 'hit'); if (ev.cls === 1) num(X, y - 28, 'Resisted', C.dim, 1); } burst(X, y, COLS[ev.t] || '#fff', [3, 7, 16, 40][ev.cls]); if (ev.text) { say(ev.text, ev.cls === 3 ? C.gold : C.txt); return read(ev.text); } say(ev.cls === 3 ? 'A crushing blow!' : ev.cls === 1 ? 'It barely notices.' : 'A solid hit.'); return .6; }
+    case 'mhit': { snap(ev.s); const last = ev.s.hp <= 0 && ev.n > 0; if (last) { V.stop = .14; V.slow = S.fast ? 0 : .45; V.zoom = 1; sfx('final'); burst(X, gy - 60, C.gold, 30); } else if (ev.cls === 3) { V.stop = .07; V.zoom = .4; } V.shot = null; if (HITS[ev.t] && ev.cls > 0) V.fx = { t: 0, k: ev.t, z: ev.cls === 3 ? 1.5 : ev.cls === 2 ? 1 : .6 }; V.flash = ev.cls > 1 ? .16 : .06; V.knock = ev.cls; const y = gy - 60; if (ev.cls === 0) { num(X, y - 10, 'No effect', C.dim, 1); sfx('nope'); } else { num(X, y - 16, ev.n, ev.cls === 3 ? C.gold : ev.cls === 1 ? C.dim : '#ffffff', ev.cls === 3 ? 3 : 2); if (ev.cls === 3) { num(X, y - 34, ev.t === 'instinct' ? S.pal ? PALS[S.pal].n + '!' : 'INSTINCT!' : 'WEAK POINT!', C.gold, 1); V.shake = .35; sfx('weak'); } else sfx(ev.cls === 1 ? 'nope' : 'hit'); if (ev.cls === 1) num(X, y - 28, 'Resisted', C.dim, 1); } burst(X, y, COLS[ev.t] || '#fff', [3, 7, 16, 40][ev.cls]); if (ev.text) { say(ev.text, ev.cls === 3 ? C.gold : C.txt); return read(ev.text); } say(ev.cls === 3 ? 'A crushing blow!' : ev.cls === 1 ? 'It barely notices.' : 'A solid hit.'); return .6; }
     case 'swing': V.shot = null; return .1;
     case 'phit': snap(ev.s); V.heroT = 0; V.hero = B.act_ === 'stone' ? 'idle' : ev.s.php <= 0 ? 'down' : 'hurt'; V.heroT = ev.s.php <= 0 ? 99 : .4; V.hflash = .15; V.shake = ev.n > B.p.max * .2 ? .4 : .18; num(44, gy - 50, ev.n, ev.t === 'poison' ? C.green : C.red); burst(44, gy - 24, ev.t === 'poison' ? C.green : C.red, 12); sfx('ouch'); if (ev.t === 'poison') { say('Poison burns in your veins.', C.green); } if (S.buzz !== false) navigator.vibrate?.(ev.n > B.p.max * .2 ? 60 : 25); return .55;
     case 'pheal': snap(ev.s); num(44, gy - 50, '+' + ev.n, C.green); burst(44, gy - 30, C.green, 16); sfx('heal'); return .6;
@@ -414,6 +414,8 @@ function begin(ev) {
 const DIE = .9;
 function updateBattle(dt) {
   if (!V || dialog) return;
+  if (V.stop > 0) { V.stop -= dt; return; } // the world holds its breath on a big hit
+  V.zoom = Math.max(0, (V.zoom || 0) - dt * 1.6); if (V.slow > 0) { V.slow -= dt; dt *= .3; }
   V.t -= dt; for (const k of ['shake', 'flash', 'hflash', 'lunge', 'flare', 'pip', 'pal']) V[k] = Math.max(0, (V[k] || 0) - dt); if (V.heroT > 0 && V.heroT < 9) { V.heroT -= dt; if (V.heroT <= 0) V.hero = 'idle'; }
   if (V.shot) V.shot.t += dt;
   if (V.fx && (V.fx.t += dt) > .34) V.fx = null;
@@ -459,7 +461,7 @@ function stunText() { const p = B.pose; return B.m.st.pile ? 'A heap of bones. T
 function drawBattle() {
   const a = MON[B.id].area, sh = H - 122, gy = gyOf(), f = (time * 5 | 0) % 4, d = MON[B.id], p = B.p;
   const jx = V.shake ? (Math.random() - .5) * V.shake * 16 | 0 : 0, jy = V.shake ? (Math.random() - .5) * V.shake * 12 | 0 : 0;
-  ctx.save(); ctx.translate(jx, jy); ctx.drawImage(memo(bgCache, 'b' + a, () => backdrop(a, W, sh, gy)), 0, 0);
+  ctx.save(); ctx.translate(jx, jy); if (V.zoom > 0) { const z = 1 + .2 * V.zoom * V.zoom, zx = mx(), zy = gy - 50; ctx.translate(zx, zy); ctx.scale(z, z); ctx.translate(-zx, -zy); } ctx.drawImage(memo(bgCache, 'b' + a, () => backdrop(a, W, sh, gy)), 0, 0);
   for (let i = 0; i < 14; i++) { const X = ((hash(i, 1) * W + Math.sin(time + i) * 14) % W + W) % W, Y = ((hash(i, 2) * sh + time * (a === 3 ? 26 : a === 4 ? -20 : 5)) % sh + sh) % sh; ctx.fillStyle = themeFx(a); if (a === 3 || Math.sin(time * 2 + i * 2) > .1) ctx.fillRect(X | 0, Y | 0, 1 + (i % 4 === 0), 1 + (i % 4 === 0)); }
   const slide = V.intro * V.intro * 120, lg = V.lunge ? Math.sin(V.lunge / .34 * PI) * 34 : 0, kn = V.flash && V.knock > 1 ? 6 : 0, x = W - 150 + slide - lg + kn, shade = (cx, w) => { ctx.fillStyle = 'rgba(14,6,22,.42)'; ctx.fillRect(cx - w / 2 | 0, gy - 2, w, 5); ctx.fillRect(cx - w / 2 + 6 | 0, gy - 4, w - 12, 9); };
   if (!V.die || V.die > DIE / 2) shade(x + 78, 100);
@@ -478,7 +480,7 @@ function drawBattle() {
   for (const s of V.sparks) { ctx.fillStyle = s.col; ctx.fillRect(s.x | 0, s.y | 0, s.s, s.s); }
   // low health: the edges of the screen pulse red
   if (V.php > 0 && V.php < p.max * .25 && !V.result) { const k = .5 + .5 * Math.sin(time * 6); ctx.fillStyle = '#e02840'; for (let i = 0; i < 4; i++) { ctx.globalAlpha = (.12 + .3 * k) * (1 - i / 4); const q = i * 3; ctx.fillRect(q, q, W - q * 2, 3); ctx.fillRect(q, sh - q - 3, W - q * 2, 3); ctx.fillRect(q, q + 3, 3, sh - q * 2 - 6); ctx.fillRect(W - q - 3, q + 3, 3, sh - q * 2 - 6); } ctx.globalAlpha = 1; }
-  V.nums.forEach((n, i) => text(ctx, n.s, clamp(n.x, 30, W - 34), n.y - Math.min(n.t * 60, 22) , n.col, { align: 'c', z: n.z }));
+  V.nums.forEach((n, i) => text(ctx, n.s, clamp(n.x, 30, W - 34), n.y - Math.min(n.t * 60, 22) , n.col, { align: 'c', z: n.z + (n.t < .07 && n.z > 1 ? 1 : 0) }));
   ctx.restore();
   if (V.flare) { const k = V.flare / .5; ctx.globalAlpha = k * .55; ctx.fillStyle = '#1a0a28'; ctx.fillRect(0, 0, W, sh); ctx.globalAlpha = k; ctx.fillStyle = C.gold; for (let i = 0; i < 22; i++) { const y = hash(i, 7) * sh | 0, l = 30 + hash(i, 8) * 70; ctx.fillRect(((hash(i, 9) * W + (1 - k) * 420) % (W + 100)) - 100 | 0, y, l, 1 + i % 2); } ctx.globalAlpha = 1; }
   // boss entrance: a name card sweeps across the middle
