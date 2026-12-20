@@ -246,6 +246,31 @@ export const MON = {
     },
     run(b) { b.say('Your eyes close... She leans in and bites.'); b.hurt(b.m.atk * .8); b.heal(.08, 'She licks her lips.'); b.p.stone = 1; b.sleep = 1; b.learn('sleep'); },
   },
+  plume: {
+    name: 'Lord Plume', area: 1, hp: 92, atk: 10.5, res: { blade: .55, hammer: .5, bow: .5, fire: .75, frost: .55, spark: .6 }, opener: 'peck',
+    look: 'Has a hundred eyes and wants yours on him too.',
+    moves: {
+      peck: { k: 'quick', d: 1.1, tell: 'His neck draws back like a spring.', means: 'Peck. Guard.' },
+      leap: { k: 'heavy', d: 2, tell: 'He flutters up, spurs first.', means: 'Flying kick. Dodge!' },
+      display: { k: 'own', tell: 'He fans out his tail and shuts his eyes. Ahem.', means: 'He wants an audience. Study him!' },
+    },
+    facts: [
+      ['admire', 'All that effort, and nobody is looking.', 'Study him while he shows off: he takes a long, deep bow.'],
+      ['rude', 'He cannot bear to be interrupted.', 'Attack during the show and he is furious: he hits harder.'],
+      ['singe', 'Such long, dry feathers.', 'Fire singes his tail, and he spends a turn fussing over it.'],
+    ],
+    dmg: b => b.m.st.cross ? 1.3 : 1,
+    hit(b, c) {
+      const s = b.m.st;
+      if (b.m.move === 'display') { c.mult = .3; s.cross = 4; c.msg = 'You hit him mid-pose. He is OUTRAGED.'; b.learn('rude'); } else if (c.t === 'fire' && !s.singe) { s.singe = 5; c.msg = 'Not the feathers! He beats out the flames.'; b.cancel(0); b.learn('singe'); }
+    },
+    run(b) {
+      if (b.act_ === 'study') { b.m.st.cross = 0; b.expose(2.8, 2, 'You gasp in wonder. He bows, very low.', 'bow'); b.learn('admire'); return; }
+      if (b.act_ === 'guard') b.say('You peek over your shield. A hundred eyes glare back.'); else b.say('You were not even watching! The tail flashes.');
+      b.hurt(b.m.atk * 1.2 * (b.act_ === 'guard' ? .5 : 1)); if (b.p.mp > 0 && b.act_ !== 'guard') b.p.mp--;
+    },
+    end(b) { const s = b.m.st; if (s.cross) s.cross--; if (s.singe) s.singe--; },
+  },
   hydra: {
     name: 'Mirehydra', boss: 1, area: 1, hp: 209, atk: 12, res: { hammer: .35, bow: .35, fire: .4, frost: .4, spark: .6 }, init: { heads: 3 },
     look: 'Arguing with it is pointless: it outvotes you.',
@@ -502,6 +527,25 @@ export const MON = {
     run(b) { b.say('A howling blizzard tears at you!'); b.hurt(b.m.atk * 1.6 * (b.act_ === 'guard' ? .5 : 1)); if (b.p.mp > 0) { b.p.mp--; b.say('The cold numbs your magic.'); } },
     end(b) { const s = b.m.st; if (s.drip) s.drip--; else if (!b.m.stun && b.m.hp < b.m.max) { b.heal(.04, 'He pats fresh snow into place.'); b.learn('pack'); } },
   },
+  sniffles: {
+    name: 'Sniffles', area: 3, hp: 215, atk: 23, res: { blade: .35, hammer: .55, bow: .35, fire: .65, frost: .35, spark: .5 }, opener: 'swing',
+    look: 'A baby mammoth with a dreadful cold. Bring a hankie.',
+    moves: {
+      swing: { k: 'quick', d: 1, tell: 'Its trunk swings back, dripping.', means: 'Trunk slap. Guard.' },
+      sneeze: { k: 'heavy', d: 2.2, tell: 'Ah... ahh... AHHH... Its trunk goes up!', means: 'Colossal sneeze. Dodge!' },
+      sad: { k: 'none', tell: 'It stops, and looks at you with big wet eyes.', means: 'It wants your potion. Share it!' },
+    },
+    facts: [
+      ['cure', 'It is not angry. It is poorly. What do you take when you feel bad?', 'Drink a potion when it looks sad and it gets the potion: cured!'],
+      ['fever', 'Its forehead is steaming.', 'Frost cools its fever: it hits more softly for three turns.'],
+      ['wool', 'That coat keeps out more than the wind.', 'Blades and arrows get lost in all that wool.'],
+    ],
+    pose: b => b.calm ? 'happy' : 0,
+    dmg: b => b.m.st.cool ? .55 : 1,
+    hit(b, c) { if (c.t === 'frost') { b.m.st.cool = 4; c.msg = 'It sighs. The cold feels lovely on its forehead.'; b.learn('fever'); } else if (c.t === 'blade' || c.t === 'bow') { c.msg = 'Fluff flies. The wool takes the hit.'; b.learn('wool'); } },
+    given(b) { if (b.m.move !== 'sad' || b.m.stun > 0) return false; b.calm = 1; b.say('You hold out the potion. Its trunk takes it... gulp.'); b.learn('cure'); return true; },
+    end(b) { if (b.m.st.cool) b.m.st.cool--; },
+  },
   mirror: {
     name: 'Sir Reflectalot', boss: 1, area: 3, hp: 351, atk: 18.5, res: {},
     look: 'A knight in shining armour. Very, very shining.',
@@ -695,10 +739,12 @@ export class Battle {
     this.page.facts[key] = 2;
     this.push('learn', { text: this.def.facts.find(f => f[0] === key)[2] });
   }
-  hurt(n) { n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); if (this.act_ === 'study' && this.perks.includes('scholar')) n = Math.ceil(n / 2); const save = n >= this.p.hp && this.p.hp > 0 && !this.winded && this.perks.includes('wind'); if (save) { this.winded = 1; n = this.p.hp - 1; } this.p.hp = Math.max(0, this.p.hp - n); this.lost += n; this.push('phit', { n }); if (save) this.say('Second Wind! You refuse to fall.'); }
+  worn(id) { return this.perks.includes('c_' + id); }
+  hurt(n) { if (this.worn('bristleback') && this.def.moves[this.m.move].k === 'heavy') n *= .75; if (this.worn('yeti') && this.def.boss) n *= .85;
+    n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); if (this.act_ === 'study' && this.perks.includes('scholar')) n = Math.ceil(n / 2); const save = n >= this.p.hp && this.p.hp > 0 && !this.winded && this.perks.includes('wind'); if (save) { this.winded = 1; n = this.p.hp - 1; } this.p.hp = Math.max(0, this.p.hp - n); this.lost += n; this.push('phit', { n }); if (save) this.say('Second Wind! You refuse to fall.'); }
   heal(f, text) { const n = Math.min(this.m.max - this.m.hp, Math.round(this.m.max * f)); if (n <= 0) return; this.m.hp += n; this.push('mheal', { n, text }); }
   sear(f, text) { const n = Math.round(this.m.max * f); this.m.hp = Math.max(0, this.m.hp - n); this.push('mhit', { n, text, cls: 2, t: 'fire' }); }
-  poison(n) { this.p.poison = Math.max(this.p.poison, n); }
+  poison(n) { if (this.worn('sporeling')) return; this.p.poison = Math.max(this.p.poison, n); }
   cancel(stun) { this.cut = 1; if (stun) { this.m.stun = stun; this.m.exp = 1.4; this.m.spose = 0; } }
   expose(x, turns, text, pose = 0) { this.m.stun = turns; this.m.exp = x; this.m.spose = pose; this.cut = 1; if (text) this.say(text); }
   wake() { this.m.stun = 0; }
@@ -719,6 +765,7 @@ export class Battle {
     if (TOOLS[a]) this.attack(a, wasStun);
     else {
       if (a === 'guard') { p.mp = Math.min(p.mpMax, p.mp + 1); this.push('pose', { a }); }
+      if (a === 'potion' && def.given && def.given(this)) { p.potions--; return this.finish('won'); } // the beast is helped, not beaten
       if (a === 'potion') { p.potions--; const n = Math.min(p.max - p.hp, Math.round(p.max * (this.perks.includes('brew') ? .83 : .55))); p.hp += n; p.poison = 0; this.push('pheal', { n }); }
       if (a === 'study') this.study();
     }
@@ -740,6 +787,8 @@ export class Battle {
     m.off = 0;
     if (c.heal) { this.push('swing', { t }); if (c.msg) this.say(c.msg); this.heal(c.heal); this.rate(t, -1); return; }
     let n = Math.round(p.pow * T.base * c.mult * (.92 + this.rnd() * .16) * (p.focus || 1)); p.focus = 0;
+    if ((t === 'fire' && this.worn('wisp')) || (t === 'frost' && this.worn('siren'))) n = Math.round(n * 1.25);
+    if (this.worn('bones') && p.hp < p.max / 3) n = Math.round(n * 1.3);
     if (c.mult > 0) n = Math.max(1, n);
     if (c.kill) n = m.hp;
     const cls = c.kill ? 3 : c.mult >= 1.6 ? 3 : c.mult >= .75 ? 2 : c.mult > 0 ? 1 : 0;
@@ -757,6 +806,7 @@ export class Battle {
     if (this.sim) return;
     const { def, page, m, p } = this, f = def.facts.find(f => !page.facts[f[0]]);
     if (m.stun <= 0) page.tells[m.move] = 1;
+    if (this.worn('gloamwing')) p.mp = Math.min(p.mpMax, p.mp + 1);
     if (f) { page.facts[f[0]] = 1; this.push('clue', { text: f[1] }); } else { p.focus = 1.5; this.say('You know this beast. You pick your spot: next hit +50%.'); }
   }
   foe(wasStun) {
