@@ -502,6 +502,25 @@ export const MON = {
     run(b) { b.say('A howling blizzard tears at you!'); b.hurt(b.m.atk * 1.6 * (b.act_ === 'guard' ? .5 : 1)); if (b.p.mp > 0) { b.p.mp--; b.say('The cold numbs your magic.'); } },
     end(b) { const s = b.m.st; if (s.drip) s.drip--; else if (!b.m.stun && b.m.hp < b.m.max) { b.heal(.04, 'He pats fresh snow into place.'); b.learn('pack'); } },
   },
+  sniffles: {
+    name: 'Sniffles', area: 3, hp: 215, atk: 23, res: { blade: .35, hammer: .55, bow: .35, fire: .65, frost: .35, spark: .5 }, opener: 'swing',
+    look: 'A baby mammoth with a dreadful cold. Bring a hankie.',
+    moves: {
+      swing: { k: 'quick', d: 1, tell: 'Its trunk swings back, dripping.', means: 'Trunk slap. Guard.' },
+      sneeze: { k: 'heavy', d: 2.2, tell: 'Ah... ahh... AHHH... Its trunk goes up!', means: 'Colossal sneeze. Dodge!' },
+      sad: { k: 'none', tell: 'It stops, and looks at you with big wet eyes.', means: 'It wants your potion. Share it!' },
+    },
+    facts: [
+      ['cure', 'It is not angry. It is poorly. What do you take when you feel bad?', 'Drink a potion when it looks sad and it gets the potion: cured!'],
+      ['fever', 'Its forehead is steaming.', 'Frost cools its fever: it hits more softly for three turns.'],
+      ['wool', 'That coat keeps out more than the wind.', 'Blades and arrows get lost in all that wool.'],
+    ],
+    pose: b => b.calm ? 'happy' : 0,
+    dmg: b => b.m.st.cool ? .55 : 1,
+    hit(b, c) { if (c.t === 'frost') { b.m.st.cool = 4; c.msg = 'It sighs. The cold feels lovely on its forehead.'; b.learn('fever'); } else if (c.t === 'blade' || c.t === 'bow') { c.msg = 'Fluff flies. The wool takes the hit.'; b.learn('wool'); } },
+    given(b) { if (b.m.move !== 'sad' || b.m.stun > 0) return false; b.calm = 1; b.say('You hold out the potion. Its trunk takes it... gulp.'); b.learn('cure'); return true; },
+    end(b) { if (b.m.st.cool) b.m.st.cool--; },
+  },
   mirror: {
     name: 'Sir Reflectalot', boss: 1, area: 3, hp: 351, atk: 18.5, res: {},
     look: 'A knight in shining armour. Very, very shining.',
@@ -721,6 +740,7 @@ export class Battle {
     if (TOOLS[a]) this.attack(a, wasStun);
     else {
       if (a === 'guard') { p.mp = Math.min(p.mpMax, p.mp + 1); this.push('pose', { a }); }
+      if (a === 'potion' && def.given && def.given(this)) { p.potions--; return this.finish('won'); } // the beast is helped, not beaten
       if (a === 'potion') { p.potions--; const n = Math.min(p.max - p.hp, Math.round(p.max * (this.perks.includes('brew') ? .83 : .55))); p.hp += n; p.poison = 0; this.push('pheal', { n }); }
       if (a === 'study') this.study();
     }

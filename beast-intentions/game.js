@@ -321,7 +321,7 @@ function begin(ev) {
     case 'clue': sfx('clue'); say(`Clue: "${ev.text}"`, C.gold); return read(ev.text) + .8;
     case 'learn': sfx('learn'); V.learn = ev.text; say('Journal: ' + ev.text, C.green); return read(ev.text) + .8;
     case 'ready': snap(ev.s); V.stoned = 0; V.hero = 'idle'; V.heroT = 0; return .02;
-    case 'over': snap(ev.s); if (ev.how === 'won') { V.die = DIE; sfx('hiss'); say(`${MON[B.id].name} is beaten!`, C.gold); return DIE + .05; } return .02;
+    case 'over': snap(ev.s); if (ev.how === 'won') { V.die = DIE; V.calm = B.calm; if (B.calm) { V.die = DIE * 2; sfx('heal'); say(`${MON[B.id].name} feels better, and trots off home.`, C.green); return V.die + .05; } sfx('hiss'); say(`${MON[B.id].name} is beaten!`, C.gold); return DIE + .05; } return .02;
     default: snap(ev.s); return .02;
   }
 }
@@ -353,8 +353,8 @@ function endBattle() {
     const bn = S.bounty; if (bn && bn.mon === id && RULES[bn.rule].ok({ turns: B.turns, lost: B.lost, max: B.p.max, used: B.used })) { S.gold += bn.gold; S.xp += xp; S.bounties = (S.bounties || 0) + 1; track('bounty', { beast: id, rule: bn.rule }); S.bounty = newBounty(S.pages, id); lines.push({ icon: 'book', t: `Bounty claimed! +${bn.gold} gold`, col: C.gold }); } else if (bn && bn.mon === id) lines.push({ icon: 'book', t: `No bounty: beat it ${RULES[bn.rule].t}.`, col: C.dim });
     while (S.xp >= xpFor(S.lv)) { S.xp -= xpFor(S.lv); S.lv++; track('level_up', { level: S.lv }); const s = st(); S.hp = s.max; S.mp = s.mpMax; lines.push({ icon: 'edge', t: `Level ${S.lv}! Stronger, and fully healed.`, col: C.gold }); }
     if (d.boss && !S.bosses[a]) { S.bosses[a] = 1; track('area_cleared', { area: AREAS[a], level: S.lv }); S.open = Math.max(S.open, Math.min(4, a + 1)); if (a === 0) { S.tools.push('frost'); lines.push({ icon: 'frost', t: 'You learn FROST magic!', col: C.blue }); } if (a === 1) { S.tools.push('spark'); lines.push({ icon: 'spark', t: 'You learn SPARK magic!', col: C.gold }); } if (a === 2) { S.up.vial++; S.mp++; lines.push({ icon: 'vial', t: 'Blood-red vial: +1 max mana', col: C.blue }); } if (a === 3) { S.up.edge++; lines.push({ icon: 'edge', t: 'Mirror steel: you hit harder', col: C.txt }); } if (a < 4) lines.push({ icon: 'book', t: `The way to ${AREAS[a + 1]} is open.` }); }
-    V.hp = 0; sfx('win'); const end = id === 'dragon';
-    V.result = 1; ask(V.ent.type === 'gate' ? `${d.name} falls!` : 'Victory!', lines, [['Continue', () => { if (end && !S.won) { S.won = true; scene = 'ending'; track('ending', { level: S.lv, total: allMastered() }); } else scene = 'map'; save(); }, { gold: 1 }], ['Read its page', () => { scene = 'map'; save(); openJournal(id); }]]);
+    if (!V.calm) V.hp = 0; sfx('win'); const end = id === 'dragon';
+    V.result = 1; ask(V.ent.type === 'gate' ? `${d.name} falls!` : V.calm ? 'A friend made!' : 'Victory!', lines, [['Continue', () => { if (end && !S.won) { S.won = true; scene = 'ending'; track('ending', { level: S.lv, total: allMastered() }); } else scene = 'map'; save(); }, { gold: 1 }], ['Read its page', () => { scene = 'map'; save(); openJournal(id); }]]);
   } else if (B.over === 'lost') {
     const g = Math.round(S.gold * .25), s = st(); S.gold -= g; S.hp = s.max; S.mp = s.mpMax; sfx('lose'); V.result = 1; const go = () => { me.x = CAMP[0]; me.y = CAMP[1]; me.path = []; scene = 'map'; save(); };
     // Losing always teaches something: the next clue you have not seen.
@@ -371,8 +371,8 @@ function drawBattle() {
   for (let i = 0; i < 14; i++) { const X = ((hash(i, 1) * W + Math.sin(time + i) * 14) % W + W) % W, Y = ((hash(i, 2) * sh + time * (a === 3 ? 26 : a === 4 ? -20 : 5)) % sh + sh) % sh; ctx.fillStyle = themeFx(a); if (a === 3 || Math.sin(time * 2 + i * 2) > .1) ctx.fillRect(X | 0, Y | 0, 1 + (i % 4 === 0), 1 + (i % 4 === 0)); }
   const slide = V.intro * V.intro * 120, lg = V.lunge ? Math.sin(V.lunge / .34 * PI) * 34 : 0, kn = V.flash && V.knock > 1 ? 6 : 0, x = W - 150 + slide - lg + kn, shade = (cx, w) => { ctx.fillStyle = 'rgba(14,6,22,.42)'; ctx.fillRect(cx - w / 2 | 0, gy - 2, w, 5); ctx.fillRect(cx - w / 2 + 6 | 0, gy - 4, w - 12, 9); };
   if (!V.die || V.die > DIE / 2) shade(x + 78, 100);
-  if (!(V.result && B.over === 'won')) { const img = monster(B.id, V.pose, f, V.st, (V.flash > .02 && (V.flash * 30 | 0) % 2) || V.die > DIE - .12 ? 'w' : V.ent.gold ? 'g' : '');
-    if (V.die) { // crumble away from the top, row by row
+  if (!(V.result && B.over === 'won')) { const img = monster(B.id, V.pose, f, V.st, (V.flash > .02 && (V.flash * 30 | 0) % 2) || V.die > DIE - .12 && !V.calm ? 'w' : V.ent.gold ? 'g' : '');
+    if (V.calm) ctx.drawImage(img, Math.round(x + (1 - Math.min(1, V.die / DIE)) * 170), gy - 122 - Math.abs(Math.sin(V.die * 14)) * 4); else if (V.die) { // crumble away from the top, row by row
       const k = 1 - V.die / DIE; for (let r = 0; r < 132; r += 2) { const q = clamp(k * 2.1 - r / 132 + (hash(r, 5) - .5) * .25, 0, 1); if (q < 1) { ctx.globalAlpha = 1 - q; ctx.drawImage(img, 0, r, 144, 2, Math.round(x + (hash(r, 9) - .5) * q * 46), gy - 122 + r - q * 12 | 0, 144, 2); } } ctx.globalAlpha = 1;
     } else ctx.drawImage(img, Math.round(x), gy - 124 + 2); }
   const hx = -slide + (V.hero === 'slash' || V.hero === 'smash' ? 40 : V.hero === 'dodge' ? -4 : V.hero === 'hurt' ? -5 : 0), hy = gy + 16; ctx.fillStyle = 'rgba(14,6,22,.42)'; ctx.fillRect(hx + 18 | 0, hy - 3, 42, 5);

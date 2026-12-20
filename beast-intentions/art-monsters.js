@@ -543,6 +543,29 @@ export const ART = {
     if (off) stars(g, hx, 4, f); else g.dots(60, 50, 110, 96, 9, f, ['#ffffff']);
   },
 
+  sniffles(g, { pose, f, b }) {
+    const F = ramp('#a8623a'), D = ramp('#7c4630'), N = ramp('#c88a6a'), T = tex.shag(1.2, .55), up = pose === 'sneeze', sad = pose === 'sad', ok = pose === 'happy', off = pose === 'stun', y = b + (sad ? 5 : 0), hx = up ? 50 : 44, hy = (up ? 42 : 47) + y;
+    g.l([[104, 62 + b, 3], [113, 72 + b, 2], [110, 82 + (ok ? (f & 1) * -12 : 0), 2.6]], D, { t: T }); // tail
+    each([[62, 0], [94, 0]], ([x]) => g.l([[x, 76, 10], [x - 1, 97, 8.5]], D, { t: T }));
+    g.e(78, 62 + b * .5, 32, 26, F, { t: T }).e(66, 42 + b, 17, 13, F, { t: T });
+    for (let i = 0; i < 5; i++) g.l([[64 + i * 4, 80 + b * .5, 4], [63 + i * 4, 88 + (i % 2) * 3, .8]], F, { t: T });
+    each([[54, 0], [86, 0]], ([x]) => { g.l([[x, 78, 10.5], [x - 1, 97, 9]], F, { t: T }); each([-6, 0, 6], k => g.e(x - 1 + k, 102, 2.8, 2.4, CLAW)); });
+    g.e(hx + 21, hy + 4, 10, 15, D, { t: T, r: -.25 }).e(hx + 20, hy + 5, 6, 10, N, { r: -.25 }); // ear
+    g.e(hx, hy, 21, 20, F, { t: T }).e(hx + 2, hy - 15, 12, 8, F, { t: T });
+    // trunk with a very sore tip
+    const tr = up ? [[hx - 12, hy + 4, 8], [hx - 26, hy - 2, 6.4], [hx - 33, hy - 17, 5.4], [hx - 27, hy - 31, 5]] : pose === 'swing' ? [[hx - 12, hy + 5, 8], [hx - 18, hy + 22, 6.4], [hx - 6, hy + 34, 5.4], [hx + 10, hy + 36, 5]] : ok ? [[hx - 12, hy + 5, 8], [hx - 26, hy + 8, 6.4], [hx - 36, hy - 2, 5.4], [hx - 34, hy - 14, 5]] : [[hx - 12, hy + 5, 8], [hx - 20, hy + 20, 6.4], [hx - 22, hy + 34, 5.4], [hx - 30, hy + 42, 5]], [ex, ey] = tr[3];
+    g.l([[hx - 6, hy + 13, 3.4], [hx - 15, hy + 24, 2.8], [hx - 25, hy + 23, .6]], BONE);
+    g.l(tr, N, { t: tex.bands(4, .28, .1) }).e(ex, ey, 6, 5.4, ramp(ok ? '#d89a78' : '#e8584a'));
+    if (!ok && !up) g.e(ex - 1, ey + 8 + (f & 1) * 3, 1.8, 3, flat('#a8e878'));
+    if (up) g.dots(ex, ey - 13, 30, 14, 12, f, ['#d8f0ff', '#a8e878']);
+    // eyes
+    if (off) each([hx - 8, hx + 8], x => g.ln(x - 3, hy - 6, x + 3, hy, '#1c1020').ln(x - 3, hy, x + 3, hy - 6, '#1c1020')); else if (up || ok) each([hx - 8, hx + 8], x => { const s = ok ? -1 : 1; g.ln(x - 4, hy - 3, x, hy - 3 + 3 * s, '#1c1020').ln(x, hy - 3 + 3 * s, x + 4, hy - 3, '#1c1020').ln(x - 4, hy - 2, x, hy - 2 + 3 * s, '#1c1020').ln(x, hy - 2 + 3 * s, x + 4, hy - 2, '#1c1020'); });
+    else { each([hx - 8, hx + 8], x => g.eye(x, hy - 3, sad ? 5.4 : 4, '#ffffff', { look: -.2, ly: sad ? -.1 : .1 })); if (sad) each([hx - 12, hx + 11], x => g.e(x, hy + 4 + (f & 1) * 2, 1.6, 2.4, flat('#8adcff'), { deco: 1 })); }
+    if (!ok) each([hx - 13, hx + 13], x => g.e(x, hy + 5, 3.4, 2, flat('#e87a5a'), { deco: 1 })); // flushed cheeks
+    if (!ok) { g.e(hx + 3, hy - 22, 15, 7, ramp('#6ab0e0'), { r: .06, t: tex.fold(.8, .5, .2) }).e(hx + 3, hy - 30, 5, 3.6, ramp('#e8e8f0')).e(hx + 3, hy - 33, 3, 2, STEEL); } else for (let i = 0; i < 3; i++) g.star(hx - 24 + i * 34, hy - 26 - ((i + f) & 1) * 5, '#ff9ab0');
+    if (off) stars(g, hx, hy - 38, f);
+  },
+
   mirror(g, { pose, f, b, st }) {
     const M = ramp('#a8b8d4'), K = ramp('#4a5680'), P = ramp('#8a4ac0'), up = pose === 'heavy', quick = pose === 'quick';
     const glow = { blade: '#e8f0ff', hammer: '#d8a060', bow: '#a0e070', fire: '#ff8030', frost: '#70d0ff', spark: '#ffe850' }[st.last] || '#c8d8f0';

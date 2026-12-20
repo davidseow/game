@@ -5,7 +5,7 @@ const kit = a => ['blade', 'hammer', 'bow', 'fire', ...(a > 0 ? ['frost'] : []),
 const mk = (id, lv) => { const a = MON[id].area, s = stats(lv, { mail: a >> 1, edge: a >> 1, vial: a > 2 ? 2 : 0 }); return new Battle({ ...s, hp: s.max, mp: s.mpMax, tools: kit(a), potions: 2, gold: 50 }, id, newPage()); };
 const copy = b => { const c = Object.create(Battle.prototype); Object.assign(c, b, { p: structuredClone(b.p), m: structuredClone(b.m), stolen: { ...b.stolen }, used: {}, ev: [], sim: 1, page: b.page }); return c; };
 const val = b => b.over === 'won' ? 5 - .1 * b.turns + b.p.hp / b.p.max : b.over === 'fled' ? -.5 : b.p.hp <= 0 ? -5 : b.p.hp / b.p.max - 1.5 * b.m.hp / b.m.max + .03 * b.p.mp + .15 * b.p.potions + (b.m.stun > 0 ? .1 : 0);
-const acts = b => [...Object.keys(TOOLS), 'guard', 'dodge', ...(b.p.hp < b.p.max * .5 ? ['potion'] : [])].filter(a => b.can(a));
+const acts = b => [...Object.keys(TOOLS), 'guard', 'dodge', ...(b.p.hp < b.p.max * .5 || b.def.given ? ['potion'] : [])].filter(a => b.can(a));
 const look = (b, d) => { if (b.over || !d) return val(b); let best = -9; for (const a of acts(b)) { const c = copy(b); c.act(a); best = Math.max(best, look(c, d - 1)); } return best; };
 const savvy = b => { let best = -99, pick; for (const a of acts(b)) { let v = 0; for (let i = 0; i < 2; i++) { const c = copy(b); c.act(a); v += look(c, 2); } if (v > best) { best = v; pick = a; } } return pick; };
 // Naive: reads nothing. Hits with whatever comes to hand, drinks when low.
