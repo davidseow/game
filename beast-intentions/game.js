@@ -225,13 +225,16 @@ function begin(ev) {
     case 'clue': sfx('clue'); say(`Clue: "${ev.text}"`, C.gold); return read(ev.text) + .8;
     case 'learn': sfx('learn'); V.learn = ev.text; say('Journal: ' + ev.text, C.green); return read(ev.text) + .8;
     case 'ready': snap(ev.s); V.hero = 'idle'; V.heroT = 0; return .02;
+    case 'over': snap(ev.s); if (ev.how === 'won') { V.die = DIE; sfx('hiss'); say(`${MON[B.id].name} is beaten!`, C.gold); return DIE + .05; } return .02;
     default: snap(ev.s); return .02;
   }
 }
+const DIE = .9;
 function updateBattle(dt) {
   if (!V || dialog) return;
   V.t -= dt; for (const k of ['shake', 'flash', 'hflash', 'lunge']) V[k] = Math.max(0, V[k] - dt); if (V.heroT > 0 && V.heroT < 9) { V.heroT -= dt; if (V.heroT <= 0) V.hero = 'idle'; }
   if (V.shot) V.shot.t += dt;
+  if (V.die) { V.die = Math.max(.001, V.die - dt); if (Math.random() < .8) V.sparks.push({ x: mx() + (Math.random() - .5) * 90, y: gyOf() - Math.random() * 100, vx: (Math.random() - .5) * 20, vy: -70, t: .6, col: themeFx(MON[B.id].area), s: 2 }); }
   V.intro = Math.max(0, V.intro - dt * 1.8);
   for (const n of V.nums) n.t += dt; V.nums = V.nums.filter(n => n.t < 1.1);
   for (const s of V.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 220 * dt; s.t -= dt; } V.sparks = V.sparks.filter(s => s.t > 0);
@@ -263,8 +266,11 @@ function drawBattle() {
   ctx.save(); ctx.translate(jx, jy); ctx.drawImage(memo(bgCache, 'b' + a, () => backdrop(a, W, sh, gy)), 0, 0);
   for (let i = 0; i < 14; i++) { const X = ((hash(i, 1) * W + Math.sin(time + i) * 14) % W + W) % W, Y = ((hash(i, 2) * sh + time * (a === 3 ? 26 : a === 4 ? -20 : 5)) % sh + sh) % sh; ctx.fillStyle = themeFx(a); if (a === 3 || Math.sin(time * 2 + i * 2) > .1) ctx.fillRect(X | 0, Y | 0, 1 + (i % 4 === 0), 1 + (i % 4 === 0)); }
   const slide = V.intro * V.intro * 120, lg = V.lunge ? Math.sin(V.lunge / .34 * PI) * 34 : 0, kn = V.flash && V.knock > 1 ? 6 : 0, x = W - 150 + slide - lg + kn, shade = (cx, w) => { ctx.fillStyle = 'rgba(14,6,22,.42)'; ctx.fillRect(cx - w / 2 | 0, gy - 2, w, 5); ctx.fillRect(cx - w / 2 + 6 | 0, gy - 4, w - 12, 9); };
-  shade(x + 78, 100);
-  if (!(V.result && B.over === 'won')) { const img = monster(B.id, V.pose, f, V.st, V.flash > .02 && (V.flash * 30 | 0) % 2 ? 'w' : ''); ctx.drawImage(img, Math.round(x), gy - 124 + 2); }
+  if (!V.die || V.die > DIE / 2) shade(x + 78, 100);
+  if (!(V.result && B.over === 'won')) { const img = monster(B.id, V.pose, f, V.st, (V.flash > .02 && (V.flash * 30 | 0) % 2) || V.die > DIE - .12 ? 'w' : '');
+    if (V.die) { // crumble away from the top, row by row
+      const k = 1 - V.die / DIE; for (let r = 0; r < 132; r += 2) { const q = clamp(k * 2.1 - r / 132 + (hash(r, 5) - .5) * .25, 0, 1); if (q < 1) { ctx.globalAlpha = 1 - q; ctx.drawImage(img, 0, r, 144, 2, Math.round(x + (hash(r, 9) - .5) * q * 46), gy - 122 + r - q * 12 | 0, 144, 2); } } ctx.globalAlpha = 1;
+    } else ctx.drawImage(img, Math.round(x), gy - 124 + 2); }
   const hx = -slide + (V.hero === 'slash' || V.hero === 'smash' ? 40 : V.hero === 'dodge' ? -4 : V.hero === 'hurt' ? -5 : 0), hy = gy + 16; ctx.fillStyle = 'rgba(14,6,22,.42)'; ctx.fillRect(hx + 18 | 0, hy - 3, 42, 5);
   if (!(V.hflash && (V.hflash * 30 | 0) % 2)) ctx.drawImage(heroSpr(V.hero, f, B.act_ === 'stone' && !V.ready), Math.round(hx), hy - 74);
   if (V.shot) { const t = Math.min(1, V.shot.t / .26), k = V.shot.k, X = 66 + (mx() - 66) * t, Y = hy - 46 + (gy - 60 - hy + 46) * t - Math.sin(t * PI) * 10; if (k === 'bow') { ctx.fillStyle = '#f0e0b0'; ctx.fillRect(X - 14 | 0, Y | 0, 14, 2); ctx.fillStyle = '#c8d8e8'; ctx.fillRect(X | 0, Y - 1 | 0, 4, 4); } else if (k === 'spark') { let yy = Y; for (let i = 0; i < X - 66; i += 4) { const n = hy - 46 + (gy - 60 - hy + 46) * (i / (mx() - 66)) + (Math.random() - .5) * 14; ctx.fillStyle = i & 4 ? '#ffffff' : '#fff06a'; ctx.fillRect(66 + i, Math.min(yy, n) | 0, 3, Math.abs(yy - n) + 2 | 0); yy = n; } } else ctx.drawImage(icons[k], X - 12 | 0, Y - 12 | 0); if (Math.random() < .7) V.sparks.push({ x: X, y: Y, vx: -20, vy: -10, t: .3, col: COLS[k], s: 2 }); }
