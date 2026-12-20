@@ -216,6 +216,25 @@ export const MON = {
     stunHit(b, c) { if (c.t === 'hammer') { c.mult = 4.2; c.msg = 'SMASH! Frozen mud flies everywhere!'; b.wake(); b.learn('shatter'); } else if (c.t === 'fire') { c.mult = .3; c.msg = 'Oops. You thawed it out.'; b.wake(); } else { c.mult = .9; c.msg = 'You chip at the ice.'; } },
     run(b) { b.say('It slurps up fresh mud.'); b.heal(.15); },
   },
+  siren: {
+    name: 'Croonella', area: 1, hp: 92, atk: 11, res: { blade: .55, hammer: .6, bow: .55, fire: .6, frost: .5, spark: .8 },
+    look: 'Voice of an angel. Teeth of something else.',
+    moves: {
+      slap: { k: 'quick', d: 1, tell: 'Her tail twitches. Her claws flex.', means: 'Claw slap. Guard.' },
+      wave: { k: 'heavy', d: 1.9, tell: 'She slowly draws up a wall of water.', means: 'Crashing wave. Dodge!' },
+      song: { k: 'own', tell: 'She shuts her eyes and starts to sing...', means: 'Lullaby. Drown it out: hammer or spark!' },
+    },
+    facts: [
+      ['loud', 'Such a delicate tune. It needs total silence.', 'A hammer clang or a spark thunderclap shatters her song.'],
+      ['sleep', 'Your eyelids are getting heavy.', 'Hear the whole song and you nod off while she feeds.'],
+      ['soft', 'She does not seem to notice quiet things.', 'Blades, arrows, fire and frost are too quiet to stop the song.'],
+    ],
+    hit(b, c) {
+      if (b.m.move !== 'song') return;
+      if (c.t === 'hammer' || c.t === 'spark') { c.mult = 2.6; c.msg = c.t === 'hammer' ? 'CLANNNG! Her high note cracks!' : 'KRAKA-BOOM! Nobody can sing over that!'; b.cancel(1); b.learn('loud'); } else { c.msg = 'She sings on, undisturbed.'; b.learn('soft'); }
+    },
+    run(b) { b.say('Your eyes close... She leans in and bites.'); b.hurt(b.m.atk * .8); b.heal(.08, 'She licks her lips.'); b.p.stone = 1; b.sleep = 1; b.learn('sleep'); },
+  },
   hydra: {
     name: 'Mirehydra', boss: 1, area: 1, hp: 209, atk: 12, res: { hammer: .35, bow: .35, fire: .4, frost: .4, spark: .6 }, init: { heads: 3 },
     look: 'Arguing with it is pointless: it outvotes you.',
