@@ -13,7 +13,7 @@ let W = 234, H = 500, SC = 5, time = 0, last = 0;
 function resize() {
   const cs = getComputedStyle(document.body), ih = innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), fw = Math.min(innerWidth, ih * .64), d = devicePixelRatio || 1;
   SC = Math.max(1, Math.round(fw * d / 232)); W = Math.floor(fw * d / SC); H = Math.floor(ih * d / SC);
-  if (H < 372 && SC > 1) { SC = Math.max(1, Math.floor(ih * d / 372)); W = Math.floor(fw * d / SC); H = Math.floor(ih * d / SC); }
+  if (H < 356 && SC > 1) { SC = Math.max(1, Math.floor(ih * d / 356)); W = Math.floor(fw * d / SC); H = Math.floor(ih * d / SC); }
   cv.width = W; cv.height = H; cv.style.width = W * SC / d + 'px'; cv.style.height = H * SC / d + 'px'; ctx.imageSmoothingEnabled = false; bgCache.clear();
 }
 
@@ -34,7 +34,7 @@ const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}`, () => 
 const prop = (n, v = 0) => memo(props, n + v, () => propCanvas(n, v));
 
 // ---------- saved state ----------
-const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, perks: [], muted: false, won: false, started: false });
+const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, seen: {}, perks: [], muted: false, won: false, started: false });
 let S = fresh();
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.lv) S = { ...fresh(), ...j }; } catch { /* no save, or storage blocked */ }
 setMuted(S.muted); setMusic(S.music !== false);
@@ -153,10 +153,25 @@ function drawMap() {
   for (const p of parts) { ctx.fillStyle = p.col; ctx.fillRect(p.x - c.x | 0, p.y - c.y | 0, 2, 2); }
   if (me.path.length) { const [x, y] = me.path[me.path.length - 1]; ctx.strokeStyle = C.gold; ctx.strokeRect(x * T - c.x + 4.5, y * T - c.y + 4.5, 15, 15); }
   hot(0, 0, W, H, null);
-  const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax);
+  drawMini(); const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax);
   text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, C.dim, { align: 'r' });
   const bw = (W - 8) / 3 | 0, by = H - 36; button(3, by, bw, 34, 'Journal', () => openJournal(), { icon: 'book' }); button(4 + bw, by, bw, 34, 'Drink x' + S.potions, () => { S.potions--; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .55)); sfx('heal'); save(); }, { icon: 'potion', off: !S.potions || S.hp >= s.max });
   const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Sound: ' + (S.muted ? 'off' : 'on'), () => { S.muted = !S.muted; setMuted(S.muted); save(); }], ['Music: ' + (S.music === false ? 'off' : 'on'), () => { S.music = S.music === false; setMusic(S.music); save(); }]]), { icon: 'seal' });
+}
+// Minimap: land you have walked near, the gate, camp and any beasts close enough to sense.
+let mini = null;
+function drawMini() {
+  const a = S.area, z = 2, w = MW * z, h = MH * z, x0 = W - w - 5, y0 = 36, key = a + '.', seen = S.seen[key] || (S.seen[key] = '0'.repeat(MH)), mx0 = Math.round(me.x), my0 = Math.round(me.y);
+  if (!mini || mini.area !== a || mini.at !== my0) { // rows are revealed as you walk north
+    let s = seen; for (let y = Math.max(0, my0 - 8); y <= Math.min(MH - 1, my0 + 8); y++) if (s[y] === '0') s = s.slice(0, y) + '1' + s.slice(y + 1); S.seen[key] = s;
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d');
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { q.fillStyle = s[y] === '0' ? '#1a1228' : map.path[y * MW + x] ? '#c8a870' : ['#5a7a4a', '#2c3a34', '#3a7aa8', '#8a8698'][solidAt(x, y)]; q.fillRect(x * z, y * z, z, z); }
+    mini = { area: a, at: my0, c };
+  }
+  ctx.fillStyle = C.ink; ctx.fillRect(x0 - 2, y0 - 2, w + 4, h + 4); ctx.fillStyle = C.line; ctx.fillRect(x0 - 1, y0 - 1, w + 2, h + 2); ctx.drawImage(mini.c, x0, y0);
+  const dot = (x, y, col, n = 2) => { ctx.fillStyle = col; ctx.fillRect(x0 + Math.round(x * z), y0 + Math.round(y * z), n, n); };
+  for (const e of map.ents) if (!e.gone) { if (e.type === 'gate') dot(e.x - .5, e.y - .5, (time * 2 | 0) % 2 || mastered(a) < NEED ? C.gold : '#ffffff', 4); else if (e.type === 'camp') dot(e.x, e.y, '#ff8a3c', 3); else if (e.type === 'mon' && !MON[e.mon].chest && Math.hypot(e.x - me.x, e.y - me.y) < 9) dot(e.x, e.y, e.gold ? C.gold : C.red); }
+  dot(me.x - .25, me.y - .25, '#ffffff', 3);
 }
 function pips(x, y, n, max) { for (let i = 0; i < max; i++) { ctx.fillStyle = C.ink; ctx.fillRect(x + i * 9, y, 8, 8); ctx.fillStyle = i < n ? C.blue : '#2a2444'; ctx.fillRect(x + 1 + i * 9, y + 1, 6, 6); if (i < n) { ctx.fillStyle = '#c8ecff'; ctx.fillRect(x + 2 + i * 9, y + 2, 2, 2); } } }
 
@@ -316,8 +331,10 @@ function drawBattle() {
   box(2, 2, W - 60, 24); text(ctx, (V.ent.gold ? 'Gilded ' : '') + d.name, 8, 6, V.ent.gold ? C.gold : C.txt); bar(8, 17, W - 74, 4, V.hp / B.m.max, V.hp / B.m.max < .3 ? C.red : C.green, '#2a1a2c'); if (page(B.id).done && !V.ent.gold) text(ctx, 'mastered', W - 66, 6, C.green, { align: 'r' });
   button(W - 56, 2, 26, 26, '', () => { if (V.ready) openJournal(B.id, 1); }, { icon: 'book' }); button(W - 29, 2, 27, 26, 'Run', () => { if (!V.ready) return; if (V.ent.type === 'arena') { ask('No running here', ['The arena gates are shut until the fight is over.']); return; } ask('Run away?', ['It will get one free hit in.'], [['Run', flee], ['Stay and fight']]); }, {});
   // message panel
-  const py = sh, mv = d.moves[B.m.move], known = page(B.id).tells[B.m.move]; box(0, py, W, 122); hot(0, 0, W, py + 46, () => { if (!V.ready) V.t = Math.min(V.t, .02); });
-  if (V.ready && !V.msg) { const s = B.m.stun > 0 || B.m.st.pile ? [stunText(), '', 1] : [mv.tell, known ? mv.means : Object.values(S.pages).reduce((n, p) => n + p.kills, 0) < 3 ? 'Not sure? Study it.' : 'What will it do?', known]; const L = wrap(s[0], W - 16); L.forEach((l, i) => text(ctx, l, 8, py + 6 + i * 10)); wrap(s[1], W - 16).forEach((l, i) => text(ctx, l, 8, py + 6 + (L.length + i) * 10, s[2] ? C.gold : '#7a6e90')); } else if (V.msg) tip(V.msg, 8, py + 6, W - 16, V.col);
+  const py = sh, mv = d.moves[B.m.move], known = page(B.id).tells[B.m.move]; let say = [];
+  if (V.ready && !V.msg) { const s = B.m.stun > 0 || B.m.st.pile ? [stunText(), '', 1] : [mv.tell, known ? mv.means : Object.values(S.pages).reduce((n, p) => n + p.kills, 0) < 3 ? 'Not sure? Study it.' : 'What will it do?', known]; say = [...wrap(s[0], W - 16).map(l => [l]), ...wrap(s[1], W - 16).map(l => [l, s[2] ? C.gold : '#7a6e90'])]; } else if (V.msg) say = wrap(V.msg, W - 16).map(l => [l, V.col]);
+  const top = py - Math.max(0, say.length - 3) * 10; box(0, top, W, H - top); hot(0, 0, W, py + 46, () => { if (!V.ready) V.t = Math.min(V.t, .02); }); // grows upward for long hints
+  say.forEach((l, i) => text(ctx, l[0], 8, top + 6 + i * 10, l[1]));
   if (V.ready && V.msg) hot(0, 0, W, py + 46, () => { V.msg = ''; });
   const by = py + 38; text(ctx, 'HP', 8, by - 1, C.red); bar(22, by, 64, 5, V.php / p.max, V.php / p.max < .3 ? '#ff3040' : C.red); text(ctx, `${V.php}/${p.max}`, 91, by - 1); pips(W - 6 - p.mpMax * 9, by - 1, V.mp, p.mpMax); if (p.poison && V.ready) text(ctx, 'poison', W - 10 - p.mpMax * 9, by - 1, C.green, { align: 'r' });
   const cols = ['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'], bw = (W - 4) / 5 | 0;
