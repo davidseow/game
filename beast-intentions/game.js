@@ -173,7 +173,7 @@ function drawJournal() {
   if (!J.id) {
     const all = IDS.filter(i => S.pages[i]?.done).length; text(ctx, 'Beast Journal', 8, 8, C.gold); text(ctx, `${all}/${IDS.length} mastered`, W - 8, 8, C.dim, { align: 'r' });
     const tw = (W - 4) / 5 | 0; AREAS.forEach((n, i) => button(2 + i * tw, 20, tw, 20, ['Meadow', 'Fen', 'Crypt', 'Peaks', 'Deep'][i], () => { J.tab = i; }, { gold: J.tab === i, off: i > S.open }));
-    const L = areaMons(J.tab, 1), rh = Math.min(66, (H - 44 - 30) / 5 | 0);
+    const L = areaMons(J.tab, 1), rh = Math.min(66, (H - 44 - 30) / L.length | 0);
     L.forEach((id, i) => {
       const y = 44 + i * rh, p = S.pages[id], seen = !!p; box(2, y, W - 4, rh - 2, p?.done ? '#2c3a2c' : C.panel, p?.done ? '#6a9a4a' : C.line); ctx.save(); ctx.beginPath(); ctx.rect(4, y + 2, 54, rh - 6); ctx.clip(); ctx.drawImage(monster(id, MON[id].chest ? 'open' : id === 'yeti' ? 'out' : 'idle', f, MON[id].init || {}, seen ? 's' : 'sd'), 6, y + rh - 50); ctx.restore();
       text(ctx, seen ? MON[id].name : '? ? ?', 64, y + 7, seen ? C.txt : C.dim); if (MON[id].boss) text(ctx, 'BOSS', W - 10, y + 7, C.red, { align: 'r' });
@@ -262,7 +262,7 @@ function endBattle() {
   } else { V.result = 1; if (B.over === 'fled') { if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; } ask('It got away', ['Along with whatever it took. Next time, do not let it run.'], [['Continue', () => { scene = 'map'; save(); }]]); } }
   save();
 }
-function stunText() { const p = B.pose; return B.m.st.pile ? 'A heap of bones. The eyes still glow.' : { frozen: 'It is frozen in place.', stone: 'It is a statue, for now.', belly: 'It lies belly up, legs waving.', tongue: 'Its tongue hangs out, undefended.', solid: 'It is solid! Strike!', flat: 'It is a helpless puddle.' }[p] || 'It is stunned. Strike now!'; }
+function stunText() { const p = B.pose; return B.m.st.pile ? 'A heap of bones. The eyes still glow.' : { frozen: 'It is frozen in place.', stone: 'It is a statue, for now.', belly: 'It lies belly up, legs waving.', tongue: 'Its tongue hangs out, undefended.', solid: 'It is solid! Strike!', flat: 'It is a helpless puddle.', live: 'It is flesh and blood. Strike!' }[p] || 'It is stunned. Strike now!'; }
 function drawBattle() {
   const a = MON[B.id].area, sh = H - 122, gy = gyOf(), f = (time * 5 | 0) % 4, d = MON[B.id], p = B.p;
   const jx = V.shake ? (Math.random() - .5) * V.shake * 16 | 0 : 0, jy = V.shake ? (Math.random() - .5) * V.shake * 12 | 0 : 0;
@@ -275,7 +275,7 @@ function drawBattle() {
       const k = 1 - V.die / DIE; for (let r = 0; r < 132; r += 2) { const q = clamp(k * 2.1 - r / 132 + (hash(r, 5) - .5) * .25, 0, 1); if (q < 1) { ctx.globalAlpha = 1 - q; ctx.drawImage(img, 0, r, 144, 2, Math.round(x + (hash(r, 9) - .5) * q * 46), gy - 122 + r - q * 12 | 0, 144, 2); } } ctx.globalAlpha = 1;
     } else ctx.drawImage(img, Math.round(x), gy - 124 + 2); }
   const hx = -slide + (V.hero === 'slash' || V.hero === 'smash' ? 40 : V.hero === 'dodge' ? -4 : V.hero === 'hurt' ? -5 : 0), hy = gy + 16; ctx.fillStyle = 'rgba(14,6,22,.42)'; ctx.fillRect(hx + 18 | 0, hy - 3, 42, 5);
-  if (!(V.hflash && (V.hflash * 30 | 0) % 2)) ctx.drawImage(heroSpr(V.hero, f, B.act_ === 'stone' && !V.ready), Math.round(hx), hy - 74);
+  if (!(V.hflash && (V.hflash * 30 | 0) % 2)) ctx.drawImage(heroSpr(V.hero, f, B.act_ === 'stone' && !B.sleep && !V.ready), Math.round(hx), hy - 74);
   if (V.shot) { const t = Math.min(1, V.shot.t / .26), k = V.shot.k, X = 66 + (mx() - 66) * t, Y = hy - 46 + (gy - 60 - hy + 46) * t - Math.sin(t * PI) * 10; if (k === 'bow') { ctx.fillStyle = '#f0e0b0'; ctx.fillRect(X - 14 | 0, Y | 0, 14, 2); ctx.fillStyle = '#c8d8e8'; ctx.fillRect(X | 0, Y - 1 | 0, 4, 4); } else if (k === 'spark') { let yy = Y; for (let i = 0; i < X - 66; i += 4) { const n = hy - 46 + (gy - 60 - hy + 46) * (i / (mx() - 66)) + (Math.random() - .5) * 14; ctx.fillStyle = i & 4 ? '#ffffff' : '#fff06a'; ctx.fillRect(66 + i, Math.min(yy, n) | 0, 3, Math.abs(yy - n) + 2 | 0); yy = n; } } else ctx.drawImage(icons[k], X - 12 | 0, Y - 12 | 0); if (Math.random() < .7) V.sparks.push({ x: X, y: Y, vx: -20, vy: -10, t: .3, col: COLS[k], s: 2 }); }
   for (const s of V.sparks) { ctx.fillStyle = s.col; ctx.fillRect(s.x | 0, s.y | 0, s.s, s.s); }
   V.nums.forEach((n, i) => text(ctx, n.s, clamp(n.x, 30, W - 34), n.y - Math.min(n.t * 60, 22) , n.col, { align: 'c', z: n.z }));

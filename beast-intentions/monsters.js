@@ -608,7 +608,7 @@ export class Battle {
     if (p.hp <= 0) return this.finish('lost');
     if (m.hp <= 0 && !(def.zero && def.zero(this))) return this.finish('won');
     this.foe(wasStun);
-    while (p.stone && !this.over && p.hp > 0) { p.stone = 0; this.act_ = 'stone'; this.attacked = false; this.cut = 0; this.say('You are stone. You can only watch.'); this.foe(false); }
+    while (p.stone && !this.over && p.hp > 0) { p.stone = 0; this.act_ = 'stone'; this.attacked = false; this.cut = 0; this.say(this.sleep ? 'You are fast asleep.' : 'You are stone. You can only watch.'); this.foe(false); this.sleep = 0; }
     if (this.over) return this.finish(this.over);
     if (p.hp <= 0) return this.finish('lost');
     if (m.hp <= 0) return this.finish('won');

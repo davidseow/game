@@ -29,7 +29,7 @@ export function makeMap(area) {
     for (let i = 0; i < 2; i++) place({ type: 'sign', id: i, fix: 1 }, (X, Y) => !path[at(X, Y)] && D4.some(([a, b]) => path[at(X + a, Y + b)]), 6);
     const sp = IDS.filter(id => MON[id].area === area && !MON[id].boss);
     for (let n = 0; n < 2; n++) for (const id of sp) place({ type: 'mon', mon: id, id: id + n, fix: MON[id].chest ? 1 : 0 }, (X, Y) => !MON[id].chest || !path[at(X, Y)], 3);
-    if (ents.length !== 16) continue;
+    if (ents.length !== 8 + sp.length * 2) continue;
     return { area, cell, path, ents };
   }
 }
