@@ -3,7 +3,7 @@ import { MON, IDS, Battle, stats, newPage, TOOLS } from './monsters.js';
 const N = +process.argv[2] || 60, LV = [[1, 3], [4, 6], [7, 8], [9, 11], [12, 14]];
 const kit = a => ['blade', 'hammer', 'bow', 'fire', ...(a > 0 ? ['frost'] : []), ...(a > 1 ? ['spark'] : [])];
 const mk = (id, lv) => { const a = MON[id].area, s = stats(lv, { mail: a >> 1, edge: a >> 1, vial: a > 2 ? 2 : 0 }); return new Battle({ ...s, hp: s.max, mp: s.mpMax, tools: kit(a), potions: 2, gold: 50 }, id, newPage()); };
-const copy = b => { const c = Object.create(Battle.prototype); Object.assign(c, b, { p: structuredClone(b.p), m: structuredClone(b.m), stolen: { ...b.stolen }, ev: [], sim: 1, page: b.page }); return c; };
+const copy = b => { const c = Object.create(Battle.prototype); Object.assign(c, b, { p: structuredClone(b.p), m: structuredClone(b.m), stolen: { ...b.stolen }, used: {}, ev: [], sim: 1, page: b.page }); return c; };
 const val = b => b.over === 'won' ? 5 - .1 * b.turns + b.p.hp / b.p.max : b.over === 'fled' ? -.5 : b.p.hp <= 0 ? -5 : b.p.hp / b.p.max - 1.5 * b.m.hp / b.m.max + .03 * b.p.mp + .15 * b.p.potions + (b.m.stun > 0 ? .1 : 0);
 const acts = b => [...Object.keys(TOOLS), 'guard', 'dodge', ...(b.p.hp < b.p.max * .5 ? ['potion'] : [])].filter(a => b.can(a));
 const look = (b, d) => { if (b.over || !d) return val(b); let best = -9; for (const a of acts(b)) { const c = copy(b); c.act(a); best = Math.max(best, look(c, d - 1)); } return best; };

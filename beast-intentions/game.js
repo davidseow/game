@@ -2,6 +2,7 @@ import { G, text, textWidth, wrap, clamp, hash, px, gild } from './pixel.js';
 import { ART } from './art-monsters.js';
 import { hero, chibi, propCanvas, gate, iconCanvas, ICONS, ground, backdrop, themeProps, themeFx } from './art-world.js';
 import { MON, IDS, AREAS, TOOLS, Battle, newPage, stats, xpFor } from './monsters.js';
+import { newBounty, RULES } from './bounty.js';
 import { makeMap, flood, MW, MH, CAMP, GATE } from './map.js';
 import { sfx, wake, setMuted } from './sound.js';
 import { tick as music, setMusic } from './music.js';
@@ -161,6 +162,9 @@ function drawCamp() {
   const cost = { potion: 12 + a * 6, edge: 45 + S.up.edge * 45, mail: 40 + S.up.mail * 40, vial: 60 + S.up.vial * 60 };
   const rows = [['fire', 'Rest: heal up, beasts return', 0, () => { rest(); sfx('heal'); }], ['potion', `Potion (have ${S.potions})`, cost.potion, () => S.potions++], ['edge', 'Whetstone: hit harder', cost.edge, () => S.up.edge++], ['mail', 'Mail: +14 health', cost.mail, () => { S.up.mail++; S.hp += 14; }], ['vial', 'Vial: +1 mana', cost.vial, () => { S.up.vial++; S.mp++; }]];
   rows.forEach(([ic, l, g, fn], i) => { button(8, y0 + 20 + i * (rh + 1), W - 16, rh, l, () => { if (g) { S.gold -= g; sfx('buy'); } fn(); save(); }, { icon: ic, row: 1, off: g > S.gold }); if (g) text(ctx, g, W - 14, y0 + 30 + i * (rh + 1), g > S.gold ? '#6a5e7c' : C.gold, { align: 'r' }); });
+  if (!S.bounty) S.bounty = newBounty(S.pages);
+  const bn = S.bounty, by = y0 + 22 + 5 * (rh + 1) + 27;
+  if (by + 24 <= H - 3) button(8, by, W - 16, 24, bn ? `Bounty: ${MON[bn.mon].name}, ${bn.gold} gold` : 'Bounties: beat a beast first', () => ask('Guild bounty', [{ t: `Beat ${MON[bn.mon].name} ${RULES[bn.rule].t}.` }, { icon: 'coin', t: `${bn.gold} gold and bonus XP` }, { t: `Found in ${AREAS[MON[bn.mon].area]}. Claimed so far: ${S.bounties || 0}`, col: C.dim }], [['I will do it', null, { gold: 1 }], ['Offer me another', () => { S.bounty = newBounty(S.pages, bn.mon) || bn; save(); }]], { mon: bn.mon }), { off: !bn });
   const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
 }
 
@@ -200,6 +204,7 @@ function startBattle(id, ent) {
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   scene = 'battle'; sfx('start'); save();
   if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (gold) { V.msg = 'A gilded beast! Tougher and meaner, but it pays triple gold.'; V.col = C.gold; } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
+  if (S.bounty?.mon === id && !V.msg) { V.msg = `Bounty: win ${RULES[S.bounty.rule].t}.`; V.col = C.gold; }
 }
 const COLS = { blade: '#e8f4ff', hammer: '#e0c090', bow: '#f0e0b0', fire: '#ff8a2c', frost: '#9ae0ff', spark: '#fff06a', poison: '#a8e04a' };
 const mx = () => W - 150 + 66, gyOf = () => Math.round((H - 122) * .84);
@@ -250,6 +255,7 @@ function endBattle() {
     const pg = page(id), firstM = pg.done && !pg.paid, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][a], 1.35)), xp = Math.round(base * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1)), gold = Math.round((V.ent.gold ? 3 : 1) * (9 + a * 7) * (d.rich || 1) * (d.boss ? 5 : 1)); if (firstM) pg.paid = 1;
     S.xp += xp; S.gold += gold; S.mp = Math.min(st().mpMax, S.mp + 2); lines.push({ icon: 'coin', t: `+${gold} gold   +${xp} XP` });
     if (firstM) lines.push({ icon: 'seal', t: `${d.name} mastered! Bonus XP.`, col: C.green }); else if (!pg.done) lines.push({ icon: 'study', t: 'You won, but its secret is still unproven. Check your journal.', col: C.gold });
+    const bn = S.bounty; if (bn && bn.mon === id && RULES[bn.rule].ok({ turns: B.turns, lost: B.lost, max: B.p.max, used: B.used })) { S.gold += bn.gold; S.xp += base; S.bounties = (S.bounties || 0) + 1; S.bounty = newBounty(S.pages, id); lines.push({ icon: 'book', t: `Bounty claimed! +${bn.gold} gold`, col: C.gold }); } else if (bn && bn.mon === id) lines.push({ icon: 'book', t: `No bounty: beat it ${RULES[bn.rule].t}.`, col: C.dim });
     while (S.xp >= xpFor(S.lv)) { S.xp -= xpFor(S.lv); S.lv++; const s = st(); S.hp = s.max; S.mp = s.mpMax; lines.push({ icon: 'edge', t: `Level ${S.lv}! Stronger, and fully healed.`, col: C.gold }); }
     if (d.boss && !S.bosses[a]) { S.bosses[a] = 1; S.open = Math.max(S.open, Math.min(4, a + 1)); if (a === 0) { S.tools.push('frost'); lines.push({ icon: 'frost', t: 'You learn FROST magic!', col: C.blue }); } if (a === 1) { S.tools.push('spark'); lines.push({ icon: 'spark', t: 'You learn SPARK magic!', col: C.gold }); } if (a === 2) { S.up.vial++; S.mp++; lines.push({ icon: 'vial', t: 'Blood-red vial: +1 max mana', col: C.blue }); } if (a === 3) { S.up.edge++; lines.push({ icon: 'edge', t: 'Mirror steel: you hit harder', col: C.txt }); } if (a < 4) lines.push({ icon: 'book', t: `The way to ${AREAS[a + 1]} is open.` }); }
     V.hp = 0; sfx('win'); const end = id === 'dragon';

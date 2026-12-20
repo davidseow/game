@@ -662,7 +662,7 @@ export class Battle {
     const hp = Math.round(d.hp * tier.hp);
     this.m = { hp, max: hp, atk: d.atk * tier.atk, st: clone(d.init || {}), move: d.opener || 'idle', stun: 0, exp: 1, spose: 0, off: 0 };
     if (!d.moves[this.m.move]) this.m.move = Object.keys(d.moves)[0];
-    this.over = null; this.ev = []; this.stolen = { gold: 0, potions: 0 }; this.turns = 0;
+    this.over = null; this.ev = []; this.used = {}; this.lost = 0; this.stolen = { gold: 0, potions: 0 }; this.turns = 0;
   }
   get pose() {
     const own = this.def.pose && this.def.pose(this);
@@ -678,7 +678,7 @@ export class Battle {
     this.page.facts[key] = 2;
     this.push('learn', { text: this.def.facts.find(f => f[0] === key)[2] });
   }
-  hurt(n) { n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); this.p.hp = Math.max(0, this.p.hp - n); this.push('phit', { n }); }
+  hurt(n) { n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); this.p.hp = Math.max(0, this.p.hp - n); this.lost += n; this.push('phit', { n }); }
   heal(f, text) { const n = Math.min(this.m.max - this.m.hp, Math.round(this.m.max * f)); if (n <= 0) return; this.m.hp += n; this.push('mheal', { n, text }); }
   sear(f, text) { const n = Math.round(this.m.max * f); this.m.hp = Math.max(0, this.m.hp - n); this.push('mhit', { n, text, cls: 2, t: 'fire' }); }
   poison(n) { this.p.poison = Math.max(this.p.poison, n); }
@@ -696,7 +696,7 @@ export class Battle {
 
   /** Play one round. Returns the events to animate. */
   act(a) {
-    this.ev = []; this.act_ = a; this.attacked = !!TOOLS[a]; this.cut = 0; this.turns++;
+    this.ev = []; this.act_ = a; this.attacked = !!TOOLS[a]; this.cut = 0; this.turns++; this.used[a] = 1;
     const { p, m, def } = this, wasStun = m.stun > 0;
     this.push('act', { a });
     if (TOOLS[a]) this.attack(a, wasStun);
@@ -757,7 +757,7 @@ export class Battle {
       }
     }
     if (this.over || p.hp <= 0) return;
-    if (p.poison) { p.poison--; const n = Math.max(1, Math.round(p.max * .05)); p.hp = Math.max(0, p.hp - n); this.push('phit', { n, t: 'poison' }); }
+    if (p.poison) { p.poison--; const n = Math.max(1, Math.round(p.max * .05)); p.hp = Math.max(0, p.hp - n); this.lost += n; this.push('phit', { n, t: 'poison' }); }
     for (const k in p.locks) if (!--p.locks[k]) delete p.locks[k];
     if (def.end && m.hp > 0) def.end(this);
     if (m.hp <= 0 || p.hp <= 0) return;
