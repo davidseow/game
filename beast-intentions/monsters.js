@@ -445,6 +445,33 @@ export const MON = {
     },
     next: () => 'stone',
   },
+  twins: {
+    name: 'Fib and Nib', area: 2, hp: 168, atk: 17.5, res: { blade: .4, hammer: .35, bow: .4, fire: .45, frost: .4, spark: .45 }, init: { right: 0 }, opener: 'jabN',
+    look: 'Two heads, one club, and no agreement.',
+    // Both heads call out the next blow and one of them lies. Only the liar's red ears give it away, so pose, not text, tells you which.
+    moves: {
+      jabN: { k: 'quick', d: 1.1, pose: 'nib', tell: 'Left: "Quick poke!" Right: "Big smash!"', means: 'One is lying. Whose ears are red?' },
+      jabF: { k: 'quick', d: 1.1, pose: 'fib', tell: 'Left: "Big smash!" Right: "Quick poke!"', means: 'One is lying. Whose ears are red?' },
+      slamN: { k: 'heavy', d: 1.9, pose: 'nib', tell: 'Left: "Big smash!" Right: "Quick poke!"', means: 'One is lying. Whose ears are red?' },
+      slamF: { k: 'heavy', d: 1.9, pose: 'fib', tell: 'Left: "Quick poke!" Right: "Big smash!"', means: 'One is lying. Whose ears are red?' },
+    },
+    facts: [
+      ['argue', 'When a plan goes wrong, each blames the other.', 'Stop two blows running and the heads fight each other instead.'],
+      ['ears', 'Do not listen to them. Look at them.', 'The liar has red ears. Trust the other head: poke, guard. Smash, dodge.'],
+      ['bonk', 'Two big heads, very close together.', 'A hammer knocks the heads together, and they forget their turn.'],
+    ],
+    hit(b, c) { const s = b.m.st; if (c.t === 'hammer' && !s.sore) { s.sore = 5; c.mult = 1; c.msg = 'BONK! The heads crack together.'; b.cancel(0); b.learn('bonk'); } },
+    foiled(b) {
+      const s = b.m.st; b.learn('ears');
+      if (++s.right < 2) { b.say('"You TOLD him!" The heads glare at each other.'); return; }
+      s.right = 0; b.expose(2.4, 2, '"Your fault!" "No, YOURS!" They start a fist fight.', 'brawl'); b.learn('argue');
+    },
+    guarded(b) { this.foiled(b); },
+    dodged(b) { this.foiled(b); },
+    landed(b) { b.m.st.right = 0; },
+    end(b) { if (b.m.st.sore) b.m.st.sore--; },
+    next: (b, r) => ['jabN', 'jabF', 'slamN', 'slamF'][r * 4 | 0],
+  },
   baron: {
     name: 'Baron Von Vein', boss: 1, area: 2, hp: 270, atk: 16, res: { blade: .5, hammer: .45, bow: .4, fire: .5, frost: .5, spark: .5 },
     look: 'Excellent host. You are the canape.',

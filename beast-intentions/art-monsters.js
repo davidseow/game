@@ -486,6 +486,28 @@ export const ART = {
     if (pose === 'live') stars(g, 52, 0, f);
   },
 
+  twins(g, { pose, f, b }) {
+    const S = ramp('#7d8fb0'), S2 = ramp('#a3a0c4'), C = ramp('#7c3f52'), H = ramp('#d8b048'), up = pose !== 'idle' && pose !== 'brawl', wart = { t: tex.wart(.9) };
+    // one body in a patched tunic
+    g.l([[78, 82, 13], [84, 94, 10], [82, 101, 8]], S, wart).e(78, 102, 12, 4, S).l([[50, 82, 13], [46, 94, 10], [46, 101, 8]], S, wart).e(41, 102, 12, 4, S);
+    const club = (x0, y0, x1, y1) => { g.l([[x0, y0, 3], [(x0 + x1) / 2, (y0 + y1) / 2, 5.5], [x1, y1, 9]], WOOD, { t: tex.fold(1.2, .5, .25) }); each([0, 1.5, 3, 4.5], t => g.k(x1 + Math.cos(t) * 7, y1 + Math.sin(t) * 7, t, 5, 2, STEEL)); };
+    if (up) { club(106, 50 + b, 92, 10 + b); g.l([[88, 62, 9], [106, 66, 7.5], [106, 50 + b, 7]], S, wart); } else if (pose === 'idle') { club(104, 92, 112, 62); g.l([[88, 62, 9], [102, 76, 7.5], [104, 90, 7]], S, wart); }
+    g.e(64, 70 + b, 30, 25, C, { t: tex.fold(.2, .5, .14) }).p([[36, 78], [92, 78], [95, 94], [84, 90], [74, 96], [62, 90], [52, 96], [42, 90], [33, 94]], C, { t: tex.fold(0, .6, .16), j: 1 });
+    g.p([[48, 68], [60, 66], [62, 78], [50, 80]], ramp('#5a7a5c'), { bev: 1 }).ln(47, 71, 50, 70, '#e8dfc0').ln(61, 74, 64, 73, '#e8dfc0').ln(54, 65, 55, 69, '#e8dfc0'); g.l([[36, 80, 2.6], [64, 84, 2.6], [92, 80, 2.6]], ramp('#5a3a28')).e(62, 84, 4, 4, GOLD);
+    /** One head. liar: red ears and a bead of sweat; wild: mid-quarrel. */
+    const head = (x, y, skin, liar, wild, who) => {
+      const E = liar ? ramp('#e8303c') : skin, t = liar ? 1 + (f & 1) : 0; g.l([[x + (who ? -6 : 6), y + 24, 8], [x, y + 8, 8]], skin, wart);
+      each([-1, 1], d => g.p([[x + d * 13, y - 5], [x + d * (27 + t), y - 13 - t], [x + d * 24, y + 1], [x + d * 13, y + 5]], E, { bev: 1.6 }));
+      if (liar) each([-1, 1], d => g.glow(x + d * 22, y - 5, 9, '#ff5a4a', .6));
+      g.e(x, y, 16, 15, skin, wart).e(x - 3, y + 9, 12, 7.5, skin, { t: tex.wart(.7, .2) });
+      if (who) g.p([[x - 11, y - 10], [x + 11, y - 12], [x + 8, y - 22], [x - 6, y - 21]], ramp('#4a3a6a'), { bev: 1.4 }).l([[x - 14, y - 10, 2], [x + 14, y - 12, 2]], ramp('#4a3a6a')); else each([-9, -3, 3, 9], (d, i) => g.l([[x + d, y - 12, 3], [x + d * 1.5, y - 21 - (i & 1) * 3, .8]], H, { t: tex.shag(.5) }));
+      if (wild) { each([-7, 4], d => g.eye(x + d, y - 2, 3.4, '#ffffff', { brow: 2 })); g.e(x - 3, y + 9, 7, 4.4, MOUTH, { deco: 1 }); g.teeth(x - 8, y + 6, x + 3, y + 6, 4, 3); } else { each([-7, 4], d => g.eye(x + d, y - 2, 3, '#ffe878', liar ? { look: d < 0 ? .5 : .5, ly: -.4 } : {})); if (liar) g.l([[x - 8, y + 8, 1.1], [x - 2, y + 10, 1.1], [x + 4, y + 6, 1.1]], DARK, { deco: 1 }); else g.e(x - 3, y + 9, 6, 3 + (f & 1), MOUTH, { deco: 1 }); }
+      g.e(x - 5, y + 3, 3.4, 2.8, skin); g.k(x - 8, y + 12, -PI / 2, 5, 1.6, BONE); if (liar) g.l([[x + 9, y - 13 + f, .6], [x + 10, y - 9 + f, 1.8]], ramp('#8ad8ff'));
+    };
+    if (pose === 'brawl') { const w = (f & 1) * 5; head(84 - w, 36, S2, 0, 1, 1); head(42 + w, 36, S, 0, 1, 0); g.l([[40, 64, 8], [30, 50, 7], [50 + w, 20, 6.5]], S, wart).l([[88, 64, 8], [100, 48, 7], [80 - w, 24, 6.5]], S, wart); stars(g, 64, 8, f); g.e(64, 30, 5, 5, flat('#fff4b0'), { deco: 1 }); return; }
+    head(86, 36 + b, S2, pose === 'nib', 0, 1); head(42, 38 - b, S, pose === 'fib', 0, 0);
+    if (up) g.l([[40, 64, 8.5], [24, 70, 7.5], [24, 56, 6.5]], S, wart).l([[24, 52, 3], [22, 43, 2]], S); else g.l([[40, 64, 8.5], [28, 76, 7.5], [32, 88, 6.5]], S, wart);
+  },
   baron(g, { pose, f, b }) {
     if (pose === 'mist') {
       for (let i = 0; i < 9; i++) { const x = 60 + Math.sin(i * 2.1 + f * .5) * 36, y = 26 + i * 8; g.glow(x, y, 26, i & 1 ? '#8a3a5a' : '#b890b8', .8).glow(120 - x, y + 5, 18, '#d8c8e0', .5); }
