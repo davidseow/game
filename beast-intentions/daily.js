@@ -16,7 +16,7 @@ export function dailyHunt(day, open) {
   const r = rng([...day].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) | 0, 7)); for (let i = 0; i < 3; i++) r();
   const ids = IDS.filter(i => MON[i].area <= open && !MON[i].boss && !MON[i].moon && i !== 'snatchkin'), ks = Object.keys(TWISTS);
   const mon = ids[r() * ids.length | 0], twist = ks[r() * ks.length | 0];
-  return { mon, twist: mon === 'twins' && twist === 'fog' ? 'giant' : twist }; // fog hides words, and this beast cannot be read without them
+  return { mon, twist: ['twins', 'simon'].includes(mon) && twist === 'fog' ? 'giant' : twist }; // fog hides words, and these beasts cannot be read without them
 }
 /** Bring the saved record up to date: a new day clears `won`, and a missed day ends the streak. */
 export function dailyRecord(rec, open, day = dayKey()) {

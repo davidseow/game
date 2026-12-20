@@ -759,6 +759,26 @@ export const ART = {
     if (st.jam) g.dots(64, 50, 70, 60, 24, f, ['#fff06a', '#ffffff']);
   },
 
+  simon(g, { pose, f, b }) {
+    const R = ramp('#d8483a'), L = ramp('#f0a04a'), K = ramp('#3a2440'), P = ramp('#f2e6c4'), sulk = pose === 'sulk', trick = pose === 'trick', y = sulk ? 12 : b;
+    // wings and a forked tail
+    each([-1, 1], d => { const x = 64 + d * 16, t = sulk ? 16 : (f & 1) * 5; g.p([[x, 62 + y], [x + d * 34, 34 + t + y], [x + d * 40, 52 + t + y], [x + d * 29, 54 + t + y], [x + d * 27, 68 + t + y], [x + d * 16, 64 + y], [x + d * 6, 76 + y]], K, { t: tex.fold(.5, .6, .14), bev: 1.4 }); });
+    g.l([[76, 90, 4], [94, 98, 3], [106, 88 + (f & 2), 2.4], [102, 76 + (f & 2), 2]], R).p([[102, 62 + (f & 2)], [110, 76 + (f & 2)], [102, 73 + (f & 2)], [94, 76 + (f & 2)]], K, { bev: 1.2 });
+    // hooves, round belly, black waistcoat
+    each([50, 76], x => g.l([[x, 86, 8], [x - 1, 96, 6]], R).e(x - 3, 101, 8, 4, K)); g.e(63, 76 + y * .6, 22, 20, R, { t: tex.wart(.6, .2) }).e(59, 79 + y * .6, 13, 14, L);
+    g.p([[42, 64 + y * .6], [54, 60 + y * .6], [50, 92], [42, 84]], K, { bev: 1.4 }).p([[84, 64 + y * .6], [70, 60 + y * .6], [75, 92], [84, 84]], K, { bev: 1.4 }); each([72, 79], q => g.e(50, q + y * .4, 1.6, 1.6, GOLD));
+    // head: horns, pointed ears, a referee's face
+    const hy = 42 + y; each([-1, 1], d => g.p([[60 + d * 17, hy - 2], [60 + d * 35, hy - 10 + (sulk ? 16 : 0)], [60 + d * 18, hy + 9]], R, { bev: 1.6 }).l([[60 + d * 11, hy - 14, 4.4], [60 + d * 19, hy - 25, 3.2], [60 + d * 14, hy - 35, .7]], K));
+    g.e(60, hy, 21, 19, R, { t: tex.wart(.6, .2) }).e(55, hy + 10, 13, 8, L, { t: tex.wart(.5, .15) });
+    if (sulk) { each([47, 63], x => g.eye(x, hy - 2, 4.6, '#fff0a0', { ly: .5, look: 0 }).l([[x - 5, hy - 8, 1.6], [x + 5, hy - 6, 1.6]], R)); g.l([[48, hy + 13, 1.2], [54, hy + 10, 1.2], [61, hy + 13, 1.2]], DARK, { deco: 1 }); g.l([[69, hy + 2, 1], [70, hy + 8, 2.2]], ramp('#8ad8ff')); } else {
+      each([47, 63], (x, i) => g.eye(x, hy - 2, trick && i ? 3 : 5, '#fff0a0', { slit: 1, shut: trick && i, lid: '#7a2420', brow: 1.5 }));
+      g.e(54, hy + 11, 8, trick ? 3 : 4.4 + (f & 1), MOUTH, { deco: 1 }).teeth(47, hy + 9, 62, hy + 9, 5, 3); }
+    // the rule book, and a finger in the air
+    const bx = sulk ? 34 : 88, by = sulk ? 98 : 78; g.p([[bx - 13, by - 11], [bx, by - 8], [bx + 13, by - 11], [bx + 13, by + 7], [bx, by + 11], [bx - 13, by + 7]], ramp('#5a3a8a'), { bev: 1.2 }).p([[bx - 11, by - 12], [bx, by - 9], [bx, by + 7], [bx - 11, by + 4]], P, { bev: 1 }).p([[bx, by - 9], [bx + 11, by - 12], [bx + 11, by + 4], [bx, by + 7]], P, { bev: 1 }); each([-6, -2], d => g.ln(bx - 9, by + d, bx - 3, by + d + 2, '#8a5a4a').ln(bx + 3, by + d + 2, bx + 9, by + d, '#8a5a4a'));
+    if (sulk) { g.l([[44, 72, 6], [36, 84, 5], [42, 94, 4.4]], R).l([[82, 72, 6], [90, 84, 5], [84, 94, 4.4]], R); return; }
+    g.l([[80, 66 + b, 6], [96, 72, 5], [90, 80, 4.6]], R);
+    if (trick) g.l([[46, 68 + b, 6], [32, 74, 5], [38, 62, 4.4]], R).l([[38, 60, 1.8], [44, 54, 1.6]], R); else { g.l([[46, 68 + b, 6], [28, 60, 5], [23, 44, 4.6]], R).l([[23, 42, 2.2], [22, 30, 1.8]], R).k(22, 31, -PI / 2, 6, 1.6, CLAW); g.glow(22, 26, 10, '#ffd040', .7); }
+  },
   grudge(g, { pose, f, b, st }) {
     const k = Math.min(3, st.grudge || 0), S = ramp(['#8a3a34', '#a8402c', '#cc4a24', '#f0641c'][k]), D = ramp('#4a2028'), G2 = ramp('#e8c25a'), T = tex.rock(1, .35), y = b, burst = pose === 'unleash', sw = 1 + k * .05;
     if (k) g.glow(62, 56, 38 + k * 9, '#ff8a2c', .2 + k * .12);

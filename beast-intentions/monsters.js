@@ -733,6 +733,32 @@ export const MON = {
     end(b) { const s = b.m.st; if (s.jam) s.jam--; },
     next(b) { const s = b.m.st; s.beat = (s.beat + 1) % 4; if (s.beat === 0) b.learn('beat'); return ['wind', 'jab', 'slam', 'vent'][s.beat]; },
   },
+  simon: {
+    name: 'Simon', area: 4, hp: 270, atk: 21, res: { blade: .3, hammer: .3, bow: .3, fire: .12, frost: .35, spark: .3 }, opener: 'yesGuard',
+    look: 'A small imp with a large rule book.',
+    // "Simon says" must be obeyed. An order without it must not be.
+    moves: {
+      yesGuard: { k: 'own', pose: 'order', want: 'guard', tell: '"Simon says: shield up!"', means: 'He said Simon says. Do it: Guard!' },
+      yesDodge: { k: 'own', pose: 'order', want: 'dodge', tell: '"Simon says: roll over!"', means: 'He said Simon says. Do it: Dodge!' },
+      yesStudy: { k: 'own', pose: 'order', want: 'study', tell: '"Simon says: look at me!"', means: 'He said Simon says. Do it: Study!' },
+      noGuard: { k: 'own', pose: 'trick', trap: 'guard', tell: '"Shield up! Quickly!"', means: 'He did not say Simon says. Hit him!' },
+      noDodge: { k: 'own', pose: 'trick', trap: 'dodge', tell: '"Roll over! Go on!"', means: 'He did not say Simon says. Hit him!' },
+      noStudy: { k: 'own', pose: 'trick', trap: 'study', tell: '"Look at me! Look!"', means: 'He did not say Simon says. Hit him!' },
+    },
+    facts: [
+      ['obey', 'Listen to exactly how he gives an order.', 'Do what Simon says, and the rules leave him wide open.'],
+      ['trick', 'Sometimes two little words are missing.', 'No "Simon says"? Attack him instead, and he loses his turn.'],
+      ['cheat', 'He is a very sore loser.', 'Get it wrong and the rule book bursts into flames, at you.'],
+    ],
+    run(b, id) {
+      const mv = this.moves[id], a = b.act_;
+      if (mv.want && a === mv.want) { b.expose(2.7, 1, 'You did it! "No fair!" He has to stand still.', 'sulk'); b.learn('obey'); return; }
+      if (mv.trap && b.attacked) { b.say('"I never said Simon says! ...Oh. Well done."'); b.read(); b.learn('trick'); return; }
+      if (mv.trap && a !== mv.trap) { b.say('"Hmph. You were listening."'); return; }
+      b.say(mv.trap ? '"I did not say SIMON SAYS!"' : '"Simon SAID! You are out!"'); b.hurt(b.m.atk * 1.7); b.learn('cheat');
+    },
+    next: (b, r) => { const k = ['yesGuard', 'yesDodge', 'yesStudy', 'noGuard', 'noDodge', 'noStudy'].filter(k => k !== b.m.move); return k[r * k.length | 0]; },
+  },
   grudge: {
     name: 'Grudgemaw', area: 4, hp: 235, atk: 19, res: { blade: .6, hammer: .6, bow: .55, fire: .4, frost: .6, spark: .6 }, opener: 'punch',
     look: 'Remembers every insult since the dawn of fire.',
