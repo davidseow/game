@@ -723,8 +723,9 @@ export class Battle {
     const d = MON[id];
     this.id = id; this.def = d; this.p = p; this.page = page; this.rnd = rnd;
     p.locks = {}; p.poison = 0; p.stone = 0; p.shell = 0; this.perks = p.perks || []; p.focus = this.perks.includes('first') ? 1.5 : 0;
-    const hp = Math.round(d.hp * tier.hp);
-    this.m = { hp, max: hp, atk: d.atk * tier.atk, st: clone(d.init || {}), move: d.opener || 'idle', stun: 0, exp: 1, spose: 0, off: 0 };
+    this.trait = tier.trait; this.plates = this.trait === 'armoured' ? 3 : 0; const lazy = this.trait === 'drowsy';
+    const hp = Math.round(d.hp * tier.hp * (lazy ? 1.4 : 1));
+    this.m = { hp, max: hp, atk: d.atk * tier.atk * (lazy ? .75 : 1), st: clone(d.init || {}), move: d.opener || 'idle', stun: 0, exp: 1, spose: 0, off: 0 };
     if (!d.moves[this.m.move]) this.m.move = Object.keys(d.moves)[0];
     this.over = null; this.ev = []; this.used = {}; this.lost = 0; this.stolen = { gold: 0, potions: 0 }; this.turns = 0;
   }
@@ -743,8 +744,9 @@ export class Battle {
     this.push('learn', { text: this.def.facts.find(f => f[0] === key)[2] });
   }
   worn(id) { return this.perks.includes('c_' + id); }
-  hurt(n) { if (this.worn('bristleback') && this.def.moves[this.m.move].k === 'heavy') n *= .75; if (this.worn('yeti') && this.def.boss) n *= .85; if (this.p.shell) { this.p.shell--; n *= .3; }
-    n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); if (this.act_ === 'study' && this.perks.includes('scholar')) n = Math.ceil(n / 2); const save = n >= this.p.hp && this.p.hp > 0 && !this.winded && this.perks.includes('wind'); if (save) { this.winded = 1; n = this.p.hp - 1; } this.p.hp = Math.max(0, this.p.hp - n); this.lost += n; if (n > this.p.max * .12 && this.p.instinct) this.p.instinct--; this.push('phit', { n }); if (save) this.say('Second Wind! You refuse to fall.'); }
+  hurt(n) { if (this.trait === 'furious' && this.m.hp < this.m.max / 2) n *= 1.35; if (this.worn('bristleback') && this.def.moves[this.m.move].k === 'heavy') n *= .75; if (this.worn('yeti') && this.def.boss) n *= .85; if (this.p.shell) { this.p.shell--; n *= .3; }
+    n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); if (this.act_ === 'study' && this.perks.includes('scholar')) n = Math.ceil(n / 2); const save = n >= this.p.hp && this.p.hp > 0 && !this.winded && this.perks.includes('wind'); if (save) { this.winded = 1; n = this.p.hp - 1; } this.p.hp = Math.max(0, this.p.hp - n); this.lost += n; if (n > this.p.max * .12 && this.p.instinct) this.p.instinct--; this.push('phit', { n }); if (save) this.say('Second Wind! You refuse to fall.');
+    if (n > this.p.max * .05 && !this.pricked) { if (this.trait === 'vampire') this.heal(n * .5 / this.m.max); if (this.trait === 'toxic') this.poison(2); } }
   heal(f, text) { const n = Math.min(this.m.max - this.m.hp, Math.round(this.m.max * f)); if (n <= 0) return; this.m.hp += n; this.push('mheal', { n, text }); }
   sear(f, text) { const n = Math.round(this.m.max * f); this.m.hp = Math.max(0, this.m.hp - n); this.push('mhit', { n, text, cls: 2, t: 'fire' }); }
   poison(n) { if (this.worn('sporeling')) return; this.p.poison = Math.max(this.p.poison, n); }
@@ -799,6 +801,7 @@ export class Battle {
     let n = Math.round(p.pow * T.base * c.mult * (.92 + this.rnd() * .16) * (p.focus || 1)); p.focus = 0;
     if ((t === 'fire' && this.worn('wisp')) || (t === 'frost' && this.worn('siren'))) n = Math.round(n * 1.25);
     if (this.worn('bones') && p.hp < p.max / 3) n = Math.round(n * 1.3);
+    if (this.plates && !c.kill && n > 0) { this.plates--; n = Math.round(n / 2); }
     if (c.mult > 0) n = Math.max(1, n);
     if (c.kill) n = m.hp;
     const cls = c.kill ? 3 : c.mult >= 1.6 ? 3 : c.mult >= .75 ? 2 : c.mult > 0 ? 1 : 0;
@@ -810,6 +813,7 @@ export class Battle {
     const caused = this.ev.splice(from);
     this.push('mhit', { n, t, cls, text: c.msg });
     if (this.ev.length) this.ev[this.ev.length - 1].s.php = php;
+    if (this.trait === 'thorny' && c.melee && n > 0 && m.hp > 0) { this.pricked = 1; this.hurt(m.atk * .3); this.pricked = 0; }
     if (this.reads) { this.reads = 0; this.read(); }
     for (const e of caused) { e.s.hp = m.hp; e.s.pose = this.pose; e.s.st = clone(m.st); this.ev.push(e); }
   }
