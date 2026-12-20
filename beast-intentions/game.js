@@ -16,6 +16,7 @@ import { TRAITS, randomTrait } from './traits.js';
 import { PALS, BONDS, heartsOf, treat } from './pals.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
 import { FISH, fishCanvas, fishIcon, fishSpots, cast, step as fishStep, price } from './fishing.js';
+import { MEALS, MEAL_FIGHTS, portions } from './meals.js';
 
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), KEY = 'beast-intentions.save', T = 24, PI = Math.PI;
 const C = { ink: '#140b1c', panel: '#241a34', hi: '#3c2e54', line: '#6a5688', txt: '#f4ead0', dim: '#a094b4', gold: '#ffc83c', red: '#e8485a', green: '#7ad858', blue: '#5ab0f0' };
@@ -197,7 +198,7 @@ function updateFish(dt) {
   if (ev === 'caught') {
     const d = FISH[F.id], r = (S.fish ||= {})[F.id], first = !r, best = first || F.cm > r.best, g = price(F.id, F.cm), s = st(), hp = Math.min(s.max - S.hp, Math.round(s.max * [.3, .5, 1][d.rare])); S.fish[F.id] = { n: (r?.n || 0) + 1, best: best ? F.cm : r.best }; S.killed[a + '.' + F.ent.id] = 1; F.ent.gone = 1; F.won = 1; const bonus = first ? 15 + a * 15 : 0; S.gold += bonus;
     track('fish_caught', { fish: F.id, cm: F.cm, kinds: Object.keys(S.fish).length }); save();
-    ask(`${d.n}!`, [{ t: d.t, col: C.dim }, { t: `${F.cm} cm${first ? '' : best ? '. Your biggest yet!' : `. Your best is ${r.best} cm.`}` }, ...(first ? [{ icon: 'coin', t: `New in your fish log: +${bonus} gold`, col: C.green }] : [])], [[`Sell it: ${g} gold`, () => { S.gold += g; sfx('buy'); back(); }, { gold: 1 }], ...(hp > 0 ? [[`Eat it: +${hp} health`, () => { S.hp += hp; sfx('heal'); back(); }]] : []), ['Let it go', () => { sfx('plop'); back(); }]], { pic: fishCanvas(F.id) });
+    ask(`${d.n}!`, [{ t: d.t, col: C.dim }, { t: `${F.cm} cm${first ? '' : best ? '. Your biggest yet!' : `. Your best is ${r.best} cm.`}` }, ...(first ? [{ icon: 'coin', t: `New in your fish log: +${bonus} gold`, col: C.green }] : [])], [[`Sell it: ${g} gold`, () => { S.gold += g; sfx('buy'); back(); }, { gold: 1 }], ...(hp > 0 ? [[`Eat it: +${hp} health`, () => { S.hp += hp; sfx('heal'); back(); }]] : []), [`Keep it to cook: ${portions(d.rare)} ${d.rare ? 'meals' : 'meal'}`, () => { const L = S.larder ||= [0, 0, 0, 0, 0]; L[a] += portions(d.rare); sfx('chest'); back(); if (!S.tips.cook) { S.tips.cook = 1; ask('In the bag', [{ icon: 'pot', t: 'Cook it at camp for a boost in your next few fights.' }]); } }]], { pic: fishCanvas(F.id) });
   }
 }
 /** A hard-edged line, to match the pixels. sag: how far the middle hangs. */
@@ -282,6 +283,7 @@ function drawMap() {
   hot(0, 0, W, H, null);
   drawMini(); const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax); for (let i = 0; i < INSTINCT; i++) for (let q = -3; q <= 3; q++) { const w = 3 - Math.abs(q); ctx.fillStyle = i < S.instinct ? q < 0 ? '#ffe68a' : C.gold : '#3a2e4c'; ctx.fillRect(48 + s.mpMax * 9 + i * 8 - w, 22 + q, w * 2 + 1, 1); }
   text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, S.won && S.nightmare ? C.red : C.dim, { align: 'r' });
+  if (S.meal) { box(2, 33, 36, 27); ctx.drawImage(icons.pot, 3, 34); text(ctx, S.meal.n, 29, 46, C.gold); hot(2, 33, 34, 26, () => { const m = MEALS[S.meal.k]; sfx('tap'); ask(m.n, [{ icon: 'pot', t: m.t }, { t: `${S.meal.n} more ${S.meal.n === 1 ? 'fight' : 'fights'}`, col: C.gold }]); }); }
   const bw = (W - 8) / 3 | 0, by = H - 36; button(3, by, bw, 34, 'Journal', () => openJournal(), { icon: 'book' }); button(4 + bw, by, bw, 34, 'Drink x' + S.potions, () => { S.potions--; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .55)); sfx('heal'); save(); }, { icon: 'potion', off: !S.potions || S.hp >= s.max });
   const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Weapon ranks', showRanks], ['Fish log', () => fishLog(S.area)], ['Feats', () => { scene = 'feats'; }], ['Settings', settings]]), { icon: 'seal' });
 }
@@ -320,6 +322,7 @@ function drawCamp() {
   const jobs = [];
   jobs.push(['', 'Pals', () => { scene = 'pals'; }, false, Object.keys(PALS).some(i => S.pages[i]?.done && !S.pals[i] && S.gold >= treat(MON[i].area))]);
   jobs.push(['', 'Charms', () => { scene = 'charms'; }]);
+  jobs.push(['', 'Cook', cook, false, !S.meal && (S.larder || []).some(n => n > 0)]);
 
   jobs.push([bn ? `Bounty: ${MON[bn.mon].name}, ${bn.gold} gold` : 'Bounties: beat a beast first', 'Bounty', () => ask('Guild bounty', [{ t: `Beat ${MON[bn.mon].name} ${RULES[bn.rule].t}.` }, { icon: 'coin', t: `${bn.gold} gold and bonus XP` }, { t: `Found in ${AREAS[MON[bn.mon].area]}. Claimed so far: ${S.bounties || 0}`, col: C.dim }], [['I will do it', null, { gold: 1 }], ['Offer me another', () => { S.bounty = newBounty(S.pages, bn.mon) || bn; save(); }]], { mon: bn.mon }), !bn]);
 
@@ -327,6 +330,15 @@ function drawCamp() {
 
   const jw = (W - 16 - (jobs.length - 1) * 3) / jobs.length; jobs.forEach(([long, short, fn, off, gold], i) => button(8 + i * (jw + 3), by, jw | 0, 24, jobs.length > 1 ? short : long, fn, { off, gold }));
   const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ...(S.won ? [['Nightmare: ' + (S.nightmare ? 'on' : 'off'), nightmareIntro]] : []), ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
+}
+
+/** Every wild fight uses up some of the meal, even one you run from. */
+function digest() { if (S.meal && --S.meal.n <= 0) { toast = { card: { n: 'Hungry again', t: `${MEALS[S.meal.k].n} has worn off`, icon: 'pot' }, t: 2.6 }; S.meal = null; } }
+/** One meal at a time, made from fish you kept. */
+function cook() {
+  const L = S.larder || [0, 0, 0, 0, 0], have = MEALS.map((m, i) => i).filter(i => L[i] > 0), on = S.meal && MEALS[S.meal.k];
+  ask('The cooking pot', [...have.map(i => ({ icon: 'f_' + Object.keys(FISH).find(k => FISH[k].area === i && FISH[k].rare === 1), t: `${MEALS[i].n}: ${MEALS[i].t}` })), on ? { t: `You are full of ${on.n}: ${S.meal.n} more ${S.meal.n === 1 ? 'fight' : 'fights'}. A new meal replaces it.`, col: C.green } : { t: have.length ? `A meal lasts ${MEAL_FIGHTS} fights, won or lost.` : 'Nothing to cook. Catch a fish and keep it: look for rings on the water.', col: C.dim }],
+    [...have.map(i => [`Cook ${MEALS[i].n} (${L[i]} left)`, () => { L[i]--; S.meal = { k: i, n: MEAL_FIGHTS }; sfx('heal'); track('meal', { dish: MEALS[i].n }); save(); }, { gold: 1 }]), ['Back']]);
 }
 
 // ---------- feats ----------
@@ -462,8 +474,9 @@ function dailyEnd() {
 const nightmare = ent => S.won && S.nightmare && (ent.type === 'mon' || ent.type === 'gate');
 const nightmareIntro = () => ask('Nightmare', ['Every beast in every land is now tougher than the Ember Deep.', { icon: 'coin', t: 'Gold and XP to match, wherever you hunt.' }, { t: `Bosses beaten on Nightmare: ${Object.keys(S.darkBosses || {}).length} of 5`, col: C.gold }], [[S.nightmare ? 'Turn it off' : 'Turn it on', () => { S.nightmare = !S.nightmare; track('nightmare', { on: S.nightmare ? 'yes' : 'no' }); save(); }, { gold: 1 }], ['Back']]);
 function startBattle(id, ent) {
-  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct, pal: S.pal, hearts: heartsOf(S.bond[S.pal]), skill: S.skill, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2), trait: ent.trait } : ent.gold ? { hp: 1.5, atk: 1.3, trait: ent.trait } : undefined));
+  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct, pal: S.pal, hearts: heartsOf(S.bond[S.pal]), skill: S.skill, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold, meal = S.meal && (ent.type === 'mon' || ent.type === 'gate') ? MEALS[S.meal.k] : null; meal?.start?.(p); B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2), trait: ent.trait } : ent.gold ? { hp: 1.5, atk: 1.3, trait: ent.trait } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, ins: p.instinct, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
+  meal?.ready?.(B);
   if (MON[id].boss) { V.card = 2.2; V.shake = .5; sfx('roar'); }
   scene = 'battle'; sfx('start'); track('fight_start', { beast: id, first_meeting: first ? 'yes' : 'no', level: S.lv }); save();
   if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (gold) { const R = TRAITS[ent.trait]; V.msg = `A gilded beast, worth triple gold!${R ? ` ${R.n}: ${R.t}` : ''}`; V.col = C.gold; } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
@@ -530,6 +543,7 @@ function endBattle() {
   takeBack(); trackFight(B.over); const id = B.id, d = MON[id], a = V.ent.land ?? d.area, lines = [];
   if (V.ent.type === 'arena') { arenaEnd(id); return; }
   if (V.ent.type === 'daily') { dailyEnd(); return; }
+  if (S.meal && B.over === 'won') MEALS[S.meal.k].won?.(S, st()); digest();
   if (B.over === 'won') {
     if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; } S.wins = (S.wins || 0) + 1;
     if (S.pal) { const n = S.bond[S.pal] = (S.bond[S.pal] || 0) + 1; if (BONDS.includes(n)) { const h = heartsOf(n); lines.push({ icon: 'seal', t: `${PALS[S.pal].n} trusts you more. ${h} ${h === 1 ? 'heart' : 'hearts'}: hits harder!`, col: '#ff8aa0' }); track('bond', { beast: S.pal, hearts: h }); } }
@@ -607,7 +621,7 @@ function drawInstinct(top) {
   for (let i = 0; i < INSTINCT; i++) { const on = i < V.ins, z = on && i === V.ins - 1 && V.pip > 0 ? 2 : 0, x = 10 + i * 12, y = top - 9; for (const [r, col] of [[5 + z, C.ink], [4 + z, on ? C.gold : '#3a2e4c'], [1, on ? '#fff4b0' : '#3a2e4c']]) { ctx.fillStyle = col; for (let q = -r; q <= r; q++) { const w = r - Math.abs(q); ctx.fillRect(x - w, y + q, w * 2 + 1, 1); } } }
 }
 function flee() {
-  const mv = B.def.moves[B.m.move]; if (B.m.stun <= 0 && mv.k !== 'none' && !B.def.boss) B.p.hp = Math.max(1, B.p.hp - Math.round(B.m.atk)); takeBack(); trackFight('ran');
+  const mv = B.def.moves[B.m.move]; if (B.m.stun <= 0 && mv.k !== 'none' && !B.def.boss) B.p.hp = Math.max(1, B.p.hp - Math.round(B.m.atk)); takeBack(); digest(); trackFight('ran');
   const e = V.ent; scene = 'map'; sfx('dodge'); if (e.type === 'mon') { // step away so the fight does not restart at once
     const f = flood(map.cell, [Math.round(me.x), Math.round(me.y)], (x, y) => !!entAt(x, y)); const c = f.cells.find(k => Math.abs(k % MW - e.x) + Math.abs((k / MW | 0) - e.y) > 2.5); if (c !== undefined) { me.x = c % MW; me.y = c / MW | 0; } e.wait = 4; e.tx = Math.round(e.x); e.ty = Math.round(e.y); } me.path = []; save();
 }
