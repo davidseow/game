@@ -1,6 +1,6 @@
 import { G, text, textWidth, wrap, clamp, hash, px, gild } from './pixel.js';
 import { ART } from './art-monsters.js';
-import { hero, chibi, propCanvas, gate, iconCanvas, hitCanvas, HITS, ICONS, ground, backdrop, underwater, themeProps, themeFx } from './art-world.js';
+import { HATS, hero, chibi, propCanvas, gate, iconCanvas, hitCanvas, HITS, ICONS, ground, backdrop, underwater, themeProps, themeFx } from './art-world.js';
 import { MON, IDS, AREAS, TOOLS, PERKS, Battle, INSTINCT, RANKS, RANK_UP, rankOf, newPage, stats, xpFor } from './monsters.js';
 import { newBounty, RULES } from './bounty.js';
 import { dailyHunt, dailyRecord, dailyGold, TWISTS } from './daily.js';
@@ -41,8 +41,8 @@ function monster(id, pose, f, st = {}, mode = '') {
     return g.canvas(mode === 'w' ? c => c ? 0xffffffff : 0 : mode === 'd' || mode === 'sd' ? c => c ? px('#0c0714') : 0 : null);
   });
 }
-const heroSpr = (pose, f, stone) => memo(sprites, `hero|${pose}|${f}|${stone}`, () => { const g = new G(88, 78, 1, 10, 6); hero(g, { pose, f, stone }); return g.finish().canvas(); });
-const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}`, () => { const g = new G(28, 34); chibi(g, d, f); const c = g.finish().canvas(); if (!flip) return c; const o = document.createElement('canvas'); o.width = 28; o.height = 34; const q = o.getContext('2d'); q.translate(28, 0); q.scale(-1, 1); q.drawImage(c, 0, 0); return o; });
+const heroSpr = (pose, f, stone) => memo(sprites, `hero|${pose}|${f}|${stone}|${S.hat}`, () => { const g = new G(88, 78, 1, 10, 6); hero(g, { pose, f, stone, hat: S.hat }); return g.finish().canvas(); });
+const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}|${S.hat}`, () => { const g = new G(28, 38, 1, 0, 4); chibi(g, d, f, S.hat); const c = g.finish().canvas(); if (!flip) return c; const o = document.createElement('canvas'); o.width = 28; o.height = 38; const q = o.getContext('2d'); q.translate(28, 0); q.scale(-1, 1); q.drawImage(c, 0, 0); return o; });
 const prop = (n, v = 0) => memo(props, n + v, () => propCanvas(n, v));
 
 // ---------- saved state ----------
@@ -277,13 +277,13 @@ function drawMap() {
       list.push([Y, monster(e.mon, pose, f, s0, e.gold ? 'sg' : 's'), X - 13, -43, d.chest ? 0 : done ? 2 : 1]); if (e.gold && Math.random() < .05) parts.push({ x: X + Math.random() * 24, y: Y - 6 - Math.random() * 26, vx: 0, vy: -24, t: .5, col: '#fff0a0' });
     }
   }
-  const mf = me.path.length ? (me.walk | 0) % 4 : 0; list.push([me.y * T + 20, chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), me.x * T - 2, -30, 3]);
+  const mf = me.path.length ? (me.walk | 0) % 4 : 0; list.push([me.y * T + 20, chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), me.x * T - 2, -34, 3]);
   const pl = palAt(); if (pl && Math.hypot(pl.x - me.x, pl.y - me.y) > .4) list.push([pl.y * T + 19, monster(S.pal, 'idle', f, MON[S.pal].init || {}, 's'), pl.x * T - 13, -43 - (petT ? Math.abs(Math.sin(petT * 12)) * 7 : me.path.length ? Math.abs(Math.sin(time * 11)) * 3 : 0)]);
   list.sort((p, q) => p[0] - q[0]);
   for (const [y, img, x, oy, mark] of list) { if (mark === 3) { ctx.fillStyle = 'rgba(16,8,24,.4)'; ctx.fillRect(Math.round(x - c.x + 7), Math.round(y - c.y - 2), 14, 3); } ctx.drawImage(img, Math.round(x - c.x), Math.round(y + oy - c.y)); if (mark === 1) text(ctx, '?', x - c.x + 26, y + oy - c.y - 4 + Math.sin(time * 4) * 1.5, C.gold, { align: 'c' }); if (mark === 4) text(ctx, '!', x - c.x + 20, y + oy - c.y - 6 + Math.sin(time * 6) * 2, '#9ae0ff', { align: 'c', z: 2 }); if (mark === 2) { ctx.fillStyle = C.ink; ctx.fillRect(Math.round(x - c.x + 23), Math.round(y + oy - c.y), 5, 5); ctx.fillStyle = C.green; ctx.fillRect(Math.round(x - c.x + 24), Math.round(y + oy - c.y) + 1, 3, 3); } }
   if (moon()) drawNight(c);
   // the hero shows faintly through scenery
-  ctx.globalAlpha = .3; ctx.drawImage(chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), Math.round(me.x * T - 2 - c.x), Math.round(me.y * T - 10 - c.y)); ctx.globalAlpha = 1;
+  ctx.globalAlpha = .3; ctx.drawImage(chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), Math.round(me.x * T - 2 - c.x), Math.round(me.y * T - 14 - c.y)); ctx.globalAlpha = 1;
   for (let i = 0; i < 26; i++) { const sp = a === 3 ? 22 : a === 4 ? -16 : 4, X = ((hash(i, 1) * W + Math.sin(time * .7 + i) * 12 - c.x * .6) % W + W) % W, Y = ((hash(i, 2) * H + time * sp * (1 + hash(i, 3)) - c.y * .8) % H + H) % H; if (a === 3 || Math.sin(time * 2 + i * 2) > 0) { ctx.fillStyle = themeFx(a); ctx.fillRect(X | 0, Y | 0, hash(i, 4) > .7 ? 2 : 1, hash(i, 4) > .7 ? 2 : 1); } }
   for (const p of parts) { ctx.fillStyle = p.col; const x = p.x - c.x | 0, y = p.y - c.y | 0; if (p.heart) heart(x, y, p.col); else ctx.fillRect(x, y, 2, 2); }
   if (me.path.length) { const [x, y] = me.path[me.path.length - 1]; ctx.strokeStyle = C.gold; ctx.strokeRect(x * T - c.x + 4.5, y * T - c.y + 4.5, 15, 15); }
@@ -356,7 +356,7 @@ function drawCamp() {
   const dr = S.daily = dailyRecord(S.daily, S.open); jobs.push(['', 'Daily', dailyIntro, !allKills(), !dr.won && allKills()]);
 
   const jw = (W - 16 - (jobs.length - 1) * 3) / jobs.length; jobs.forEach(([long, short, fn, off, gold], i) => button(8 + i * (jw + 3), by, jw | 0, 24, jobs.length > 1 ? short : long, fn, { off, gold }));
-  const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ...(rushBosses().length > 1 ? [['Boss Rush' + (S.rush ? `  (best ${S.rush.rounds} rounds)` : ''), rushIntro, { gold: 1 }]] : []), ...(S.won ? [['Nightmare: ' + (S.nightmare ? 'on' : 'off'), nightmareIntro]] : []), ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
+  const y = y0 + 22 + 5 * (rh + 1), w = (W - 24) / 3 | 0; button(12 + w, y, w, 24, 'Hats', hats); button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ...(rushBosses().length > 1 ? [['Boss Rush' + (S.rush ? `  (best ${S.rush.rounds} rounds)` : ''), rushIntro, { gold: 1 }]] : []), ...(S.won ? [['Nightmare: ' + (S.nightmare ? 'on' : 'off'), nightmareIntro]] : []), ['Cancel']]), { off: !S.open }); button(16 + w * 2, y, w, 24, 'Hunt!', () => { scene = 'map'; save(); }, { gold: 1 });
 }
 
 /** Every wild fight uses up some of the meal, even one you run from. */
@@ -366,6 +366,12 @@ function cook() {
   const L = S.larder || [0, 0, 0, 0, 0], have = MEALS.map((m, i) => i).filter(i => L[i] > 0), on = S.meal && MEALS[S.meal.k];
   ask('The cooking pot', [...have.map(i => ({ icon: 'f_' + Object.keys(FISH).find(k => FISH[k].area === i && FISH[k].rare === 1), t: `${MEALS[i].n}: ${MEALS[i].t}` })), on ? { t: `You are full of ${on.n}: ${S.meal.n} more ${S.meal.n === 1 ? 'fight' : 'fights'}. A new meal replaces it.`, col: C.green } : { t: have.length ? `A meal lasts ${MEAL_FIGHTS} fights, won or lost.` : 'Nothing to cook. Catch a fish and keep it: look for rings on the water.', col: C.dim }],
     [...have.map(i => [`Cook ${MEALS[i].n} (${L[i]} left)`, () => { L[i]--; S.meal = { k: i, n: MEAL_FIGHTS }; (S.count ||= {}).meals = (S.count.meals || 0) + 1; sfx('heal'); track('meal', { dish: MEALS[i].n }); save(); }, { gold: 1 }]), ['Back']]);
+}
+
+/** Buy a hat once, wear it whenever. Every hat shows in fights and on the map. */
+function hats() {
+  const own = S.hats ||= {}, rows = Object.entries(HATS).map(([k, h]) => { const got = own[k] || (h.need && h.need(S)), on = S.hat === k; return [on ? `${h.n}: wearing` : got ? `Wear the ${h.n.toLowerCase()}` : h.need ? `${h.n}: ${h.why}` : `${h.n}: ${h.gold} gold`, () => { if (!got) { if (S.gold < h.gold) return; S.gold -= h.gold; own[k] = 1; sfx('buy'); track('hat', { hat: k }); } else sfx('tap'); S.hat = on ? null : k; save(); hats(); }, { gold: on, off: !got && (h.need || S.gold < h.gold) }]; });
+  ask('Hats', [{ t: `You have ${S.gold} gold. Tap a hat you own to put it on or take it off.`, col: C.dim }], [...rows, ['Done', null, { gold: 1 }]]);
 }
 
 // ---------- feats ----------
