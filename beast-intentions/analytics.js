@@ -1,6 +1,6 @@
 // Google Analytics: shares the property Gator Grab Auto uses, so every event here starts "bi_" to keep the games apart.
 // Only the published copy sends anything. Add ?debug to send from anywhere and see it in GA's DebugView.
-const ID = 'G-12LJQZ49KH', VERSION = 'beast-2'; // bump VERSION with each release, to compare one with the next
+const ID = 'G-12LJQZ49KH', VERSION = 'beast-3'; // bump VERSION with each release, to compare one with the next
 const debug = new URLSearchParams(location.search).has('debug'), on = debug || location.hostname.endsWith('.github.io');
 const layer = window.dataLayer = window.dataLayer || [];
 function gtag() { layer.push(arguments); } // GA needs the real arguments object, not an array
