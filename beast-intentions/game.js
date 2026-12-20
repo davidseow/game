@@ -8,6 +8,7 @@ import { makeMap, flood, MW, MH, CAMP, GATE } from './map.js';
 import { sfx, wake, setMuted } from './sound.js';
 import { tick as music, setMusic } from './music.js';
 import { track } from './analytics.js';
+import { CHARMS, CHARM_KILLS, earned } from './charms.js';
 
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), KEY = 'beast-intentions.save', T = 24, PI = Math.PI;
 const C = { ink: '#140b1c', panel: '#241a34', hi: '#3c2e54', line: '#6a5688', txt: '#f4ead0', dim: '#a094b4', gold: '#ffc83c', red: '#e8485a', green: '#7ad858', blue: '#5ab0f0' };
@@ -190,12 +191,29 @@ function drawCamp() {
   const bn = S.bounty, by = y0 + 22 + 5 * (rh + 1) + 27;
   // Guild jobs share one row: [full label, short label, action, greyed out, highlighted]
   const jobs = [];
+  jobs.push(['', 'Charms', () => { scene = 'charms'; }]);
+
   jobs.push([bn ? `Bounty: ${MON[bn.mon].name}, ${bn.gold} gold` : 'Bounties: beat a beast first', 'Bounty', () => ask('Guild bounty', [{ t: `Beat ${MON[bn.mon].name} ${RULES[bn.rule].t}.` }, { icon: 'coin', t: `${bn.gold} gold and bonus XP` }, { t: `Found in ${AREAS[MON[bn.mon].area]}. Claimed so far: ${S.bounties || 0}`, col: C.dim }], [['I will do it', null, { gold: 1 }], ['Offer me another', () => { S.bounty = newBounty(S.pages, bn.mon) || bn; save(); }]], { mon: bn.mon }), !bn]);
 
   const dr = S.daily = dailyRecord(S.daily, S.open); jobs.push(['', dr.won ? `Daily done` : 'Daily hunt', dailyIntro, !allKills(), !dr.won && allKills()]);
 
   const jw = (W - 16 - (jobs.length - 1) * 3) / jobs.length; jobs.forEach(([long, short, fn, off, gold], i) => button(8 + i * (jw + 3), by, jw | 0, 24, jobs.length > 1 ? short : long, fn, { off, gold }));
   const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
+}
+
+// ---------- charms ----------
+function drawCharms() {
+  ctx.fillStyle = C.ink; ctx.fillRect(0, 0, W, H); const ids = Object.keys(CHARMS), rh = Math.min(52, (H - 62) / ids.length | 0), f = (time * 5 | 0) % 4;
+  text(ctx, 'Charms', 8, 7, C.gold); text(ctx, 'Wear one at a time', W - 8, 7, C.dim, { align: 'r' });
+  text(ctx, `Master a beast and beat it ${CHARM_KILLS} times.`, 8, 19, C.dim);
+  ids.forEach((id, i) => {
+    const y = 32 + i * rh, got = earned(S.pages, id), on = S.charm === id, p = S.pages[id], c = CHARMS[id]; box(2, y, W - 4, rh - 2, on ? '#4a3418' : C.panel, on ? C.gold : got ? '#6a9a4a' : C.line);
+    ctx.save(); ctx.beginPath(); ctx.rect(4, y + 2, 50, rh - 6); ctx.clip(); ctx.drawImage(monster(id, MON[id].chest ? 'open' : id === 'yeti' ? 'out' : 'idle', f, MON[id].init || {}, p ? 's' : 'sd'), 4, y + rh - 50); ctx.restore();
+    text(ctx, got ? c.n : p ? MON[id].name : '? ? ?', 58, y + 6, on ? C.gold : got ? C.txt : C.dim); if (on) text(ctx, 'worn', W - 8, y + 6, C.gold, { align: 'r' });
+    text(ctx, got ? c.t : !p ? `Lives in ${AREAS[MON[id].area]}` : `Beaten ${Math.min(p.kills, CHARM_KILLS)}/${CHARM_KILLS}${p.done ? '' : ', not yet mastered'}`, 58, y + 18, got ? C.green : '#7a6e90');
+    if (got) hot(2, y, W - 4, rh - 2, () => { sfx('learn'); S.charm = on ? null : id; if (!on) track('charm_worn', { beast: id }); save(); });
+  });
+  button(4, H - 28, W - 8, 25, 'Back to camp', () => { scene = 'camp'; }, { gold: 1 });
 }
 
 // ---------- journal ----------
@@ -270,7 +288,7 @@ function dailyEnd() {
   save();
 }
 function startBattle(id, ent) {
-  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools, perks: S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
+  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   scene = 'battle'; sfx('start'); track('fight_start', { beast: id, first_meeting: first ? 'yes' : 'no', level: S.lv }); save();
   if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (gold) { V.msg = 'A gilded beast! Tougher and meaner, but it pays triple gold.'; V.col = C.gold; } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
@@ -327,10 +345,11 @@ function endBattle() {
   if (V.ent.type === 'daily') { dailyEnd(); return; }
   if (B.over === 'won') {
     if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; }
-    const pg = page(id), firstM = pg.done && !pg.paid, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][a], 1.35)), over = Math.max(0, S.lv - [3, 6, 8, 11, 14][a]), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1)), gold = Math.round((V.ent.gold ? 3 : 1) * (9 + a * 7) * (d.rich || 1) * (d.boss ? 5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
+    const pg = page(id), firstM = pg.done && !pg.paid, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][a], 1.35)), over = Math.max(0, S.lv - [3, 6, 8, 11, 14][a]), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1)), gold = Math.round((V.ent.gold ? 3 : 1) * (9 + a * 7) * (d.rich || 1) * (d.boss ? 5 : 1) * (S.charm === 'mimic' ? 1.5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
     S.xp += xp; S.gold += gold; S.mp = Math.min(st().mpMax, S.mp + 2); lines.push({ icon: 'coin', t: `+${gold} gold   +${xp} XP` }); if (over > 1 && !firstM && a < S.open) lines.push({ icon: 'study', t: 'These beasts have little left to teach you. Try a new land.', col: C.dim });
     if (firstM) track('mastered', { beast: id, total: allMastered() });
     if (firstM) lines.push({ icon: 'seal', t: `${d.name} mastered! Bonus XP.`, col: C.green }); else if (!pg.done) lines.push({ icon: 'study', t: 'You won, but its secret is still unproven. Check your journal.', col: C.gold });
+    if (CHARMS[id] && earned(S.pages, id) && !S.charmSeen?.[id]) { (S.charmSeen ||= {})[id] = 1; lines.push({ icon: 'seal', t: `Charm earned: ${CHARMS[id].n}. Wear it from camp.`, col: C.green }); track('charm_earned', { beast: id }); }
     const bn = S.bounty; if (bn && bn.mon === id && RULES[bn.rule].ok({ turns: B.turns, lost: B.lost, max: B.p.max, used: B.used })) { S.gold += bn.gold; S.xp += xp; S.bounties = (S.bounties || 0) + 1; track('bounty', { beast: id, rule: bn.rule }); S.bounty = newBounty(S.pages, id); lines.push({ icon: 'book', t: `Bounty claimed! +${bn.gold} gold`, col: C.gold }); } else if (bn && bn.mon === id) lines.push({ icon: 'book', t: `No bounty: beat it ${RULES[bn.rule].t}.`, col: C.dim });
     while (S.xp >= xpFor(S.lv)) { S.xp -= xpFor(S.lv); S.lv++; track('level_up', { level: S.lv }); const s = st(); S.hp = s.max; S.mp = s.mpMax; lines.push({ icon: 'edge', t: `Level ${S.lv}! Stronger, and fully healed.`, col: C.gold }); }
     if (d.boss && !S.bosses[a]) { S.bosses[a] = 1; track('area_cleared', { area: AREAS[a], level: S.lv }); S.open = Math.max(S.open, Math.min(4, a + 1)); if (a === 0) { S.tools.push('frost'); lines.push({ icon: 'frost', t: 'You learn FROST magic!', col: C.blue }); } if (a === 1) { S.tools.push('spark'); lines.push({ icon: 'spark', t: 'You learn SPARK magic!', col: C.gold }); } if (a === 2) { S.up.vial++; S.mp++; lines.push({ icon: 'vial', t: 'Blood-red vial: +1 max mana', col: C.blue }); } if (a === 3) { S.up.edge++; lines.push({ icon: 'edge', t: 'Mirror steel: you hit harder', col: C.txt }); } if (a < 4) lines.push({ icon: 'book', t: `The way to ${AREAS[a + 1]} is open.` }); }
@@ -420,7 +439,7 @@ function frame(now) {
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0);
   music(document.hidden ? null : V && !V.result && (scene === 'battle' || J?.lock && scene === 'journal') ? { area: MON[B.id].area, fight: MON[B.id].boss ? 2 : 1 } : { area: scene === 'title' ? 4 : scene === 'ending' ? 0 : S.area, fight: 0 });
   if (scene === 'map') updateMap(dt); if (scene === 'battle') updateBattle(dt);
-  ui = []; ({ title: drawTitle, map: drawMap, camp: drawCamp, journal: drawJournal, battle: drawBattle, ending: drawEnding })[scene](); drawBanner(dt); drawFade(dt); if (dialog) drawDialog();
+  ui = []; ({ title: drawTitle, map: drawMap, camp: drawCamp, charms: drawCharms, journal: drawJournal, battle: drawBattle, ending: drawEnding })[scene](); drawBanner(dt); drawFade(dt); if (dialog) drawDialog();
   requestAnimationFrame(frame);
 }
 const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
@@ -432,7 +451,7 @@ cv.addEventListener('pointercancel', () => { press = null; });
 addEventListener('keydown', e => {
   wake(); keys[e.key] = 1; if (e.repeat) return;
   if (dialog) { if (e.key === 'Enter' || e.key === ' ') { const b = dialog.btns[0]; if (dialog.title.startsWith('Choose')) return; dialog = null; b[1] && b[1](); e.preventDefault(); } return; }
-  if (scene === 'battle') { const i = '1234567890'.indexOf(e.key); if (i >= 0) doAct(['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'][i]); if (e.key === ' ' || e.key === 'Enter') V.t = 0; } else if (e.key === 'j' && scene === 'map') openJournal(); else if (e.key === 'Escape' && (scene === 'journal' || scene === 'camp')) scene = scene === 'camp' ? 'map' : J.back;
+  if (scene === 'battle') { const i = '1234567890'.indexOf(e.key); if (i >= 0) doAct(['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'][i]); if (e.key === ' ' || e.key === 'Enter') V.t = 0; } else if (e.key === 'j' && scene === 'map') openJournal(); else if (e.key === 'Escape' && ['journal', 'camp', 'charms'].includes(scene)) scene = scene === 'camp' ? 'map' : scene === 'charms' ? 'camp' : J.back;
 });
 addEventListener('keyup', e => { keys[e.key] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; press = null; });

@@ -695,10 +695,12 @@ export class Battle {
     this.page.facts[key] = 2;
     this.push('learn', { text: this.def.facts.find(f => f[0] === key)[2] });
   }
-  hurt(n) { n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); if (this.act_ === 'study' && this.perks.includes('scholar')) n = Math.ceil(n / 2); const save = n >= this.p.hp && this.p.hp > 0 && !this.winded && this.perks.includes('wind'); if (save) { this.winded = 1; n = this.p.hp - 1; } this.p.hp = Math.max(0, this.p.hp - n); this.lost += n; this.push('phit', { n }); if (save) this.say('Second Wind! You refuse to fall.'); }
+  worn(id) { return this.perks.includes('c_' + id); }
+  hurt(n) { if (this.worn('bristleback') && this.def.moves[this.m.move].k === 'heavy') n *= .75; if (this.worn('yeti') && this.def.boss) n *= .85;
+    n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); if (this.act_ === 'study' && this.perks.includes('scholar')) n = Math.ceil(n / 2); const save = n >= this.p.hp && this.p.hp > 0 && !this.winded && this.perks.includes('wind'); if (save) { this.winded = 1; n = this.p.hp - 1; } this.p.hp = Math.max(0, this.p.hp - n); this.lost += n; this.push('phit', { n }); if (save) this.say('Second Wind! You refuse to fall.'); }
   heal(f, text) { const n = Math.min(this.m.max - this.m.hp, Math.round(this.m.max * f)); if (n <= 0) return; this.m.hp += n; this.push('mheal', { n, text }); }
   sear(f, text) { const n = Math.round(this.m.max * f); this.m.hp = Math.max(0, this.m.hp - n); this.push('mhit', { n, text, cls: 2, t: 'fire' }); }
-  poison(n) { this.p.poison = Math.max(this.p.poison, n); }
+  poison(n) { if (this.worn('sporeling')) return; this.p.poison = Math.max(this.p.poison, n); }
   cancel(stun) { this.cut = 1; if (stun) { this.m.stun = stun; this.m.exp = 1.4; this.m.spose = 0; } }
   expose(x, turns, text, pose = 0) { this.m.stun = turns; this.m.exp = x; this.m.spose = pose; this.cut = 1; if (text) this.say(text); }
   wake() { this.m.stun = 0; }
@@ -740,6 +742,8 @@ export class Battle {
     m.off = 0;
     if (c.heal) { this.push('swing', { t }); if (c.msg) this.say(c.msg); this.heal(c.heal); this.rate(t, -1); return; }
     let n = Math.round(p.pow * T.base * c.mult * (.92 + this.rnd() * .16) * (p.focus || 1)); p.focus = 0;
+    if ((t === 'fire' && this.worn('wisp')) || (t === 'frost' && this.worn('siren'))) n = Math.round(n * 1.25);
+    if (this.worn('bones') && p.hp < p.max / 3) n = Math.round(n * 1.3);
     if (c.mult > 0) n = Math.max(1, n);
     if (c.kill) n = m.hp;
     const cls = c.kill ? 3 : c.mult >= 1.6 ? 3 : c.mult >= .75 ? 2 : c.mult > 0 ? 1 : 0;
@@ -757,6 +761,7 @@ export class Battle {
     if (this.sim) return;
     const { def, page, m, p } = this, f = def.facts.find(f => !page.facts[f[0]]);
     if (m.stun <= 0) page.tells[m.move] = 1;
+    if (this.worn('gloamwing')) p.mp = Math.min(p.mpMax, p.mp + 1);
     if (f) { page.facts[f[0]] = 1; this.push('clue', { text: f[1] }); } else { p.focus = 1.5; this.say('You know this beast. You pick your spot: next hit +50%.'); }
   }
   foe(wasStun) {
