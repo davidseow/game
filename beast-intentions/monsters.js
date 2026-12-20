@@ -470,6 +470,27 @@ export const MON = {
     },
     next: (b, r) => b.m.st.loot ? (b.m.move === 'flee' ? 'flee2' : 'flee') : b.m.move === 'grab' ? 'slap' : r < .55 ? 'grab' : 'slap',
   },
+  snowman: {
+    name: 'Old Nippy', area: 3, hp: 165, atk: 15, res: { blade: .4, hammer: .45, bow: .35, fire: .8, spark: .4 },
+    look: 'Some children built him. The children have since moved away.',
+    moves: {
+      throw: { k: 'quick', d: 1, tell: 'He packs a snowball. It has a rock in it.', means: 'Snowball. Guard.' },
+      roll: { k: 'heavy', d: 2, tell: 'He hoists a giant snowball overhead.', means: 'Boulder of snow. Dodge!' },
+      gust: { k: 'own', tell: 'He calls up a gale. His hat wobbles!', means: 'Blizzard. Shoot the hat off before it hits!' },
+    },
+    facts: [
+      ['hat', 'There must have been some magic in that old silk hat.', 'An arrow takes his hat in the gale. Without it, he is just snow.'],
+      ['pack', 'You knock a lump off. He pats it back on.', 'He packs fresh snow back on every turn.'],
+      ['drip', 'He stands well back from your campfire.', 'Fire makes him drip: no fresh snow for three turns.'],
+    ],
+    hit(b, c) {
+      if (c.t === 'frost') { c.heal = .12; c.msg = 'More snow! He is delighted.'; return; }
+      if (c.t === 'fire') { b.m.st.drip = 4; c.msg = 'He starts to drip. He does not like it.'; b.learn('drip'); }
+      if (b.m.move === 'gust' && c.t === 'bow') { c.mult = 1.8; c.msg = 'Thwip! Off goes the magic hat!'; b.expose(2.3, 2); b.learn('hat'); }
+    },
+    run(b) { b.say('A howling blizzard tears at you!'); b.hurt(b.m.atk * 1.6 * (b.act_ === 'guard' ? .5 : 1)); if (b.p.mp > 0) { b.p.mp--; b.say('The cold numbs your magic.'); } },
+    end(b) { const s = b.m.st; if (s.drip) s.drip--; else if (!b.m.stun && b.m.hp < b.m.max) { b.heal(.04, 'He pats fresh snow into place.'); b.learn('pack'); } },
+  },
   mirror: {
     name: 'Sir Reflectalot', boss: 1, area: 3, hp: 351, atk: 18.5, res: {},
     look: 'A knight in shining armour. Very, very shining.',

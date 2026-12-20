@@ -524,6 +524,25 @@ export const ART = {
     if (ice) { g.p([[18, 104], [24, 84], [34, 88], [40, 70], [52, 82], [64, 72], [74, 86], [86, 80], [92, 104]], ramp('#a8dcf4'), { t: tex.ice(.6) }); g.dots(56, 80, 80, 40, 18, f, ['#ffffff']); }
   },
 
+  snowman(g, { pose, f, b }) {
+    const W = ramp('#dce8f4'), HAT = ramp('#3a3448'), O = ramp('#f08030'), C = ramp('#c83a4a'), K = flat('#1c1428'), y = b, T = tex.wart(1.6, .07), off = pose === 'stun', gust = pose === 'gust';
+    g.e(62, 101, 46, 5, ramp('#b8cce0')).e(64, 84, 33, 21, W, { t: T }).e(62, 56 + y * .5, 25, 21, W, { t: T });
+    const stick = p => g.l(p, WOOD, { t: tex.fold(1, .9, .25) });
+    stick([[84, 52, 2.4], [102, 42 + y, 2], [112, 26 + y, 1.2]]); stick([[103, 41 + y, 1.6], [114, 42 + y, .8]]);
+    each([[48, 50], [47, 60], [50, 78]], ([x, q]) => g.e(x, q, 2.8, 2.8, K));
+    const hx = 56, hy = 28 + y;
+    g.e(hx, hy, 18, 16, W, { t: T });
+    g.l([[40, 41 + y, 4.6], [56, 45 + y, 5], [73, 40 + y, 4.6]], C, { t: tex.bands(5, .3, 3) }).l([[70, 42 + y, 4.4], [80 + (gust ? 10 : 0), 54 + y - (gust ? 12 : 0), 4], [82 + (gust ? 22 : 2), 68 + y - (gust ? 24 : 0), 3.4]], C, { t: tex.bands(5, .3, 0) });
+    if (off) { each([hx - 8, hx + 4], x => g.ln(x - 3, hy - 4, x + 3, hy + 2, '#1c1428').ln(x - 3, hy + 2, x + 3, hy - 4, '#1c1428')); } else each([hx - 8, hx + 4], x => { g.e(x, hy - 2, 3.4, 3.8, K, { deco: 1 }); g.d(x - 1, hy - 3, '#7adcff', 2, 2); });
+    if (!off) g.ln(hx - 13, hy - 8, hx - 5, hy - 5, '#1c1428').ln(hx + 1, hy - 5, hx + 9, hy - 8, '#1c1428');
+    g.l([[hx - 4, hy + 2, 3.6], [hx - 18, hy + 4, 2.4], [hx - 29, hy + 4, .5]], O, { t: tex.bands(4, .25, 2) });
+    for (let i = 0; i < 6; i++) g.d(hx - 10 + i * 4, hy + 9 + (off ? -1 : 1) * Math.round(Math.sin(i / 5 * PI) * 2.4), '#1c1428', 2, 2);
+    const hat = (x, q, r) => { const c = Math.cos(r), s = Math.sin(r), P = pts => pts.map(([u, v]) => [x + u * c - v * s, q + u * s + v * c]); g.p(P([[-12, -22], [12, -22], [11, 0], [-11, 0]]), HAT, { t: tex.fold(r, .7, .12) }).p(P([[-11, -6], [11, -6], [11, 0], [-11, 0]]), ramp('#8a4ac0')).p(P([[-20, 0], [20, 0], [18, 4], [-18, 4]]), HAT); g.star(x + 12 * c, q + 12 * s - 10, '#c890ff'); };
+    if (off) hat(98, 98, .3); else if (gust) { hat(hx + 6, hy - 22 - (f & 1) * 3, .35); for (let i = 0; i < 6; i++) g.ln(4 + (i * 23 + f * 9) % 60, 8 + i * 15, 26 + (i * 23 + f * 9) % 60, 6 + i * 15, '#e8f6ff'); g.dots(60, 50, 120, 100, 26, f, ['#ffffff']); } else hat(hx + 1, hy - 12, -.06);
+    if (pose === 'roll') { stick([[40, 52, 2.4], [26, 38, 2], [26, 24, 1.6]]); stick([[84, 52, 2.4], [64, 30, 2], [44, 18, 1.6]]); g.e(32, 8, 20, 17, W, { t: T }); } else if (pose === 'throw') { stick([[40, 52, 2.4], [24, 44, 2], [12, 28, 1.2]]); g.e(10, 22, 8, 7.4, W, { t: T }); } else { stick([[40, 54, 2.4], [24, 60 + y, 2], [10, 52 + y, 1.2]]); stick([[23, 60 + y, 1.6], [12, 66 + y, .8]]); }
+    if (off) stars(g, hx, 4, f); else g.dots(60, 50, 110, 96, 9, f, ['#ffffff']);
+  },
+
   mirror(g, { pose, f, b, st }) {
     const M = ramp('#a8b8d4'), K = ramp('#4a5680'), P = ramp('#8a4ac0'), up = pose === 'heavy', quick = pose === 'quick';
     const glow = { blade: '#e8f0ff', hammer: '#d8a060', bow: '#a0e070', fire: '#ff8030', frost: '#70d0ff', spark: '#ffe850' }[st.last] || '#c8d8f0';
