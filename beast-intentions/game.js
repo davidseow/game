@@ -380,3 +380,4 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) music
 resize(); requestAnimationFrame(frame);
 // Only used by tests on localhost.
 if (location.hostname === 'localhost') window.__bi = { get S() { return S; }, set S(v) { S = v; }, get B() { return B; }, get V() { return V; }, get map() { return map; }, get ui() { return ui; }, me, startBattle, enterArea, openJournal, doAct, walkTo, scene: v => { if (v) scene = v; return scene; }, close: () => { dialog = null; }, get dialog() { return dialog; } };
+navigator.serviceWorker?.register('sw.js').catch(() => { /* no offline play here */ });
