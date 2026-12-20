@@ -601,6 +601,26 @@ export const MON = {
     end(b) { const s = b.m.st; if (s.jam) s.jam--; },
     next(b) { const s = b.m.st; s.beat = (s.beat + 1) % 4; if (s.beat === 0) b.learn('beat'); return ['wind', 'jab', 'slam', 'vent'][s.beat]; },
   },
+  grudge: {
+    name: 'Grudgemaw', area: 4, hp: 235, atk: 19, res: { blade: .6, hammer: .6, bow: .55, fire: .4, frost: .6, spark: .6 }, opener: 'punch',
+    look: 'Remembers every insult since the dawn of fire.',
+    moves: {
+      punch: { k: 'quick', d: .9, tell: 'It cracks its knuckles, glaring.', means: 'Jab. Guard.' },
+      stomp: { k: 'heavy', d: 1.8, tell: 'It lifts one great fist up high.', means: 'Pound. Dodge!' },
+      unleash: { k: 'own', tell: 'Every wound on its body blazes with light!', means: 'All your damage comes back. Guard to reflect it!' },
+    },
+    facts: [
+      ['return', 'It throws your own strength at you. Throw it back.', 'Guard when its wounds blaze: the whole grudge hits it instead.'],
+      ['store', 'Each wound starts to glow. It is counting.', 'It stores up the damage you deal, then lets it all out.'],
+      ['calm', 'It seems calmer after a nice cold drink.', 'Frost cools its temper and wipes the grudge away.'],
+    ],
+    hit(b, c) { const s = b.m.st; if (c.t === 'frost' && s.grudge) { s.grudge = 0; if (b.m.move === 'unleash') b.cancel(0); c.mult = 1; c.msg = 'Tsssss. It forgets what it was angry about.'; b.learn('calm'); return; } s.grudge = Math.min(3, (s.grudge || 0) + 1); c.msg = s.grudge > 2 ? 'All its wounds are glowing now!' : 'The wound glows. It will remember that.'; },
+    run(b) {
+      const s = b.m.st, n = s.grudge || 0; s.grudge = 0; b.learn('store');
+      if (b.act_ === 'guard') { b.say('The blast hits your shield and bounces back!'); b.sear(.13 * n); b.expose(1.6, 1, 'It reels from its own fury.'); b.learn('return'); } else { b.say('It gives back everything you gave it!'); b.hurt(b.m.atk * (.6 + n * 1) * (b.act_ === 'dodge' ? .7 : 1)); }
+    },
+    next: (b, r) => (b.m.st.grudge || 0) >= 3 || (b.m.st.grudge === 2 && r < .3) ? 'unleash' : r < .6 ? 'punch' : 'stomp',
+  },
   dragon: {
     name: 'Vyrmaxia', boss: 1, area: 4, hp: 418, atk: 22, res: { blade: .3, hammer: .3, bow: .25, fire: .2, frost: .35, spark: .4 }, opener: 'tail',
     look: 'The last dragon. She made sure of that.',

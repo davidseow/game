@@ -639,6 +639,25 @@ export const ART = {
     if (st.jam) g.dots(64, 50, 70, 60, 24, f, ['#fff06a', '#ffffff']);
   },
 
+  grudge(g, { pose, f, b, st }) {
+    const k = Math.min(3, st.grudge || 0), S = ramp(['#8a3a34', '#a8402c', '#cc4a24', '#f0641c'][k]), D = ramp('#4a2028'), G2 = ramp('#e8c25a'), T = tex.rock(1, .35), y = b, burst = pose === 'unleash', sw = 1 + k * .05;
+    if (k) g.glow(62, 56, 38 + k * 9, '#ff8a2c', .2 + k * .12);
+    each([[78, 4], [46, -4]], ([x, o]) => { g.l([[x, 78, 11], [x + o, 90, 8], [x + o, 99, 7]], S, { t: T }).e(x + o - 4, 101, 11, 4, D); claws(g, x + o - 15, 102, PI * .95, 3, 5, CLAW, 4); });
+    g.l(burst ? [[86, 44, 11], [104, 32, 9], [106, 14, 9]] : [[86, 46, 11], [102, 60, 9], [94, 76, 9]], S, { t: T });
+    g.e(64, 58 + y, 32 * sw, 28 * sw, S, { t: T });
+    // wounds that glow as it remembers them
+    for (let i = 0; i < 5; i++) { const x = 48 + (i * 17) % 40, q = 46 + (i * 23) % 30 + y, c = i < k * 2 ? '#ffe86a' : '#3a141c'; g.ln(x, q, x + 8, q + 5, c).ln(x + 1, q + 4, x + 6, q - 1, c); }
+    g.p([[38, 74 + y], [92, 74 + y], [88, 88], [76, 84], [66, 92], [54, 84], [42, 88]], D, { t: tex.shag(1, .5) }).l([[38, 75 + y, 2.6], [92, 75 + y, 2.6]], G2);
+    const hx = 48, hy = 32 + y;
+    each([[-11, PI + .6, 1], [14, -.6, 1.1]], ([o, a, z]) => g.l([[hx + o, hy - 8, 5.6], [hx + o + Math.cos(a) * 14 * z, hy - 12, 4.4], [hx + o + Math.cos(a) * 17 * z, hy - 30, .8]], G2, { t: tex.bands(3.4, .25, .6) }));
+    g.e(hx, hy, 18, 16, S, { t: T }).l([[hx - 14, hy + 10, 6], [hx + 6, hy + 12, 8]], S, { t: T }).l([[hx - 15, hy - 5, 4.4], [hx + 12, hy - 6, 4.6]], D);
+    g.eye(hx - 8, hy + 1, 3.4, k > 1 ? '#ffffff' : '#ffd24a', { brow: 1.6 }).eye(hx + 5, hy + 1, 3.6, k > 1 ? '#ffffff' : '#ffd24a');
+    g.e(hx - 5, hy + 12, 10, burst ? 7 : 3, MOUTH, { deco: 1 }).teeth(hx - 14, hy + 9, hx + 4, hy + 9, 5, 4).k(hx - 13, hy + 14, -PI / 2 - .2, 9, 2, BONE).k(hx + 4, hy + 14, -PI / 2 + .2, 9, 2, BONE);
+    g.l(burst ? [[38, 62 + y, 10], [18, 42, 9], [16, 16, 9]] : pose === 'punch' ? [[40, 64 + y, 10], [24, 66, 9], [8, 60, 10]] : pose === 'stomp' ? [[38, 62, 10], [14, 44, 9], [22, 18, 10]] : [[40, 64 + y, 10], [24, 70 + y, 8.5], [28, 82 + y, 8.5]], S, { t: T });
+    if (burst) { for (const [x, q] of [[16, 10], [106, 10]]) g.flame(x, q + 8, 11, 26, f + x); g.flame(62, 34, 18, 34, f, undefined, 1); for (let i = 0; i < 8; i++) { const a = i * PI / 4 + f * .2; g.ln(60 + Math.cos(a) * 44, 56 + Math.sin(a) * 44, 60 + Math.cos(a) * 54, 56 + Math.sin(a) * 54, '#ffe86a'); } }
+    if (pose === 'stun') stars(g, hx, 0, f);
+  },
+
   dragon(g, { pose, f, b, st }) {
     const S = ramp('#a82c34'), U = ramp('#e0b060'), W = ramp('#6a2248'), T = tex.scales(6, .2), fly = pose === 'fly', down = pose === 'stun', red = pose === 'breathR', blue = pose === 'breathB', breath = red || blue, tail = pose === 'tail', claw = pose === 'claw';
     const y = fly ? -14 + b * 3 : b, fl = fly ? [-16, 0, 16, 0][f] : down ? 18 : 0;
