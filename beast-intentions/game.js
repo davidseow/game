@@ -255,7 +255,9 @@ function endBattle() {
     V.result = 1; ask(V.ent.type === 'gate' ? `${d.name} falls!` : 'Victory!', lines, [['Continue', () => { if (end && !S.won) { S.won = true; scene = 'ending'; } else scene = 'map'; save(); }, { gold: 1 }], ['Read its page', () => { scene = 'map'; save(); openJournal(id); }]]);
   } else if (B.over === 'lost') {
     const g = Math.round(S.gold * .25), s = st(); S.gold -= g; S.hp = s.max; S.mp = s.mpMax; sfx('lose'); V.result = 1; const go = () => { me.x = CAMP[0]; me.y = CAMP[1]; me.path = []; scene = 'map'; save(); };
-    ask('You were beaten', [`You wake up at camp, ${g} gold lighter.`, { t: 'But you keep everything you learned.', col: C.green }], [['Back to camp', go, { gold: 1 }], ['Read its page', () => { go(); openJournal(id); }]]);
+    // Losing always teaches something: the next clue you have not seen.
+    const pg = page(id), hint = d.facts.find(q => !pg.facts[q[0]]); if (hint) pg.facts[hint[0]] = 1;
+    ask('You were beaten', [`You wake up at camp, ${g} gold lighter.`, hint ? { icon: 'study', t: `Nursing your bruises, you wonder: "${hint[1]}"`, col: C.gold } : { t: 'But you keep everything you learned.', col: C.green }], [['Back to camp', go, { gold: 1 }], ['Read its page', () => { go(); openJournal(id); }]]);
   } else { V.result = 1; if (B.over === 'fled') { if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; } ask('It got away', ['Along with whatever it took. Next time, do not let it run.'], [['Continue', () => { scene = 'map'; save(); }]]); } }
   save();
 }
