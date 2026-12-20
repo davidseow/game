@@ -165,7 +165,7 @@ function drawCamp() {
   if (!S.bounty) S.bounty = newBounty(S.pages);
   const bn = S.bounty, by = y0 + 22 + 5 * (rh + 1) + 27;
   if (by + 24 <= H - 3) button(8, by, W - 16, 24, bn ? `Bounty: ${MON[bn.mon].name}, ${bn.gold} gold` : 'Bounties: beat a beast first', () => ask('Guild bounty', [{ t: `Beat ${MON[bn.mon].name} ${RULES[bn.rule].t}.` }, { icon: 'coin', t: `${bn.gold} gold and bonus XP` }, { t: `Found in ${AREAS[MON[bn.mon].area]}. Claimed so far: ${S.bounties || 0}`, col: C.dim }], [['I will do it', null, { gold: 1 }], ['Offer me another', () => { S.bounty = newBounty(S.pages, bn.mon) || bn; save(); }]], { mon: bn.mon }), { off: !bn });
-  const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
+  const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
 }
 
 // ---------- journal ----------
@@ -199,12 +199,29 @@ function drawJournal() {
 
 // ---------- battle ----------
 let B = null, V = null;
+// Arena: one random beast after another, no camp between them. Win and stake the pot again, or walk away with it.
+let arena = null;
+const HPS = [60, 92, 128, 168, 215], ATKS = [9, 12.5, 15.5, 18, 21]; // typical beast per area, to bring old ones up to strength
+const arenaIntro = () => ask('The Guild Arena', ['Beasts from every land you have opened, one after another. Every fifth is a boss.', 'Each win grows the pot. Leave whenever you like, but if you fall, the pot is gone.', { t: `Best run: ${S.arenaBest || 0}`, col: C.gold }], [['Enter', () => { const s = st(); S.hp = s.max; S.mp = s.mpMax; arena = { n: 0, pot: 0, last: null }; arenaNext(); }, { gold: 1 }], ['Not today']]);
+function arenaNext() {
+  const boss = arena.n % 5 === 4, pool = IDS.filter(i => MON[i].area <= S.open && !!MON[i].boss === boss && i !== arena.last && i !== 'snatchkin' && (!boss || S.bosses[MON[i].area])), id = pool[Math.random() * pool.length | 0], a = MON[id].area, grow = .8 + arena.n * .06;
+  arena.last = id; startBattle(id, { type: 'arena', tier: { hp: HPS[S.open] / HPS[a] * grow, atk: ATKS[S.open] / ATKS[a] * grow } });
+}
+const arenaLeave = () => { S.gold += arena.pot; arena = null; const s = st(); S.hp = s.max; S.mp = s.mpMax; scene = 'camp'; save(); };
+function arenaEnd(id) {
+  V.result = 1;
+  if (B.over === 'won') {
+    arena.n++; const add = (7 + S.open * 5) * arena.n * (MON[id].boss ? 2 : 1), s = st(), best = arena.n > (S.arenaBest || 0); arena.pot += add; if (best) S.arenaBest = arena.n; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .3)); S.mp = Math.min(s.mpMax, S.mp + 2); sfx('win');
+    ask(`Arena: ${arena.n} won`, [{ icon: 'coin', t: `Pot: ${arena.pot} gold (+${add})` }, { icon: 'potion', t: 'You catch your breath: some health and mana back.' }, best ? { t: 'Your best run yet!', col: C.green } : { t: `Best run: ${S.arenaBest}`, col: C.dim }], [['Next beast' + (arena.n % 5 === 4 ? ': a boss!' : ''), arenaNext, { gold: 1 }], [`Leave with ${arena.pot} gold`, arenaLeave]]);
+  } else { const n = arena.n; arena.pot = 0; sfx('lose'); ask('The crowd goes quiet', [`You won ${n} ${n === 1 ? 'fight' : 'fights'} before you fell. The pot is gone.`, { t: `Best run: ${S.arenaBest || 0}`, col: C.gold }], [['Back to camp', arenaLeave, { gold: 1 }]]); }
+  save();
+}
 function startBattle(id, ent) {
-  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.gold ? { hp: 1.5, atk: 1.3 } : undefined);
+  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   scene = 'battle'; sfx('start'); save();
   if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (gold) { V.msg = 'A gilded beast! Tougher and meaner, but it pays triple gold.'; V.col = C.gold; } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
-  if (S.bounty?.mon === id && !V.msg) { V.msg = `Bounty: win ${RULES[S.bounty.rule].t}.`; V.col = C.gold; }
+  if (S.bounty?.mon === id && !V.msg && ent.type !== 'arena') { V.msg = `Bounty: win ${RULES[S.bounty.rule].t}.`; V.col = C.gold; }
 }
 const COLS = { blade: '#e8f4ff', hammer: '#e0c090', bow: '#f0e0b0', fire: '#ff8a2c', frost: '#9ae0ff', spark: '#fff06a', poison: '#a8e04a' };
 const mx = () => W - 150 + 66, gyOf = () => Math.round((H - 122) * .84);
@@ -250,6 +267,7 @@ function doAct(a) { if (!V.ready || !B.can(a)) { sfx('nope'); return; } V.ready 
 function takeBack() { const p = B.p; Object.assign(S, { hp: p.hp, mp: p.mp, potions: p.potions, gold: p.gold }); }
 function endBattle() {
   takeBack(); const id = B.id, d = MON[id], a = d.area, lines = [];
+  if (V.ent.type === 'arena') { arenaEnd(id); return; }
   if (B.over === 'won') {
     if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; }
     const pg = page(id), firstM = pg.done && !pg.paid, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][a], 1.35)), xp = Math.round(base * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1)), gold = Math.round((V.ent.gold ? 3 : 1) * (9 + a * 7) * (d.rich || 1) * (d.boss ? 5 : 1)); if (firstM) pg.paid = 1;
@@ -288,7 +306,7 @@ function drawBattle() {
   ctx.restore();
   // monster plate
   box(2, 2, W - 60, 24); text(ctx, (V.ent.gold ? 'Gilded ' : '') + d.name, 8, 6, V.ent.gold ? C.gold : C.txt); bar(8, 17, W - 74, 4, V.hp / B.m.max, V.hp / B.m.max < .3 ? C.red : C.green, '#2a1a2c'); if (page(B.id).done && !V.ent.gold) text(ctx, 'mastered', W - 66, 6, C.green, { align: 'r' });
-  button(W - 56, 2, 26, 26, '', () => { if (V.ready) openJournal(B.id, 1); }, { icon: 'book' }); button(W - 29, 2, 27, 26, 'Run', () => { if (!V.ready) return; ask('Run away?', ['It will get one free hit in.'], [['Run', flee], ['Stay and fight']]); }, {});
+  button(W - 56, 2, 26, 26, '', () => { if (V.ready) openJournal(B.id, 1); }, { icon: 'book' }); button(W - 29, 2, 27, 26, 'Run', () => { if (!V.ready) return; if (V.ent.type === 'arena') { ask('No running here', ['The arena gates are shut until the fight is over.']); return; } ask('Run away?', ['It will get one free hit in.'], [['Run', flee], ['Stay and fight']]); }, {});
   // message panel
   const py = sh, mv = d.moves[B.m.move], known = page(B.id).tells[B.m.move]; box(0, py, W, 122); hot(0, 0, W, py + 46, () => { if (!V.ready) V.t = Math.min(V.t, .02); });
   if (V.ready && !V.msg) { const s = B.m.stun > 0 || B.m.st.pile ? [stunText(), '', 1] : [mv.tell, known ? mv.means : Object.values(S.pages).reduce((n, p) => n + p.kills, 0) < 3 ? 'Not sure? Study it.' : 'What will it do?', known]; const L = wrap(s[0], W - 16); L.forEach((l, i) => text(ctx, l, 8, py + 6 + i * 10)); wrap(s[1], W - 16).forEach((l, i) => text(ctx, l, 8, py + 6 + (L.length + i) * 10, s[2] ? C.gold : '#7a6e90')); } else if (V.msg) tip(V.msg, 8, py + 6, W - 16, V.col);
