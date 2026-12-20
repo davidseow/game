@@ -87,7 +87,7 @@ function buzz(pattern) {
 
 function track(name, params) {
   if (TEST_BLOCK) return;
-  if (typeof gtag === 'function') gtag('event', name, { ...params, app_version: APP_VERSION });
+  if (typeof gtag === 'function') gtag('event', name, { ...params, game: 'gator-grab-auto', app_version: APP_VERSION });
 }
 
 // Counts this run and returns its number (1 = first run on this phone).
