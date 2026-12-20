@@ -14,7 +14,7 @@ const dayBefore = k => { const [y, m, d] = k.split('-').map(Number); return dayK
 /** Today's hunt, from the areas opened so far. `open` is fixed when the day starts, so clearing a boss does not change it. */
 export function dailyHunt(day, open) {
   const r = rng([...day].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) | 0, 7)); for (let i = 0; i < 3; i++) r();
-  const ids = IDS.filter(i => MON[i].area <= open && !MON[i].boss && i !== 'snatchkin'), ks = Object.keys(TWISTS);
+  const ids = IDS.filter(i => MON[i].area <= open && !MON[i].boss && !MON[i].moon && i !== 'snatchkin'), ks = Object.keys(TWISTS);
   return { mon: ids[r() * ids.length | 0], twist: ks[r() * ks.length | 0] };
 }
 /** Bring the saved record up to date: a new day clears `won`, and a missed day ends the streak. */

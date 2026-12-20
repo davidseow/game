@@ -27,7 +27,7 @@ export function makeMap(area) {
     const place = (o, ok, gap) => { for (let i = 0; i < 400; i++) { const [X, Y] = open[r() * open.length | 0]; if (used(X, Y, gap) || !ok(X, Y)) continue; ents.push({ ...o, x: X, y: Y }); const g = flood(cell, CAMP, (a, b) => ents.some(e => e.fix && e.x === a && e.y === b)); if (!o.fix || g.cells.length >= f.cells.length - ents.filter(e => e.fix).length) return; ents.pop(); } };
     for (let i = 0; i < 4; i++) place({ type: 'chest', id: i, fix: 1 }, (X, Y) => !path[at(X, Y)], 5);
     for (let i = 0; i < 2; i++) place({ type: 'sign', id: i, fix: 1 }, (X, Y) => !path[at(X, Y)] && D4.some(([a, b]) => path[at(X + a, Y + b)]), 6);
-    const sp = IDS.filter(id => MON[id].area === area && !MON[id].boss);
+    const sp = IDS.filter(id => MON[id].area === area && !MON[id].boss && !MON[id].moon);
     for (let n = 0; n < 2; n++) for (const id of sp) place({ type: 'mon', mon: id, id: id + n, fix: MON[id].chest ? 1 : 0 }, (X, Y) => !MON[id].chest || !path[at(X, Y)], 3);
     if (ents.length !== 8 + sp.length * 2) continue;
     return { area, cell, path, ents };

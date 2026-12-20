@@ -1,7 +1,7 @@
 // Feats: goals that pay gold once. Each says how far along the save is, so old saves get credit for what they have already done.
 import { IDS, MON } from './monsters.js';
 const done = (S, f = () => true) => IDS.filter(i => S.pages[i]?.done && f(i)).length;
-const fullLands = S => [0, 1, 2, 3, 4].filter(a => IDS.every(i => MON[i].area !== a || S.pages[i]?.done)).length;
+const fullLands = S => [0, 1, 2, 3, 4].filter(a => IDS.every(i => MON[i].area !== a || MON[i].moon || S.pages[i]?.done)).length;
 export const FEATS = {
   first: { n: 'First Page', t: 'Master a beast', gold: 20, goal: 1, at: S => done(S) },
   ten: { n: 'Field Guide', t: 'Master 10 beasts', gold: 100, goal: 10, at: S => done(S) },
@@ -9,6 +9,7 @@ export const FEATS = {
   land: { n: 'Local Expert', t: 'Master every beast in one land', gold: 120, goal: 1, at: fullLands },
   clean: { n: 'Untouchable', t: 'Win without losing any health', gold: 60, goal: 1, at: S => S.count?.clean || 0 },
   quick: { n: 'Textbook', t: 'Win 10 fights in 4 rounds or fewer', gold: 80, goal: 10, at: S => S.count?.quick || 0 },
+  grade: { n: 'Straight S', t: 'Earn an S on 12 beasts', gold: 200, goal: 12, at: S => IDS.filter(i => S.pages[i]?.best === 3).length },
   gilded: { n: 'Gold Rush', t: 'Beat 5 gilded beasts', gold: 100, goal: 5, at: S => S.count?.gilded || 0 },
   bounty: { n: 'On the Payroll', t: 'Claim 5 bounties', gold: 100, goal: 5, at: S => S.bounties || 0 },
   arena: { n: 'Crowd Pleaser', t: 'Win 8 in a row in the Arena', gold: 150, goal: 8, at: S => S.arenaBest || 0 },

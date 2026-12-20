@@ -1,0 +1,17 @@
+// Pals: mastered beasts you can befriend at camp. One walks with you, and answers when you call it with a full Instinct.
+// go(b) runs inside Battle.act (see instinct() in monsters.js), so it must not touch the DOM.
+export const PALS = {
+  gloop: { n: 'Pudding', says: ['Blorp.', 'I ate a flower. Sorry.', 'You are warm.', 'Was that a snail?'], t: 'Holds a beast for 2 turns.', go(b) { b.strike(1, 'Pudding hugs it. Pudding will not let go.'); b.expose(1.4, 2); } },
+  burrow: { n: 'Digby', says: ['Good soil here.', 'I smell worms!', 'The sun is too loud.', 'Want a hole? I can do holes.'], t: 'One huge hit from below.', go(b) { b.strike(3, 'Digby bursts up right underneath it!'); b.cancel(0); } },
+  mudling: { n: 'Puddle', says: ['Squelch.', 'You look too clean.', 'Rain soon. Lovely.', 'I was a puddle once.'], t: 'Heals you, stops the beast.', go(b) { b.strike(1, 'Puddle flops on it, then on you. Lovely.'); b.mend(.35); b.cancel(1); } },
+  crab: { n: 'Pebble', says: ['Stay behind me.', 'Click. Click.', 'I could live in that tent.', 'Nice rock. Single?'], t: 'Next 3 hits hurt 70% less.', go(b) { b.strike(1.3, 'Pebble shoves it back and stands guard.'); b.p.shell = 3; b.cancel(0); } },
+  gargoyle: { n: 'Gary', says: ['I blinked. Did you see?', 'Pigeons. I hate pigeons.', 'Do not stare. I do that.', 'My knees are gravel.'], t: 'Stuns. Your hits do double.', go(b) { b.strike(.8, 'Gary stares. It stiffens all over.'); b.expose(2, 2); } },
+  snatchkin: { n: 'Fingers', says: ['That was in my pocket already.', 'Is that chest locked?', 'I counted your gold. Nice.', 'Finders, keepers.'], t: 'A hit, and some gold.', go(b) { const g = 12 + b.def.area * 8; b.strike(1.6, `Fingers is in and out with ${g} gold!`); b.p.gold += g; b.cancel(1); } },
+  volt: { n: 'Sparky', says: ['Bzzt!', 'Touch my shell. Go on.', 'I feel a storm. It is me.', 'Your hair looks great.'], t: 'A jolt, and full mana.', go(b) { b.strike(1.6, 'Sparky zaps it, then zaps you. Mana full!'); b.p.mp = b.p.mpMax; b.cancel(1); } },
+  grudge: { n: 'Mildred', says: ['I remember that tree.', 'He looked at you funny.', 'I am fine. FINE.', 'I keep a list. You are not on it.'], t: 'Hits back for all your pain.', go(b) { b.strike(Math.max(1.6, b.lost * 1.3 / b.p.pow), 'Mildred remembers every single hit.'); b.cancel(1); } },
+};
+/** What a beast wants before it will follow you. */
+export const treat = area => 50 + area * 60;
+/** Wins together grow the bond. Each heart makes the pal hit harder. */
+export const BONDS = [4, 12, 30], BOND_UP = .15;
+export const heartsOf = n => BONDS.filter(b => (n || 0) >= b).length;

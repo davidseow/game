@@ -2,6 +2,7 @@
 // moves: k = quick (guard it) | heavy (dodge it) | cast (guard or dodge halves it) | none | own (custom `run`)
 //        tell = what you can see before it happens; means = what the journal says once you have learned it
 // facts: [key, clue from Study, proven fact]. The first is the monster's secret: prove it to master the monster.
+import { PALS, BOND_UP } from './pals.js';
 export const AREAS = ['Mossmeadow', 'Sunken Fen', 'Ashen Crypt', 'Frostfang Peaks', 'Ember Deep'];
 export const TOOLS = {
   blade: { n: 'Blade', base: 1, melee: 1, phys: 1 },
@@ -22,6 +23,11 @@ export const PERKS = {
   cruel: { n: 'Opportunist', icon: 'hammer', t: 'Stunned beasts take 25% more damage.' },
   brew: { n: 'Strong Brew', icon: 'potion', t: 'Potions in a fight heal half as much again.' },
 };
+/** Instinct: each beast you read right fills it by one, a clean hit drains one. Full, it buys one big move. */
+export const INSTINCT = 3;
+/** Weapon ranks: weak points hit with a weapon or spell make it stronger for good. */
+export const RANKS = [10, 35, 90], RANK_UP = .08;
+export const rankOf = (skill, t) => RANKS.filter(n => (skill?.[t] || 0) >= n).length;
 const quiet = b => b.act_ === 'guard' || b.act_ === 'study';
 
 export const MON = {
@@ -122,6 +128,29 @@ export const MON = {
       if (b.m.move === 'dig') { if (c.t === 'hammer') { c.mult = 2.2; c.msg = 'THUMP! It shoots out of the ground!'; b.expose(2.2, 2); b.learn('thump'); } else { c.mult = 0; c.msg = 'You attack a patch of soil.'; b.learn('dirt'); } } else if (c.t === 'fire' && !s.lamp) { s.lamp = 4; c.msg = 'It covers its eyes and stumbles!'; b.cancel(0); b.learn('lamp'); }
     },
     end(b) { if (b.m.st.lamp) b.m.st.lamp--; },
+  },
+  stag: {
+    name: 'Moonhart', moon: 1, area: 0, hp: 105, atk: 10, rich: 4, res: { blade: .3, hammer: .3, bow: .3, fire: .3, frost: .3, spark: .3 }, opener: 'idle',
+    look: 'Comes with the full moon. It is hunting for a worthy hunter.', bye: 'Moonhart bows to you, and melts into the moonlight.',
+    moves: {
+      jab: { k: 'quick', d: 1, tell: 'It lowers its antlers at you.', means: 'Antler jab. Guard.' },
+      leap: { k: 'heavy', d: 2, tell: 'It rears up, hooves in the air.', means: 'Flying leap. Dodge!' },
+      stars: { k: 'own', tell: 'It looks up. The stars begin to fall.', means: 'Starfall. Stand still, Study, and make a wish!' },
+      idle: { k: 'none', tell: 'It watches you closely, breathing silver.', means: 'Harmless. It is judging you.' },
+    },
+    facts: [
+      ['trust', 'It is not your weapon that is being tested.', 'Spend a full Instinct on it, and it kneels to you.'],
+      ['wish', 'What do you do when you see a falling star?', 'Study the falling stars: your wish fills two Instinct gems.'],
+      ['light', 'It is made mostly of moonbeams.', 'Ordinary attacks barely scratch it.'],
+    ],
+    pose: b => b.calm ? 'kneel' : 0,
+    hit(b, c) { c.msg = 'Your attack slides through the moonlight.'; b.learn('light'); },
+    sensed(b) { b.expose(2.2, 3, 'It saw you trust yourself. It kneels.', 'kneel'); b.learn('trust'); },
+    run(b) {
+      if (b.act_ === 'study') { b.say('You make a wish. A star lands softly in your hands.'); b.read(); b.read(); b.learn('wish'); return; }
+      b.say('Stars rain down all around you!'); b.hurt(b.m.atk * 1.5 * (b.act_ === 'guard' ? .5 : b.act_ === 'dodge' ? .7 : 1));
+    },
+    zero(b) { b.calm = 1; return false; },
   },
   troll: {
     name: 'Mother Grumble', boss: 1, area: 0, hp: 150, atk: 11, res: { blade: .65, hammer: .65, bow: .6, fire: 1.2 },
@@ -719,11 +748,12 @@ export class Battle {
   constructor(p, id, page, rnd = Math.random, tier = { hp: 1, atk: 1 }) {
     const d = MON[id];
     this.id = id; this.def = d; this.p = p; this.page = page; this.rnd = rnd;
-    p.locks = {}; p.poison = 0; p.stone = 0; this.perks = p.perks || []; p.focus = this.perks.includes('first') ? 1.5 : 0;
-    const hp = Math.round(d.hp * tier.hp);
-    this.m = { hp, max: hp, atk: d.atk * tier.atk, st: clone(d.init || {}), move: d.opener || 'idle', stun: 0, exp: 1, spose: 0, off: 0 };
+    p.locks = {}; p.poison = 0; p.stone = 0; p.shell = 0; this.perks = p.perks || []; p.focus = this.perks.includes('first') ? 1.5 : 0;
+    this.trait = tier.trait; this.plates = this.trait === 'armoured' ? 3 : 0; const lazy = this.trait === 'drowsy';
+    const hp = Math.round(d.hp * tier.hp * (lazy ? 1.4 : 1));
+    this.m = { hp, max: hp, atk: d.atk * tier.atk * (lazy ? .75 : 1), st: clone(d.init || {}), move: d.opener || 'idle', stun: 0, exp: 1, spose: 0, off: 0 };
     if (!d.moves[this.m.move]) this.m.move = Object.keys(d.moves)[0];
-    this.over = null; this.ev = []; this.used = {}; this.lost = 0; this.stolen = { gold: 0, potions: 0 }; this.turns = 0;
+    this.over = null; this.ev = []; this.used = {}; this.weak = {}; this.lost = 0; this.stolen = { gold: 0, potions: 0 }; this.turns = 0;
   }
   get pose() {
     const own = this.def.pose && this.def.pose(this);
@@ -732,7 +762,7 @@ export class Battle {
     const mv = this.def.moves[this.m.move];
     return mv.pose || this.m.move;
   }
-  push(e, o = {}) { if (!this.sim) this.ev.push({ e, ...o, s: { hp: this.m.hp, php: this.p.hp, mp: this.p.mp, pose: this.pose, st: clone(this.m.st) } }); }
+  push(e, o = {}) { if (!this.sim) this.ev.push({ e, ...o, s: { hp: this.m.hp, php: this.p.hp, mp: this.p.mp, ins: this.p.instinct || 0, pose: this.pose, st: clone(this.m.st) } }); }
   say(text) { this.push('say', { text }); }
   learn(key) {
     if (this.sim || this.page.facts[key] === 2) return;
@@ -740,8 +770,9 @@ export class Battle {
     this.push('learn', { text: this.def.facts.find(f => f[0] === key)[2] });
   }
   worn(id) { return this.perks.includes('c_' + id); }
-  hurt(n) { if (this.worn('bristleback') && this.def.moves[this.m.move].k === 'heavy') n *= .75; if (this.worn('yeti') && this.def.boss) n *= .85;
-    n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); if (this.act_ === 'study' && this.perks.includes('scholar')) n = Math.ceil(n / 2); const save = n >= this.p.hp && this.p.hp > 0 && !this.winded && this.perks.includes('wind'); if (save) { this.winded = 1; n = this.p.hp - 1; } this.p.hp = Math.max(0, this.p.hp - n); this.lost += n; this.push('phit', { n }); if (save) this.say('Second Wind! You refuse to fall.'); }
+  hurt(n) { if (this.trait === 'furious' && this.m.hp < this.m.max / 2) n *= 1.35; if (this.worn('bristleback') && this.def.moves[this.m.move].k === 'heavy') n *= .75; if (this.worn('yeti') && this.def.boss) n *= .85; if (this.p.shell) { this.p.shell--; n *= .3; }
+    n = Math.max(1, Math.round(n * (.92 + this.rnd() * .16))); if (this.act_ === 'hammer') n = Math.round(n * 1.15); if (this.act_ === 'study' && this.perks.includes('scholar')) n = Math.ceil(n / 2); const save = n >= this.p.hp && this.p.hp > 0 && !this.winded && this.perks.includes('wind'); if (save) { this.winded = 1; n = this.p.hp - 1; } this.p.hp = Math.max(0, this.p.hp - n); this.lost += n; if (n > this.p.max * .12 && this.p.instinct) this.p.instinct--; this.push('phit', { n }); if (save) this.say('Second Wind! You refuse to fall.');
+    if (n > this.p.max * .05 && !this.pricked) { if (this.trait === 'vampire') this.heal(n * .5 / this.m.max); if (this.trait === 'toxic') this.poison(2); } }
   heal(f, text) { const n = Math.min(this.m.max - this.m.hp, Math.round(this.m.max * f)); if (n <= 0) return; this.m.hp += n; this.push('mheal', { n, text }); }
   sear(f, text) { const n = Math.round(this.m.max * f); this.m.hp = Math.max(0, this.m.hp - n); this.push('mhit', { n, text, cls: 2, t: 'fire' }); }
   poison(n) { if (this.worn('sporeling')) return; this.p.poison = Math.max(this.p.poison, n); }
@@ -749,11 +780,17 @@ export class Battle {
   expose(x, turns, text, pose = 0) { this.m.stun = turns; this.m.exp = x; this.m.spose = pose; this.cut = 1; if (text) this.say(text); }
   wake() { this.m.stun = 0; }
   steal() { const p = this.p; this.m.st.loot = 1; if (p.potions > 0 && this.rnd() < .5) { p.potions--; this.stolen.potions++; this.say('It nicks a potion!'); } else { const g = Math.min(p.gold, 20 + Math.round(p.gold * .15)); p.gold -= g; this.stolen.gold += g; this.say(`It swipes ${g} gold!`); } }
+  read() { const p = this.p; if ((p.instinct || 0) < INSTINCT) { p.instinct = (p.instinct || 0) + 1; this.push('read', { n: p.instinct }); } }
+  /** A blow that ignores hide, shell and tricks, for `x` times your strength. */
+  strike(x, text) { if (this.p.pal) x *= 1 + BOND_UP * (this.p.hearts || 0); const n = Math.min(this.m.hp, Math.max(1, Math.round(this.p.pow * x * (.92 + this.rnd() * .16)))); this.m.hp -= n; this.push('mhit', { n, t: 'instinct', cls: 3, text }); }
+  mend(f) { const p = this.p, n = Math.min(p.max - p.hp, Math.round(p.max * f)); p.hp += n; p.poison = 0; this.push('pheal', { n }); }
+  instinct() { this.p.instinct = 0; const pal = PALS[this.p.pal]; if (pal) pal.go(this); else { this.strike(1.8, 'You see the opening, and take it!'); this.cancel(1); } if (this.m.hp > 0 && this.def.sensed) this.def.sensed(this); }
   back() { const s = this.stolen, p = this.p; if (s.gold || s.potions) { p.gold += s.gold; p.potions += s.potions; this.stolen = { gold: 0, potions: 0 }; this.m.st.loot = 0; this.say('It drops everything it stole!'); } this.m.st.loot = 0; }
   can(a) {
     const p = this.p;
     if (TOOLS[a]) return p.tools.includes(a) && !p.locks[a] && p.mp >= (TOOLS[a].mp || 0);
     if (a === 'potion') return p.potions > 0;
+    if (a === 'instinct') return p.instinct >= INSTINCT;
     return true;
   }
 
@@ -768,6 +805,7 @@ export class Battle {
       if (a === 'potion' && def.given && def.given(this)) { p.potions--; return this.finish('won'); } // the beast is helped, not beaten
       if (a === 'potion') { p.potions--; const n = Math.min(p.max - p.hp, Math.round(p.max * (this.perks.includes('brew') ? .83 : .55))); p.hp += n; p.poison = 0; this.push('pheal', { n }); }
       if (a === 'study') this.study();
+      if (a === 'instinct') this.instinct();
     }
     if (p.hp <= 0) return this.finish('lost');
     if (m.hp <= 0 && !(def.zero && def.zero(this))) return this.finish('won');
@@ -786,19 +824,23 @@ export class Battle {
     if (wasStun) { if (def.stunHit) def.stunHit(this, c); else c.mult = Math.max(1, c.mult > 1.3 ? 1.25 : 1) * m.exp; if (this.perks.includes('cruel')) c.mult *= 1.25; } else { def.hit && def.hit(this, c); if (m.off) c.mult *= 1.5; }
     m.off = 0;
     if (c.heal) { this.push('swing', { t }); if (c.msg) this.say(c.msg); this.heal(c.heal); this.rate(t, -1); return; }
-    let n = Math.round(p.pow * T.base * c.mult * (.92 + this.rnd() * .16) * (p.focus || 1)); p.focus = 0;
+    let n = Math.round(p.pow * T.base * c.mult * (.92 + this.rnd() * .16) * (p.focus || 1) * (1 + RANK_UP * rankOf(p.skill, t))); p.focus = 0;
     if ((t === 'fire' && this.worn('wisp')) || (t === 'frost' && this.worn('siren'))) n = Math.round(n * 1.25);
     if (this.worn('bones') && p.hp < p.max / 3) n = Math.round(n * 1.3);
+    if (this.plates && !c.kill && n > 0) { this.plates--; n = Math.round(n / 2); }
     if (c.mult > 0) n = Math.max(1, n);
     if (c.kill) n = m.hp;
     const cls = c.kill ? 3 : c.mult >= 1.6 ? 3 : c.mult >= .75 ? 2 : c.mult > 0 ? 1 : 0;
     m.hp = Math.max(0, m.hp - n);
     if (!wasStun) this.rate(t, cls);
+    if (cls === 3) { this.reads = 1; if (!this.sim) this.weak[t] = (this.weak[t] || 0) + 1; }
     if (cls === 3 && this.perks.includes('tap')) p.mp = Math.min(p.mpMax, p.mp + 1);
     // Show the blow first, then whatever the monster's rule caused (journal entries, counter-hits).
     const caused = this.ev.splice(from);
     this.push('mhit', { n, t, cls, text: c.msg });
     if (this.ev.length) this.ev[this.ev.length - 1].s.php = php;
+    if (this.trait === 'thorny' && c.melee && n > 0 && m.hp > 0) { this.pricked = 1; this.hurt(m.atk * .3); this.pricked = 0; }
+    if (this.reads) { this.reads = 0; this.read(); }
     for (const e of caused) { e.s.hp = m.hp; e.s.pose = this.pose; e.s.st = clone(m.st); this.ev.push(e); }
   }
   rate(t, cls) { if (!this.sim) this.page.tools[t] = Math.max(this.page.tools[t] ?? -1, cls); }
@@ -813,10 +855,10 @@ export class Battle {
     const { p, m, def } = this, a = this.act_;
     if (m.stun > 0 && (wasStun || this.cut)) { if (wasStun) m.stun--; if (wasStun && m.stun === 0) this.say('It shakes itself awake.'); } else if (!this.cut && !wasStun && !(def.idleIf && def.idleIf(this))) {
       const id = m.move, mv = def.moves[id];
-      if (mv.k === 'own') { this.push('lunge'); def.run(this, id); this.know(id); } else if (mv.k !== 'none') {
+      if (mv.k === 'own') { this.push('lunge'); def.run(this, id); if (m.stun > 0) this.read(); this.know(id); } else if (mv.k !== 'none') {
         const base = m.atk * mv.d * (def.dmg ? def.dmg(this) : 1);
         this.push('lunge', { heavy: mv.k === 'heavy' });
-        if (mv.k === 'heavy' && a === 'dodge') { this.push('miss'); m.off = 1; if (def.dodged) def.dodged(this, id); if (m.off && !m.stun) this.say('You roll clear. It is off balance!'); } else if (mv.k === 'quick' && a === 'guard') { this.push('block'); this.hurt(base * .12); if (this.perks.includes('spikes')) { const n = Math.min(m.hp - 1, Math.round(p.pow * .45)); if (n > 0) { m.hp -= n; this.push('mhit', { n, t: 'blade', cls: 2, text: 'It impales itself on your shield spikes.' }); } } if (def.guarded) def.guarded(this, id); } else {
+        if (mv.k === 'heavy' && a === 'dodge') { this.push('miss'); this.read(); m.off = 1; if (def.dodged) def.dodged(this, id); if (m.off && !m.stun) this.say('You roll clear. It is off balance!'); } else if (mv.k === 'quick' && a === 'guard') { this.push('block'); this.hurt(base * .12); this.read(); if (this.perks.includes('spikes')) { const n = Math.min(m.hp - 1, Math.round(p.pow * .45)); if (n > 0) { m.hp -= n; this.push('mhit', { n, t: 'blade', cls: 2, text: 'It impales itself on your shield spikes.' }); } } if (def.guarded) def.guarded(this, id); } else {
           if (mv.k === 'heavy' && a === 'guard') this.say('It smashes straight through your guard!');
           if (mv.k === 'quick' && a === 'dodge') this.say('Too fast! It catches you mid-roll.');
           this.hurt(base * (a === 'guard' ? .75 : a === 'dodge' && mv.k === 'quick' && this.perks.includes('feet') ? .5 : 1)); if (p.hp > 0 && def.landed) def.landed(this, id);
