@@ -25,6 +25,9 @@ export const PERKS = {
 };
 /** Instinct: each beast you read right fills it by one, a clean hit drains one. Full, it buys one big move. */
 export const INSTINCT = 3;
+/** Weapon ranks: weak points hit with a weapon or spell make it stronger for good. */
+export const RANKS = [10, 35, 90], RANK_UP = .08;
+export const rankOf = (skill, t) => RANKS.filter(n => (skill?.[t] || 0) >= n).length;
 const quiet = b => b.act_ === 'guard' || b.act_ === 'study';
 
 export const MON = {
@@ -727,7 +730,7 @@ export class Battle {
     const hp = Math.round(d.hp * tier.hp * (lazy ? 1.4 : 1));
     this.m = { hp, max: hp, atk: d.atk * tier.atk * (lazy ? .75 : 1), st: clone(d.init || {}), move: d.opener || 'idle', stun: 0, exp: 1, spose: 0, off: 0 };
     if (!d.moves[this.m.move]) this.m.move = Object.keys(d.moves)[0];
-    this.over = null; this.ev = []; this.used = {}; this.lost = 0; this.stolen = { gold: 0, potions: 0 }; this.turns = 0;
+    this.over = null; this.ev = []; this.used = {}; this.weak = {}; this.lost = 0; this.stolen = { gold: 0, potions: 0 }; this.turns = 0;
   }
   get pose() {
     const own = this.def.pose && this.def.pose(this);
@@ -798,7 +801,7 @@ export class Battle {
     if (wasStun) { if (def.stunHit) def.stunHit(this, c); else c.mult = Math.max(1, c.mult > 1.3 ? 1.25 : 1) * m.exp; if (this.perks.includes('cruel')) c.mult *= 1.25; } else { def.hit && def.hit(this, c); if (m.off) c.mult *= 1.5; }
     m.off = 0;
     if (c.heal) { this.push('swing', { t }); if (c.msg) this.say(c.msg); this.heal(c.heal); this.rate(t, -1); return; }
-    let n = Math.round(p.pow * T.base * c.mult * (.92 + this.rnd() * .16) * (p.focus || 1)); p.focus = 0;
+    let n = Math.round(p.pow * T.base * c.mult * (.92 + this.rnd() * .16) * (p.focus || 1) * (1 + RANK_UP * rankOf(p.skill, t))); p.focus = 0;
     if ((t === 'fire' && this.worn('wisp')) || (t === 'frost' && this.worn('siren'))) n = Math.round(n * 1.25);
     if (this.worn('bones') && p.hp < p.max / 3) n = Math.round(n * 1.3);
     if (this.plates && !c.kill && n > 0) { this.plates--; n = Math.round(n / 2); }
@@ -807,7 +810,7 @@ export class Battle {
     const cls = c.kill ? 3 : c.mult >= 1.6 ? 3 : c.mult >= .75 ? 2 : c.mult > 0 ? 1 : 0;
     m.hp = Math.max(0, m.hp - n);
     if (!wasStun) this.rate(t, cls);
-    if (cls === 3) this.reads = 1;
+    if (cls === 3) { this.reads = 1; if (!this.sim) this.weak[t] = (this.weak[t] || 0) + 1; }
     if (cls === 3 && this.perks.includes('tap')) p.mp = Math.min(p.mpMax, p.mp + 1);
     // Show the blow first, then whatever the monster's rule caused (journal entries, counter-hits).
     const caused = this.ev.splice(from);

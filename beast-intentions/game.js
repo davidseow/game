@@ -1,7 +1,7 @@
 import { G, text, textWidth, wrap, clamp, hash, px, gild } from './pixel.js';
 import { ART } from './art-monsters.js';
 import { hero, chibi, propCanvas, gate, iconCanvas, hitCanvas, HITS, ICONS, ground, backdrop, themeProps, themeFx } from './art-world.js';
-import { MON, IDS, AREAS, TOOLS, PERKS, Battle, INSTINCT, newPage, stats, xpFor } from './monsters.js';
+import { MON, IDS, AREAS, TOOLS, PERKS, Battle, INSTINCT, RANKS, RANK_UP, rankOf, newPage, stats, xpFor } from './monsters.js';
 import { newBounty, RULES } from './bounty.js';
 import { dailyHunt, dailyRecord, dailyGold, TWISTS } from './daily.js';
 import { makeMap, flood, MW, MH, CAMP, GATE } from './map.js';
@@ -42,7 +42,7 @@ const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}`, () => 
 const prop = (n, v = 0) => memo(props, n + v, () => propCanvas(n, v));
 
 // ---------- saved state ----------
-const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, seen: {}, perks: [], instinct: 0, pal: null, pals: {}, muted: false, won: false, started: false });
+const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, seen: {}, perks: [], instinct: 0, pal: null, pals: {}, skill: {}, muted: false, won: false, started: false });
 let S = fresh();
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.lv) S = { ...fresh(), ...j }; } catch { /* no save, or storage blocked */ }
 setMuted(S.muted); setMusic(S.music !== false);
@@ -218,8 +218,9 @@ function drawMap() {
   drawMini(); const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax); for (let i = 0; i < INSTINCT; i++) for (let q = -3; q <= 3; q++) { const w = 3 - Math.abs(q); ctx.fillStyle = i < S.instinct ? q < 0 ? '#ffe68a' : C.gold : '#3a2e4c'; ctx.fillRect(48 + s.mpMax * 9 + i * 8 - w, 22 + q, w * 2 + 1, 1); }
   text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, S.won && S.nightmare ? C.red : C.dim, { align: 'r' });
   const bw = (W - 8) / 3 | 0, by = H - 36; button(3, by, bw, 34, 'Journal', () => openJournal(), { icon: 'book' }); button(4 + bw, by, bw, 34, 'Drink x' + S.potions, () => { S.potions--; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .55)); sfx('heal'); save(); }, { icon: 'potion', off: !S.potions || S.hp >= s.max });
-  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Feats', () => { scene = 'feats'; }], ['Settings', settings]]), { icon: 'seal' });
+  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Weapon ranks', showRanks], ['Feats', () => { scene = 'feats'; }], ['Settings', settings]]), { icon: 'seal' });
 }
+const showRanks = () => ask('Weapon ranks', [{ t: 'Hit weak points to make a weapon stronger.', col: C.dim }, ...S.tools.map(t => { const n = S.skill[t] || 0, r = rankOf(S.skill, t); return { icon: t, t: `${TOOLS[t].n} rank ${r}. ${RANKS[r] ? `Next: ${n}/${RANKS[r]}` : 'Fully mastered!'}`, col: RANKS[r] ? C.txt : C.gold }; })]);
 // Each switch reopens the menu, so you can see it change.
 const settings = () => { const sw = (n, on, fn) => [`${n}: ${on ? 'on' : 'off'}`, () => { fn(); save(); settings(); }]; ask('Settings', [], [sw('Sound', !S.muted, () => { S.muted = !S.muted; setMuted(S.muted); }), sw('Music', S.music !== false, () => { S.music = S.music === false; setMusic(S.music); }), ...(navigator.vibrate ? [sw('Vibration', S.buzz !== false, () => { S.buzz = S.buzz === false; })] : []), sw('Fast battle text', !!S.fast, () => { S.fast = !S.fast; }), ['Done', null, { gold: 1 }]]); };
 // Minimap: land you have walked near, the gate, camp and any beasts close enough to sense.
@@ -395,7 +396,7 @@ function dailyEnd() {
 const nightmare = ent => S.won && S.nightmare && (ent.type === 'mon' || ent.type === 'gate');
 const nightmareIntro = () => ask('Nightmare', ['Every beast in every land is now tougher than the Ember Deep.', { icon: 'coin', t: 'Gold and XP to match, wherever you hunt.' }, { t: `Bosses beaten on Nightmare: ${Object.keys(S.darkBosses || {}).length} of 5`, col: C.gold }], [[S.nightmare ? 'Turn it off' : 'Turn it on', () => { S.nightmare = !S.nightmare; track('nightmare', { on: S.nightmare ? 'yes' : 'no' }); save(); }, { gold: 1 }], ['Back']]);
 function startBattle(id, ent) {
-  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct, pal: S.pal, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2), trait: ent.trait } : ent.gold ? { hp: 1.5, atk: 1.3, trait: ent.trait } : undefined));
+  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct, pal: S.pal, skill: S.skill, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2), trait: ent.trait } : ent.gold ? { hp: 1.5, atk: 1.3, trait: ent.trait } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, ins: p.instinct, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   if (MON[id].boss) { V.card = 2.2; V.shake = .5; sfx('roar'); }
   scene = 'battle'; sfx('start'); track('fight_start', { beast: id, first_meeting: first ? 'yes' : 'no', level: S.lv }); save();
@@ -453,6 +454,10 @@ function doAct(a) { if (!V.ready || !B.can(a)) { sfx('nope'); return; } V.ready 
 function takeBack() { const p = B.p; Object.assign(S, { hp: p.hp, mp: p.mp, potions: p.potions, gold: p.gold, instinct: p.instinct }); }
 function endBattle() {
   if (B.over === 'won') { const n = S.count ||= {}, add = k => { n[k] = (n[k] || 0) + 1; }; if (!B.lost) add('clean'); if (B.turns <= 4) add('quick'); if (V.ent.gold) add('gilded'); }
+  for (const t in B.weak) { // practice makes a weapon better, whoever the fight was against
+    const was = rankOf(S.skill, t); S.skill[t] = (S.skill[t] || 0) + B.weak[t]; const r = rankOf(S.skill, t);
+    if (r > was) { toast = { card: { n: `${TOOLS[t].n} rank ${r}!`, t: `It now hits ${Math.round(r * RANK_UP * 100)}% harder`, icon: t }, t: 3.4 }; track('weapon_rank', { tool: t, rank: r }); }
+  }
   takeBack(); trackFight(B.over); const id = B.id, d = MON[id], a = d.area, lines = [];
   if (V.ent.type === 'arena') { arenaEnd(id); return; }
   if (V.ent.type === 'daily') { dailyEnd(); return; }
@@ -521,7 +526,7 @@ function drawBattle() {
   drawInstinct(top);
   const by = py + 38; text(ctx, 'HP', 8, by - 1, C.red); bar(22, by, 64, 5, V.php / p.max, V.php / p.max < .3 ? '#ff3040' : C.red); text(ctx, `${V.php}/${p.max}`, 91, by - 1); pips(W - 6 - p.mpMax * 9, by - 1, V.mp, p.mpMax); if (p.poison && V.ready) text(ctx, 'poison', W - 10 - p.mpMax * 9, by - 1, C.green, { align: 'r' });
   const cols = ['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'], bw = (W - 4) / 5 | 0;
-  cols.forEach((k, i) => { const own = !TOOLS[k] || p.tools.includes(k), off = !V.ready || !B.can(k), X = 2 + (i % 5) * bw, Y = py + 50 + (i / 5 | 0) * 35; button(X, Y, bw, 35, !own ? '? ? ?' : p.locks[k] && V.ready ? 'stuck' : k === 'potion' ? 'Drink ' + p.potions : TOOLS[k] ? TOOLS[k].n : k[0].toUpperCase() + k.slice(1), () => doAct(k), { icon: own ? k : 'lock', off }); if (TOOLS[k]?.mp && own) { ctx.fillStyle = C.blue; ctx.fillRect(X + bw - 8, Y + 4, 4, 4); }
+  cols.forEach((k, i) => { const own = !TOOLS[k] || p.tools.includes(k), off = !V.ready || !B.can(k), X = 2 + (i % 5) * bw, Y = py + 50 + (i / 5 | 0) * 35; button(X, Y, bw, 35, !own ? '? ? ?' : p.locks[k] && V.ready ? 'stuck' : k === 'potion' ? 'Drink ' + p.potions : TOOLS[k] ? TOOLS[k].n : k[0].toUpperCase() + k.slice(1), () => doAct(k), { icon: own ? k : 'lock', off }); if (TOOLS[k]?.mp && own) { ctx.fillStyle = C.blue; ctx.fillRect(X + bw - 8, Y + 4, 4, 4); } if (own && TOOLS[k]) for (let n = rankOf(S.skill, k); n > 0; n--) { ctx.fillStyle = C.ink; ctx.fillRect(X + bw - 8, Y + 5 + n * 5, 4, 4); ctx.fillStyle = C.gold; ctx.fillRect(X + bw - 7, Y + 6 + n * 5, 2, 2); }
     // what your journal says about this attack: up = has hit a weak point, down = only weak hits so far, cross = nothing or heals
     const r = own && TOOLS[k] ? page(B.id).tools[k] : undefined; if (r !== undefined && r !== 2) { const art = r === 3 ? ['..#..', '.###.', '##.##', '#...#', '.....'] : r === 1 ? ['.....', '#...#', '##.##', '.###.', '..#..'] : ['#...#', '.#.#.', '..#..', '.#.#.', '#...#']; ctx.globalAlpha = off ? .45 : 1; ctx.fillStyle = C.ink; ctx.fillRect(X + 3, Y + 3, 7, 7); ctx.fillStyle = r === 3 ? C.green : r === 1 ? C.dim : C.red; art.forEach((l, j) => [...l].forEach((c, n) => c === '#' && ctx.fillRect(X + 4 + n, Y + 4 + j, 1, 1))); ctx.globalAlpha = 1; } });
 }
