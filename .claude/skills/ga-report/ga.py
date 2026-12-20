@@ -34,7 +34,7 @@ API = 'https://analyticsdata.googleapis.com/v1beta/properties/{pid}:{method}'
 # Event parameters the games send that need registering as custom dimensions
 # (event scope) in GA4 before they can be queried. Registration is not
 # retroactive: data only appears from the day a dimension is registered.
-WANTED_DIMS = ['mode', 'floor', 'rule', 'result', 'app_version', 'run_index', 'new_best']
+WANTED_DIMS = ['game', 'mode', 'floor', 'rule', 'result', 'app_version', 'run_index', 'new_best']
 WANTED_METRICS = ['run_seconds']
 
 
