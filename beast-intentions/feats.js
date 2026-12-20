@@ -18,6 +18,8 @@ export const FEATS = {
   fish: { n: 'Gone Fishing', t: 'Catch 5 kinds of fish', gold: 80, goal: 5, at: S => Object.keys(S.fish || {}).length },
   fishes: { n: 'Scales of Justice', t: 'Catch every kind of fish', gold: 500, goal: Object.keys(FISH).length, at: S => Object.keys(S.fish || {}).length },
   chef: { n: 'Camp Chef', t: 'Cook 5 meals', gold: 80, goal: 5, at: S => S.count?.meals || 0 },
+  hats: { n: 'Hat Trick', t: 'Buy every hat in the shop', gold: 100, goal: 4, at: S => Object.keys(S.hats || {}).length },
+  finds: { n: 'Good Company', t: 'Your pals find 10 things', gold: 80, goal: 10, at: S => S.count?.finds || 0 },
   rush: { n: 'Back to Back', t: 'Beat all 5 bosses in a Boss Rush', gold: 400, goal: 1, at: S => S.rush?.n === 5 ? 1 : 0 },
   dragon: { n: 'Last of Her Kind', t: 'Beat Vyrmaxia', gold: 300, goal: 1, at: S => S.bosses[4] ? 1 : 0 },
   dark: { n: 'No Greater Hunter', t: 'Beat all 5 bosses on Nightmare', gold: 800, goal: 5, at: S => Object.keys(S.darkBosses || {}).length },

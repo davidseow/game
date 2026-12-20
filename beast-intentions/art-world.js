@@ -4,7 +4,22 @@ const PI = Math.PI;
 const SKIN = ramp('#e0a878'), HAIR = ramp('#7a4424'), TUNIC = ramp('#2f8a86'), LEATH = ramp('#7a4e2c'), SCARF = ramp('#d23c3c'), STEEL = ramp('#a8b8cc'), GOLD = ramp('#d9a032'), WOOD = ramp('#8a5a34'), CLOAK = ramp('#3a4a7a'), TROU = ramp('#5a4a58'), BONE = ramp('#e0d4b0');
 
 // ---------- battle hero: faces right, ground y=68 ----------
-export function hero(g, { pose = 'idle', f = 0, stone } = {}) {
+/** Hats for sale at camp. need: a save test, for hats that are earned rather than bought. */
+export const HATS = {
+  straw: { n: 'Straw hat', gold: 60 }, pot: { n: 'Cooking pot', gold: 90 }, party: { n: 'Party hat', gold: 120 }, wizard: { n: 'Wizard hat', gold: 180 },
+  antlers: { n: 'Antlers', gold: 0, need: S => Object.values(S.pages || {}).filter(p => p.done).length >= 10, why: 'Master 10 beasts' },
+  crown: { n: 'Dragon crown', gold: 0, need: S => !!S.bosses?.[4], why: 'Beat Vyrmaxia' },
+};
+/** A hat on a head centred at x, y with radius r. */
+function hatOn(g, k, x, y, r) {
+  if (k === 'straw') { g.e(x, y - r * .55, r * 1.85, r * .42, ramp('#e0c068'), { t: tex.fold(0, .9, .2) }).e(x, y - r * .95, r * .92, r * .62, ramp('#e8cc78'), { c: (X, Y) => Y < y - r * .5, t: tex.fold(0, .9, .2) }).l([[x - r * .9, y - r * .62, r * .14], [x + r * .9, y - r * .62, r * .14]], SCARF); }
+  if (k === 'pot') { g.e(x, y - r * .45, r * 1.1, r * .95, STEEL, { c: (X, Y) => Y < y - r * .3 }).l([[x - r * 1.15, y - r * .35, r * .16], [x + r * 1.15, y - r * .35, r * .16]], STEEL).l([[x + r * 1.1, y - r * .5, r * .16], [x + r * 2, y - r * .7, r * .16]], WOOD); }
+  if (k === 'party') { g.p([[x - r * .75, y - r * .6], [x + r * .75, y - r * .6], [x + r * .15, y - r * 2.5]], ramp('#e86aa8'), { bev: 1, t: (X, Y) => ((Y - X) / (r * .7) & 1) ? -.25 : 0 }).e(x + r * .15, y - r * 2.6, r * .35, r * .35, ramp('#ffe070')); }
+  if (k === 'wizard') { g.e(x, y - r * .6, r * 1.7, r * .4, ramp('#4a3a9a')).p([[x - r * 1.05, y - r * .7], [x + r * 1.05, y - r * .7], [x + r * .9, y - r * 1.9], [x + r * 1.7, y - r * 2.6], [x + r * .1, y - r * 2.2]], ramp('#4a3a9a'), { bev: 1.2 }); g.d(x - r * .3, y - r * 1.2, '#ffe070').d(x + r * .4, y - r * 1.6, '#ffe070'); }
+  if (k === 'antlers') [-1, 1].forEach(s => g.l([[x + s * r * .45, y - r * .7, r * .18], [x + s * r * .9, y - r * 1.6, r * .16], [x + s * r * .7, y - r * 2.3, r * .13]], WOOD).l([[x + s * r * .85, y - r * 1.35, r * .14], [x + s * r * 1.5, y - r * 1.8, r * .12]], WOOD));
+  if (k === 'crown') { g.p([[x - r * .85, y - r * .55], [x - r * .95, y - r * 1.6], [x - r * .45, y - r * 1.1], [x, y - r * 1.8], [x + r * .45, y - r * 1.1], [x + r * .95, y - r * 1.6], [x + r * .85, y - r * .55]], ramp('#ffc83c'), { bev: 1 }).e(x, y - r * .85, r * .2, r * .2, ramp('#e8485a')); }
+}
+export function hero(g, { pose = 'idle', f = 0, stone, hat } = {}) {
   if (stone) g.mod = () => ramp('#8c8c94');
   const b = [0, .6, 1, .6][f], W = Math.sin(f * PI / 2);
   if (pose === 'down') {
@@ -27,7 +42,7 @@ export function hero(g, { pose = 'idle', f = 0, stone } = {}) {
   g.e(hx, hy, 9, 9, SKIN).e(hx + 8, hy + 1.6, 2, 1.8, SKIN, { j: 1 });
   g.e(hx - 2, hy - 4, 10.5, 7.5, HAIR, { t: tex.fur(.8, .6), c: (x, yy) => yy < hy - 1 || x < hx - 3 }).l([[hx - 9, hy - 2, 4], [hx - 8, hy + 5, 2.6]], HAIR, { t: tex.fur(.8, .6) });
   for (const [a, c, l] of [[hx + 4, -2.3, 5], [hx - 1, -2.5, 7], [hx - 6, -2.8, 7]]) g.l([[a, hy - 8, 3], [a + Math.cos(c) * l, hy - 8 + Math.sin(c) * l, .6]], HAIR);
-  g.l([[hx - 9, hy - 4, 1.6], [hx + 8, hy - 4.5, 1.6]], SCARF);
+  g.l([[hx - 9, hy - 4, 1.6], [hx + 8, hy - 4.5, 1.6]], SCARF); if (hat) hatOn(g, hat, hx - 1, hy - 2, 9.5);
   if (pose === 'hurt') g.ln(hx + 2, hy - 1, hx + 6, hy + 2, '#2a1420').ln(hx + 2, hy + 2, hx + 6, hy - 1, '#2a1420'); else g.d(hx + 4, hy - 1, '#2a1420', 2, 3).d(hx + 5, hy - 1, '#ffffff').ln(hx + 2, hy - 3, hx + 6, hy - 3, '#4a2818');
   if (pose === 'hurt' || pose === 'smash' || pose === 'slash') g.e(hx + 4, hy + 5, 2.4, 1.6, flat('#5a1428'), { deco: 1 }); else g.ln(hx + 3, hy + 5, hx + 6, hy + 5, '#8a4a38');
   g.l([[X - 5, 26 + y, 3.2], [X + 6, 27 + y, 3.2]], SCARF, { t: tex.fold(.9, .9, .15) });
@@ -42,7 +57,7 @@ export function hero(g, { pose = 'idle', f = 0, stone } = {}) {
 }
 
 // ---------- little map hero, 24x32 ----------
-export function chibi(g, dir, f) {
+export function chibi(g, dir, f, hat) {
   const s = [0, 1, 0, -1][f], y = Math.abs(s) * -1, X = 14;
   const leg = (x, o) => g.l([[x, 23, 2.6], [x + (dir === 'side' ? o * 3 : 0), 28 - (dir !== 'side' && o > 0 ? 1.6 : 0), 2.4]], TROU).e(x + (dir === 'side' ? o * 3 + 1 : 0), 29.4 - (dir !== 'side' && o > 0 ? 1.6 : 0), 3.2, 2, LEATH);
   if (dir !== 'up') g.p([[X - 6, 14 + y], [X + 6, 14 + y], [X + 7, 26 + y], [X - 7, 26 + y]], CLOAK);
@@ -52,7 +67,7 @@ export function chibi(g, dir, f) {
   if (dir === 'up') g.p([[X - 5, 13 + y], [X + 5, 13 + y], [X + 7, 26 + y], [X - 7, 26 + y]], CLOAK, { t: tex.fold(0, .9, .2) });
   g.e(X, 8 + y, 7, 7, SKIN);
   if (dir === 'up') g.e(X, 7 + y, 7.6, 7, HAIR, { t: tex.fur(.6) }); else g.e(X - (dir === 'side' ? 1.5 : 0), 5 + y, 7.6, 5, HAIR, { t: tex.fur(.6), c: (x, q) => q < 7 + y || (dir === 'side' && x < X - 2) });
-  g.l([[X - 6.5, 5.5 + y, 1.1], [X + 6.5, 5.5 + y, 1.1]], SCARF);
+  g.l([[X - 6.5, 5.5 + y, 1.1], [X + 6.5, 5.5 + y, 1.1]], SCARF); if (hat) hatOn(g, hat, X, 6 + y, 7);
   if (dir === 'down') g.d(X - 3, 8 + y, '#2a1420', 1, 2).d(X + 2, 8 + y, '#2a1420', 1, 2); if (dir === 'side') g.d(X + 3, 8 + y, '#2a1420', 1, 2);
   g.l([[X - 4, 14 + y, 1.8], [X + 4, 14 + y, 1.8]], SCARF);
 }

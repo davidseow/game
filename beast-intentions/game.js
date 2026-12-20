@@ -1,9 +1,9 @@
 import { G, text, textWidth, wrap, clamp, hash, px, gild } from './pixel.js';
 import { ART } from './art-monsters.js';
-import { hero, chibi, propCanvas, gate, iconCanvas, hitCanvas, HITS, ICONS, ground, backdrop, underwater, themeProps, themeFx } from './art-world.js';
+import { HATS, hero, chibi, propCanvas, gate, iconCanvas, hitCanvas, HITS, ICONS, ground, backdrop, underwater, themeProps, themeFx } from './art-world.js';
 import { MON, IDS, AREAS, TOOLS, PERKS, Battle, INSTINCT, RANKS, RANK_UP, rankOf, newPage, stats, xpFor } from './monsters.js';
 import { newBounty, RULES } from './bounty.js';
-import { dailyHunt, dailyRecord, dailyGold, TWISTS } from './daily.js';
+import { dailyHunt, dailyRecord, dailyGold, TWISTS, dayKey } from './daily.js';
 import { makeMap, flood, MW, MH, CAMP, GATE } from './map.js';
 import { sfx, wake, setMuted } from './sound.js';
 import { tick as music, setMusic } from './music.js';
@@ -13,9 +13,9 @@ import { GRADES, GRADE_COL, grade, gradeTip } from './grades.js';
 import { VISITORS, EVERY, nextVisitor, quiz, bagPrice, openBag } from './visitors.js';
 import { newRival } from './rival.js';
 import { TRAITS, randomTrait } from './traits.js';
-import { PALS, BONDS, heartsOf, treat } from './pals.js';
+import { PALS, BONDS, heartsOf, treat, FORAGE, FINDS } from './pals.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
-import { FISH, fishCanvas, fishIcon, fishSpots, cast, step as fishStep, price } from './fishing.js';
+import { FISH, fishCanvas, fishIcon, fishSpots, cast, step as fishStep, price, wanted } from './fishing.js';
 import { pack, unpack, askCode } from './backup.js';
 import { MEALS, MEAL_FIGHTS, portions } from './meals.js';
 
@@ -41,8 +41,8 @@ function monster(id, pose, f, st = {}, mode = '') {
     return g.canvas(mode === 'w' ? c => c ? 0xffffffff : 0 : mode === 'd' || mode === 'sd' ? c => c ? px('#0c0714') : 0 : null);
   });
 }
-const heroSpr = (pose, f, stone) => memo(sprites, `hero|${pose}|${f}|${stone}`, () => { const g = new G(88, 78, 1, 10, 6); hero(g, { pose, f, stone }); return g.finish().canvas(); });
-const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}`, () => { const g = new G(28, 34); chibi(g, d, f); const c = g.finish().canvas(); if (!flip) return c; const o = document.createElement('canvas'); o.width = 28; o.height = 34; const q = o.getContext('2d'); q.translate(28, 0); q.scale(-1, 1); q.drawImage(c, 0, 0); return o; });
+const heroSpr = (pose, f, stone) => memo(sprites, `hero|${pose}|${f}|${stone}|${S.hat}`, () => { const g = new G(88, 78, 1, 10, 6); hero(g, { pose, f, stone, hat: S.hat }); return g.finish().canvas(); });
+const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}|${S.hat}`, () => { const g = new G(28, 38, 1, 0, 4); chibi(g, d, f, S.hat); const c = g.finish().canvas(); if (!flip) return c; const o = document.createElement('canvas'); o.width = 28; o.height = 38; const q = o.getContext('2d'); q.translate(28, 0); q.scale(-1, 1); q.drawImage(c, 0, 0); return o; });
 const prop = (n, v = 0) => memo(props, n + v, () => propCanvas(n, v));
 
 // ---------- saved state ----------
@@ -192,14 +192,14 @@ function updateFish(dt) {
   F.rock = Math.max(0, F.rock - dt); if (hold && F.phase === 'reel' && (F.click = (F.click || 0) - dt) < 0) { F.click = .11; sfx('reel'); }
   if (F.phase === 'reel' && F.surge <= 0 && F.say === SAYS.dart[0]) { F.say = 'Hold to reel.'; F.col = C.txt; }
   if (!ev) return; if (SAYS[ev]) [F.say, F.col] = SAYS[ev];
-  sfx({ scare: 'nope', nibble: 'step', bite: 'plop', missed: 'nope', hook: 'weak', dart: 'dodge', snap: 'ouch', gone: 'nope', caught: 'win' }[ev]); if (ev === 'bite' || ev === 'dart') F.rock = .3; if (ev === 'bite' && S.buzz !== false) navigator.vibrate?.(40);
+  sfx({ scare: 'nope', nibble: 'step', bite: 'plop', missed: 'nope', hook: 'weak', dart: 'dodge', snap: 'ouch', gone: 'nope', caught: 'win' }[ev]); if (ev === 'bite' || ev === 'dart') F.rock = .3; if (S.buzz !== false && (ev === 'bite' || ev === 'dart')) navigator.vibrate?.(ev === 'bite' ? 40 : [20, 40, 20]);
   const back = () => { scene = 'map'; save(); }, again = ['Cast again', () => startFishing(F.ent), { gold: 1 }];
   if (ev === 'snap') ask('Snap!', ['The line breaks. Let go when the fish darts, or when the marker nears the red.'], [again, ['Leave it', back]]);
   if (ev === 'gone') ask('It slipped away', ['Keep the marker in the green band, and it will tire.'], [again, ['Leave it', back]]);
   if (ev === 'caught') {
     const d = FISH[F.id], r = (S.fish ||= {})[F.id], first = !r, best = first || F.cm > r.best, g = price(F.id, F.cm), s = st(), hp = Math.min(s.max - S.hp, Math.round(s.max * [.3, .5, 1][d.rare])); S.fish[F.id] = { n: (r?.n || 0) + 1, best: best ? F.cm : r.best }; S.killed[a + '.' + F.ent.id] = 1; F.ent.gone = 1; F.won = 1; const bonus = first ? 15 + a * 15 : 0; S.gold += bonus;
     track('fish_caught', { fish: F.id, cm: F.cm, kinds: Object.keys(S.fish).length }); save();
-    ask(`${d.n}!`, [{ t: d.t, col: C.dim }, { t: `${F.cm} cm${first ? '' : best ? '. Your biggest yet!' : `. Your best is ${r.best} cm.`}` }, ...(first ? [{ icon: 'coin', t: `New in your fish log: +${bonus} gold`, col: C.green }] : [])], [[`Sell it: ${g} gold`, () => { S.gold += g; sfx('buy'); back(); }, { gold: 1 }], ...(hp > 0 ? [[`Eat it: +${hp} health`, () => { S.hp += hp; sfx('heal'); back(); }]] : []), [`Keep it to cook: ${portions(d.rare)} ${d.rare ? 'meals' : 'meal'}`, () => { const L = S.larder ||= [0, 0, 0, 0, 0]; L[a] += portions(d.rare); sfx('chest'); back(); if (!S.tips.cook) { S.tips.cook = 1; ask('In the bag', [{ icon: 'pot', t: 'Cook it at camp for a boost in your next few fights.' }]); } }]], { pic: fishCanvas(F.id) });
+    ask(`${d.n}!`, [{ t: d.t, col: C.dim }, { t: `${F.cm} cm${first ? '' : best ? '. Your biggest yet!' : `. Your best is ${r.best} cm.`}` }, ...(first ? [{ icon: 'coin', t: `New in your fish log: +${bonus} gold`, col: C.green }] : [])], [...(order() === F.id ? [[`Give it to the cook: ${g * 3} gold`, () => { S.gold += g * 3; S.order = dayKey(); sfx('win'); track('fish_order', { fish: F.id }); back(); }, { gold: 1 }]] : []), [`Sell it: ${g} gold`, () => { S.gold += g; sfx('buy'); back(); }, { gold: order() !== F.id }], ...(hp > 0 ? [[`Eat it: +${hp} health`, () => { S.hp += hp; sfx('heal'); back(); }]] : []), [`Keep it to cook: ${portions(d.rare)} ${d.rare ? 'meals' : 'meal'}`, () => { const L = S.larder ||= [0, 0, 0, 0, 0]; L[a] += portions(d.rare); sfx('chest'); back(); if (!S.tips.cook) { S.tips.cook = 1; ask('In the bag', [{ icon: 'pot', t: 'Cook it at camp for a boost in your next few fights.' }]); } }]], { pic: fishCanvas(F.id) });
   }
 }
 /** A hard-edged line, to match the pixels. sag: how far the middle hangs. */
@@ -219,6 +219,7 @@ function drawFish() {
   if (F.phase === 'bite') text(ctx, '!', bx, gy - 52 + Math.sin(time * 20) * 2, C.gold, { align: 'c', z: 4 }); if (F.surge > 0 && F.phase === 'reel') text(ctx, 'LET GO!', W / 2 + 20, gy - 44, '#ff8a8a', { align: 'c', z: 2 });
   if (reel) { text(ctx, 'Caught', 74, 37, C.txt, { align: 'r' }); bar(80, 38, W - 92, 5, F.got, C.green); }
   box(0, top, W, 66); wrap(F.say, W - 16).slice(0, 2).forEach((l, i) => text(ctx, l, 8, top + 7 + i * 10, F.col));
+  const o = order(); if (!reel && o && FISH[o].area === S.area) text(ctx, `Cook wants: ${FISH[o].n}`, 8, top + 34, C.gold);
   if (reel) { const x = 10, w = W - 20, y = top + 34, p = k => x + Math.round(w * k); ctx.fillStyle = C.ink; ctx.fillRect(x - 1, y - 1, w + 2, 14); ctx.fillStyle = '#3a3450'; ctx.fillRect(x, y, w, 12); ctx.fillStyle = '#3f8a3a'; ctx.fillRect(p(F.lo), y, p(F.hi) - p(F.lo), 12); ctx.fillStyle = '#a02c3c'; ctx.fillRect(p(F.hi + .06), y, x + w - p(F.hi + .06), 12); const m = p(Math.min(1, F.ten)); ctx.fillStyle = C.ink; ctx.fillRect(m - 3, y - 4, 7, 20); ctx.fillStyle = F.ten > F.lo && F.ten < F.hi ? '#ffffff' : C.gold; ctx.fillRect(m - 2, y - 3, 5, 18); text(ctx, 'slack', x, top + 53, C.dim); text(ctx, 'snap!', x + w, top + 53, '#ff8a8a', { align: 'r' }); } else button(W - 66, top + 34, 60, 26, 'Leave', () => { scene = 'map'; });
 }
 /** One land per page. Fish you have not caught are only shadows. */
@@ -232,6 +233,12 @@ const chat = () => { const L = PALS[S.pal].says; let s; do s = L[Math.random() *
 const heart = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x - 2, y, 2, 2); ctx.fillRect(x + 1, y, 2, 2); ctx.fillRect(x - 2, y + 1, 5, 2); ctx.fillRect(x - 1, y + 3, 3, 1); ctx.fillRect(x, y + 4, 1, 1); };
 const palAt = () => S.pal && trail.length ? trail[0] : null;
 function follow() { const e = trail[trail.length - 1]; if (!S.pal) return; if (!e || Math.hypot(e.x - me.x, e.y - me.y) > 3) trail = [{ x: me.x, y: me.y }]; else if (Math.hypot(e.x - me.x, e.y - me.y) > .1) { trail.push({ x: me.x, y: me.y }); if (trail.length > 9) trail.shift(); } }
+/** The pal at your heels turns something up. */
+function forage() {
+  S.walked = -Math.random() * 25; (S.count ||= {}).finds = (S.count.finds || 0) + 1; const a = S.area, id = areaMons(a, 1).find(i => !page(i).facts[MON[i].facts[0][0]]); if (S.pal === 'gargoyle' && id) page(id).facts[MON[id].facts[0][0]] = 1;
+  const [t, icon] = FINDS[S.pal](S, a, st(), S.pal === 'gargoyle' && id && MON[id].name); bubble = { s: 'Look!', t: 1.6 }; sfx('chest'); const p = palAt(); if (p) puff(p.x, p.y - .5, C.gold, 16);
+  toast = { card: { n: PALS[S.pal].n + ' found something', t, icon }, t: 3.6 }; track('forage', { beast: S.pal }); save();
+}
 function pet() { const p = palAt(); petT = .8; sfx('purr'); chat(); for (let i = 0; i < 6; i++) parts.push({ x: p.x * T + 12 + (Math.random() - .5) * 20, y: p.y * T - 12 - Math.random() * 8, vx: (Math.random() - .5) * 30, vy: -50 - Math.random() * 40, t: .7 + Math.random() * .3, col: '#ff6a8a', heart: 1 }); }
 function updateMap(dt) {
   follow(); petT = Math.max(0, petT - dt); if (bubble && (bubble.t -= dt) < 0) bubble = null; if (palAt() && !dialog && (chatT -= dt) < 0) chat();
@@ -244,6 +251,7 @@ function updateMap(dt) {
       const [x, y] = me.path[0], e = entAt(x, y);
       if (e) { face(x - me.x, y - me.y); touch(e); return; }
       const dx = x - me.x, dy = y - me.y, d = Math.hypot(dx, dy), v = 5.6 * dt; face(dx, dy); const w0 = me.walk; me.walk += dt * 9; if ((w0 / 2 | 0) !== (me.walk / 2 | 0)) sfx('step');
+      if (S.pal && FINDS[S.pal] && (S.walked = (S.walked || 0) + Math.min(d, v)) > FORAGE) forage();
       if (d <= v) { me.x = x; me.y = y; me.path.shift(); if (me.goal && (me.goal.type === 'mon' || me.goal.kind === 'beetle') && !me.goal.gone) walkTo(Math.round(me.goal.x), Math.round(me.goal.y)); } else { me.x += dx / d * v; me.y += dy / d * v; }
     } else { me.walk = 0; const g = me.goal; if (g?.type === 'fish' && !g.gone && Math.hypot(g.x - me.x, g.y - me.y) < 1.6) { face(g.x - me.x, g.y - me.y); touch(g); return; } }
     if ((S.wins || 0) >= EVERY && !toast && banner <= 0 && !map.ents.some(e => e.type === 'visitor' && !e.gone)) callVisitor();
@@ -270,13 +278,13 @@ function drawMap() {
       list.push([Y, monster(e.mon, pose, f, s0, e.gold ? 'sg' : 's'), X - 13, -43, d.chest ? 0 : done ? 2 : 1]); if (e.gold && Math.random() < .05) parts.push({ x: X + Math.random() * 24, y: Y - 6 - Math.random() * 26, vx: 0, vy: -24, t: .5, col: '#fff0a0' });
     }
   }
-  const mf = me.path.length ? (me.walk | 0) % 4 : 0; list.push([me.y * T + 20, chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), me.x * T - 2, -30, 3]);
+  const mf = me.path.length ? (me.walk | 0) % 4 : 0; list.push([me.y * T + 20, chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), me.x * T - 2, -34, 3]);
   const pl = palAt(); if (pl && Math.hypot(pl.x - me.x, pl.y - me.y) > .4) list.push([pl.y * T + 19, monster(S.pal, 'idle', f, MON[S.pal].init || {}, 's'), pl.x * T - 13, -43 - (petT ? Math.abs(Math.sin(petT * 12)) * 7 : me.path.length ? Math.abs(Math.sin(time * 11)) * 3 : 0)]);
   list.sort((p, q) => p[0] - q[0]);
   for (const [y, img, x, oy, mark] of list) { if (mark === 3) { ctx.fillStyle = 'rgba(16,8,24,.4)'; ctx.fillRect(Math.round(x - c.x + 7), Math.round(y - c.y - 2), 14, 3); } ctx.drawImage(img, Math.round(x - c.x), Math.round(y + oy - c.y)); if (mark === 1) text(ctx, '?', x - c.x + 26, y + oy - c.y - 4 + Math.sin(time * 4) * 1.5, C.gold, { align: 'c' }); if (mark === 4) text(ctx, '!', x - c.x + 20, y + oy - c.y - 6 + Math.sin(time * 6) * 2, '#9ae0ff', { align: 'c', z: 2 }); if (mark === 2) { ctx.fillStyle = C.ink; ctx.fillRect(Math.round(x - c.x + 23), Math.round(y + oy - c.y), 5, 5); ctx.fillStyle = C.green; ctx.fillRect(Math.round(x - c.x + 24), Math.round(y + oy - c.y) + 1, 3, 3); } }
   if (moon()) drawNight(c);
   // the hero shows faintly through scenery
-  ctx.globalAlpha = .3; ctx.drawImage(chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), Math.round(me.x * T - 2 - c.x), Math.round(me.y * T - 10 - c.y)); ctx.globalAlpha = 1;
+  ctx.globalAlpha = .3; ctx.drawImage(chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), Math.round(me.x * T - 2 - c.x), Math.round(me.y * T - 14 - c.y)); ctx.globalAlpha = 1;
   for (let i = 0; i < 26; i++) { const sp = a === 3 ? 22 : a === 4 ? -16 : 4, X = ((hash(i, 1) * W + Math.sin(time * .7 + i) * 12 - c.x * .6) % W + W) % W, Y = ((hash(i, 2) * H + time * sp * (1 + hash(i, 3)) - c.y * .8) % H + H) % H; if (a === 3 || Math.sin(time * 2 + i * 2) > 0) { ctx.fillStyle = themeFx(a); ctx.fillRect(X | 0, Y | 0, hash(i, 4) > .7 ? 2 : 1, hash(i, 4) > .7 ? 2 : 1); } }
   for (const p of parts) { ctx.fillStyle = p.col; const x = p.x - c.x | 0, y = p.y - c.y | 0; if (p.heart) heart(x, y, p.col); else ctx.fillRect(x, y, 2, 2); }
   if (me.path.length) { const [x, y] = me.path[me.path.length - 1]; ctx.strokeStyle = C.gold; ctx.strokeRect(x * T - c.x + 4.5, y * T - c.y + 4.5, 15, 15); }
@@ -349,16 +357,25 @@ function drawCamp() {
   const dr = S.daily = dailyRecord(S.daily, S.open); jobs.push(['', 'Daily', dailyIntro, !allKills(), !dr.won && allKills()]);
 
   const jw = (W - 16 - (jobs.length - 1) * 3) / jobs.length; jobs.forEach(([long, short, fn, off, gold], i) => button(8 + i * (jw + 3), by, jw | 0, 24, jobs.length > 1 ? short : long, fn, { off, gold }));
-  const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ...(rushBosses().length > 1 ? [['Boss Rush' + (S.rush ? `  (best ${S.rush.rounds} rounds)` : ''), rushIntro, { gold: 1 }]] : []), ...(S.won ? [['Nightmare: ' + (S.nightmare ? 'on' : 'off'), nightmareIntro]] : []), ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
+  const y = y0 + 22 + 5 * (rh + 1), w = (W - 24) / 3 | 0; button(12 + w, y, w, 24, 'Hats', hats); button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ...(rushBosses().length > 1 ? [['Boss Rush' + (S.rush ? `  (best ${S.rush.rounds} rounds)` : ''), rushIntro, { gold: 1 }]] : []), ...(S.won ? [['Nightmare: ' + (S.nightmare ? 'on' : 'off'), nightmareIntro]] : []), ['Cancel']]), { off: !S.open }); button(16 + w * 2, y, w, 24, 'Hunt!', () => { scene = 'map'; save(); }, { gold: 1 });
 }
 
+/** Today's order from the camp cook, unless it has been filled. */
+const order = () => { const day = dayKey(), id = wanted(day, S.open); return S.order === day ? null : id; };
 /** Every wild fight uses up some of the meal, even one you run from. */
 function digest() { if (S.meal && --S.meal.n <= 0) { toast = { card: { n: 'Hungry again', t: `${MEALS[S.meal.k].n} has worn off`, icon: 'pot' }, t: 2.6 }; S.meal = null; } }
 /** One meal at a time, made from fish you kept. */
 function cook() {
   const L = S.larder || [0, 0, 0, 0, 0], have = MEALS.map((m, i) => i).filter(i => L[i] > 0), on = S.meal && MEALS[S.meal.k];
-  ask('The cooking pot', [...have.map(i => ({ icon: 'f_' + Object.keys(FISH).find(k => FISH[k].area === i && FISH[k].rare === 1), t: `${MEALS[i].n}: ${MEALS[i].t}` })), on ? { t: `You are full of ${on.n}: ${S.meal.n} more ${S.meal.n === 1 ? 'fight' : 'fights'}. A new meal replaces it.`, col: C.green } : { t: have.length ? `A meal lasts ${MEAL_FIGHTS} fights, won or lost.` : 'Nothing to cook. Catch a fish and keep it: look for rings on the water.', col: C.dim }],
+  const o = order();
+  ask('The cooking pot', [...(o ? [{ icon: (S.fish?.[o] ? 'f_' : 's_') + o, t: `The cook wants a ${FISH[o].n} today, from ${AREAS[FISH[o].area]}. Triple price!`, col: C.gold }] : []), ...have.map(i => ({ icon: 'f_' + Object.keys(FISH).find(k => FISH[k].area === i && FISH[k].rare === 1), t: `${MEALS[i].n}: ${MEALS[i].t}` })), on ? { t: `You are full of ${on.n}: ${S.meal.n} more ${S.meal.n === 1 ? 'fight' : 'fights'}. A new meal replaces it.`, col: C.green } : { t: have.length ? `A meal lasts ${MEAL_FIGHTS} fights, won or lost.` : 'Nothing to cook. Catch a fish and keep it: look for rings on the water.', col: C.dim }],
     [...have.map(i => [`Cook ${MEALS[i].n} (${L[i]} left)`, () => { L[i]--; S.meal = { k: i, n: MEAL_FIGHTS }; (S.count ||= {}).meals = (S.count.meals || 0) + 1; sfx('heal'); track('meal', { dish: MEALS[i].n }); save(); }, { gold: 1 }]), ['Back']]);
+}
+
+/** Buy a hat once, wear it whenever. Every hat shows in fights and on the map. */
+function hats() {
+  const own = S.hats ||= {}, rows = Object.entries(HATS).map(([k, h]) => { const got = own[k] || (h.need && h.need(S)), on = S.hat === k; return [on ? `${h.n}: wearing` : got ? `Wear the ${h.n.toLowerCase()}` : h.need ? `${h.n}: ${h.why}` : `${h.n}: ${h.gold} gold`, () => { if (!got) { if (S.gold < h.gold) return; S.gold -= h.gold; own[k] = 1; sfx('buy'); track('hat', { hat: k }); } else sfx('tap'); S.hat = on ? null : k; save(); hats(); }, { gold: on, off: !got && (h.need || S.gold < h.gold) }]; });
+  ask('Hats', [{ t: `You have ${S.gold} gold. Tap a hat you own to put it on or take it off.`, col: C.dim }], [...rows, ['Done', null, { gold: 1 }]]);
 }
 
 // ---------- feats ----------
@@ -367,7 +384,7 @@ function checkFeats() { const k = nextFeat(S); if (!k) return; (S.feats ||= {})[
 /** A card that slides in over the map or camp and leaves on its own. */
 function drawToast(dt) {
   if (dialog || (scene !== 'map' && scene !== 'camp')) return; if (!toast) { if (S.started && banner <= 0) checkFeats(); return; }
-  const f = toast.card || FEATS[toast.k], k = clamp(Math.min(3.4 - toast.t, toast.t) * 5, 0, 1), w = Math.min(W - 4, Math.max(170, textWidth(f.t) + 44)), x = (W - w) / 2 | 0, y = Math.round(36 - (1 - k) * 80); toast.t -= dt;
+  const f = toast.card || FEATS[toast.k], k = clamp(Math.min(3.4 - toast.t, toast.t) * 5, 0, 1), w = Math.min(W - 4, Math.max(170, textWidth(f.t) + 44, textWidth((toast.card ? '' : 'Feat: ') + f.n) + 44 + (f.gold ? textWidth(`+${f.gold}`) + 8 : 0))), x = (W - w) / 2 | 0, y = Math.round(36 - (1 - k) * 80); toast.t -= dt;
   box(x, y, w, 34, '#4a3418', C.gold); ctx.drawImage(icons[f.icon || 'seal'], x + 5, y + 5); text(ctx, (toast.card ? '' : 'Feat: ') + f.n, x + 34, y + 7, C.gold); text(ctx, `${f.t}`, x + 34, y + 19, C.txt); if (f.gold) text(ctx, `+${f.gold}`, x + w - 7, y + 7, C.gold, { align: 'r' });
   if (toast.t <= 0) toast = null;
 }
@@ -392,8 +409,8 @@ function drawPals() {
     ctx.save(); ctx.beginPath(); ctx.rect(4, y + 2, 50, rh - 6); ctx.clip(); ctx.drawImage(monster(id, 'idle', f, d.init || {}, S.pages[id] ? 's' : 'sd'), 4, y + rh - 50 - (on ? Math.abs(Math.sin(time * 5)) * 3 | 0 : 0)); ctx.restore();
     text(ctx, got ? c.n : S.pages[id] ? d.name : '? ? ?', 58, y + 6, on ? C.gold : got || done ? C.txt : C.dim); text(ctx, on ? 'with you' : got ? 'at camp' : done ? `${cost} gold` : '', W - 8, y + 6, on || (done && !got && S.gold >= cost) ? C.gold : C.dim, { align: 'r' });
     if (got) for (let h = 0; h < BONDS.length; h++) heart(60 + textWidth(c.n) + 8 + h * 8, y + 7, h < heartsOf(S.bond[id]) ? '#ff6a8a' : '#4a3e60');
-    const L = wrap(done ? c.t : S.pages[id] ? 'Master it, and it may follow you.' : `Lives in ${AREAS[d.area]}`, W - 66); L.slice(0, rh > 42 ? 2 : 1).forEach((l, n) => text(ctx, l, 58, y + 18 + n * 10, got ? C.green : done ? C.txt : '#7a6e90'));
-    if (got) hot(2, y, W - 4, rh - 2, () => { sfx('learn'); takePal(on ? null : id); }); else if (done) hot(2, y, W - 4, rh - 2, () => { if (S.gold < cost) { sfx('nope'); return; } sfx('tap'); ask(`Befriend ${d.name}?`, [`It wants ${cost} gold of snacks. You will call it ${c.n}.`, { t: c.t, col: C.green }], [['Open the snacks', () => { S.gold -= cost; S.pals[id] = 1; sfx('win'); track('pal', { beast: id }); takePal(id); }, { gold: 1 }], ['Not yet']], { mon: id }); });
+    const L = wrap(done ? (got ? `${c.t} ${c.walk}` : c.t) : S.pages[id] ? 'Master it, and it may follow you.' : `Lives in ${AREAS[d.area]}`, W - 66); L.slice(0, rh > 42 ? 2 : 1).forEach((l, n) => text(ctx, l, 58, y + 18 + n * 10, got ? C.green : done ? C.txt : '#7a6e90'));
+    if (got) hot(2, y, W - 4, rh - 2, () => { sfx('learn'); takePal(on ? null : id); }); else if (done) hot(2, y, W - 4, rh - 2, () => { if (S.gold < cost) { sfx('nope'); return; } sfx('tap'); ask(`Befriend ${d.name}?`, [`It wants ${cost} gold of snacks. You will call it ${c.n}.`, { t: c.t, col: C.green }, { t: `On walks: ${c.walk.toLowerCase()}`, col: C.gold }], [['Open the snacks', () => { S.gold -= cost; S.pals[id] = 1; sfx('win'); track('pal', { beast: id }); takePal(id); }, { gold: 1 }], ['Not yet']], { mon: id }); });
   });
   button(4, H - 28, W - 8, 25, 'Back to camp', () => { scene = 'camp'; }, { gold: 1 });
 }
@@ -440,7 +457,28 @@ function drawJournal() {
     y += 2; text(ctx, 'Best result with each attack', 8, y, C.dim); y += 12; const w = (W - 8) / 6 | 0;
     Object.keys(TOOLS).forEach((t, i) => { const r = p.tools[t], x = 4 + i * w, [l, c] = r === undefined ? ['?', C.dim] : r < 0 ? ['Heals', C.red] : r === 0 ? ['None', C.red] : r === 1 ? ['Weak', C.dim] : r === 2 ? ['OK', C.txt] : ['Great', C.green]; box(x, y, w - 1, 38, '#1c1428', '#4a3e60'); ctx.drawImage(icons[t], x + (w - 25) / 2 | 0, y + 1); text(ctx, l, x + w / 2, y + 27, c, { align: 'c' }); });
   } else for (const [k, m] of Object.entries(d.moves)) { const q = p.tells[k], a = wrap(q ? m.tell : 'A move you have not read yet.', W - 24); a.forEach((l, n) => text(ctx, l, 12, y + n * 10, q ? C.txt : '#7a6e90')); y += a.length * 10; if (q) { const b = wrap(m.means, W - 24); b.forEach((l, n) => text(ctx, l, 12, y + n * 10, C.gold)); y += b.length * 10; } y += 5; }
-  button(4, H - 28, W - 8, 25, J.lock ? 'Back to the fight' : 'Back', () => { if (J.lock) scene = J.back; else J.id = null; }, { gold: 1 });
+  if (!J.lock) button(W / 2 + 2, H - 28, W / 2 - 6, 25, 'Share', () => shareBeast(id), { icon: null });
+  button(4, H - 28, J.lock ? W - 8 : W / 2 - 6, 25, J.lock ? 'Back to the fight' : 'Back', () => { if (J.lock) scene = J.back; else J.id = null; }, { gold: 1 });
+}
+
+/** A picture of one journal page, three times life size, for the share sheet. Its secret stays secret. */
+function beastCard(id) {
+  const d = MON[id], p = page(id), w = 200, h = 250, c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d'); q.imageSmoothingEnabled = false;
+  q.fillStyle = C.ink; q.fillRect(0, 0, w, h); q.drawImage(backdrop(d.area, w, 150, 136), 0, 0); q.drawImage(monster(id, d.chest ? 'open' : id === 'yeti' ? 'out' : 'idle', 0, d.init || {}), (w - 144) / 2 | 0, 8);
+  q.fillStyle = 'rgba(20,11,28,.8)'; q.fillRect(0, 0, w, 18); text(q, d.name, 6, 6, C.gold); text(q, AREAS[d.area], w - 6, 6, C.dim, { align: 'r' });
+  let y = 156; for (const l of wrap(d.look, w - 16)) { text(q, l, w / 2, y, C.txt, { align: 'c' }); y += 10; } y += 6;
+  const n = d.facts.filter(f => p.facts[f[0]] === 2).length; text(q, p.done ? 'MASTERED' : n ? `${n} of 3 facts proven` : 'Still a mystery', w / 2, y, p.done ? C.green : C.gold, { align: 'c' }); y += 12;
+  text(q, `Beaten ${p.kills} ${p.kills === 1 ? 'time' : 'times'}`, w / 2, y, C.dim, { align: 'c' }); if (p.best >= 0) { text(q, 'Best grade', w / 2 - 6, y + 14, C.dim, { align: 'r' }); text(q, GRADES[p.best], w / 2 + 2, y + 10, GRADE_COL[p.best], { z: 2 }); }
+  q.fillStyle = C.line; q.fillRect(0, h - 20, w, 1); text(q, 'Beast Intentions: know your monster', w / 2, h - 13, C.gold, { align: 'c' });
+  const big = document.createElement('canvas'); big.width = w * 3; big.height = h * 3; const g = big.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, w * 3, h * 3); return big;
+}
+function shareBeast(id) {
+  track('share', { kind: 'beast', beast: id }); const url = location.origin + location.pathname, name = MON[id].name;
+  beastCard(id).toBlob(async blob => {
+    const file = new File([blob], `${id}.png`, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text: `${name}, from my Beast Intentions journal. ${url}` }); } catch { /* closed the share sheet */ } return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'image/png');
 }
 
 // ---------- battle ----------
@@ -611,7 +649,7 @@ function endBattle() {
   } else { V.result = 1; if (B.over === 'fled') { if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; } ask('It got away', ['Along with whatever it took. Next time, do not let it run.'], [['Continue', () => { scene = 'map'; save(); }]]); } }
   save();
 }
-function stunText() { const p = B.pose; return B.m.st.pile ? 'A heap of bones. The eyes still glow.' : { frozen: 'It is frozen in place.', stone: 'It is a statue, for now.', bow: 'He is still bowing. Strike now!', kneel: 'It kneels, head bowed. Strike now!', sulk: 'He has to stand still. Those are the rules!', brawl: 'The heads are punching each other. Join in!', tumble: 'She is stuck upside down. Strike now!', belly: 'It lies belly up, legs waving.', tongue: 'Its tongue hangs out, undefended.', solid: 'It is solid! Strike!', flat: 'It is a helpless puddle.', live: 'It is flesh and blood. Strike!' }[p] || 'It is stunned. Strike now!'; }
+function stunText() { const p = B.pose; return B.m.st.pile ? 'A heap of bones. The eyes still glow.' : { frozen: 'It is frozen in place.', stone: 'It is a statue, for now.', bow: 'He is still bowing. Strike now!', kneel: 'It kneels, head bowed. Strike now!', salute: 'He holds his salute, waiting.', muddle: 'Its eyes are crossed. Strike now!', sulk: 'He has to stand still. Those are the rules!', brawl: 'The heads are punching each other. Join in!', tumble: 'She is stuck upside down. Strike now!', belly: 'It lies belly up, legs waving.', tongue: 'Its tongue hangs out, undefended.', solid: 'It is solid! Strike!', flat: 'It is a helpless puddle.', live: 'It is flesh and blood. Strike!' }[p] || 'It is stunned. Strike now!'; }
 function drawBattle() {
   const a = V.ent.land ?? MON[B.id].area, sh = H - 122, gy = gyOf(), f = (time * 5 | 0) % 4, d = MON[B.id], p = B.p;
   const jx = V.shake ? (Math.random() - .5) * V.shake * 16 | 0 : 0, jy = V.shake ? (Math.random() - .5) * V.shake * 12 | 0 : 0;

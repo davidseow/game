@@ -321,6 +321,35 @@ export const MON = {
     },
     end(b) { const s = b.m.st; if (s.cross) s.cross--; if (s.singe) s.singe--; },
   },
+  snail: {
+    name: 'Dawdle', area: 1, hp: 104, atk: 12.5, res: { blade: .55, hammer: .3, bow: .5, fire: .6, frost: .55, spark: .6 }, init: { due: null, right: 0 }, opener: 'spit',
+    look: 'A snail the size of a cart. It is in no hurry.',
+    // Everything it does lands a turn late: what you see now is what hits you next time.
+    moves: {
+      spit: { k: 'own', tell: 'Its eyestalks narrow. It puckers up, very slowly.', means: 'Winding up a spit.' },
+      rear: { k: 'own', tell: 'It begins, very slowly, to rear up.', means: 'Winding up a crushing flop.' },
+      ponder: { k: 'own', tell: 'It gazes at a cloud.', means: 'Thinking about nothing.' },
+    },
+    facts: [
+      ['late', 'It always seems to be a step behind.', 'Every move lands one turn after you see it coming.'],
+      ['muddle', 'It has a lot on its mind already.', 'Read two late moves in a row and it loses its place.'],
+      ['shell', 'That shell has seen off a lot of hammers.', 'Hammers just ring off the shell.'],
+    ],
+    hit(b, c) { if (c.t === 'hammer') { c.msg = 'BONGGG. The shell barely notices.'; b.learn('shell'); } },
+    run(b, id) {
+      const s = b.m.st, due = s.due, a = b.act_; s.due = id;
+      if (!due || due === 'ponder') { b.say(due ? 'It finishes thinking about the cloud.' : 'It is still getting going.'); return; }
+      const right = due === 'spit' ? a === 'guard' : a === 'dodge';
+      if (right) {
+        b.push(due === 'spit' ? 'block' : 'miss'); if (due === 'spit') b.hurt(b.m.atk * .12); b.read(); b.learn('late');
+        if (++s.right >= 2) { s.right = 0; s.due = null; b.expose(2.5, 1, 'It forgets what it was doing. Its eyes cross.', 'muddle'); b.learn('muddle'); } else b.say(due === 'spit' ? 'The spit you saw last turn splats on your shield.' : 'The flop you saw coming lands, late, where you were.');
+        return;
+      }
+      s.right = 0; b.say(due === 'spit' ? 'Splat! The spit from last turn finally arrives.' : 'The flop from last turn lands on you. Slowly. Heavily.');
+      b.hurt(b.m.atk * (due === 'spit' ? 1 : 1.9) * (a === 'guard' && due === 'rear' ? .75 : 1));
+    },
+    next: (b, r) => { const k = ['spit', 'rear', 'ponder'].filter(k => k !== 'ponder' || b.m.move !== 'ponder'); return k[r * k.length | 0]; },
+  },
   hydra: {
     name: 'Mirehydra', boss: 1, area: 1, hp: 209, atk: 12, res: { hammer: .35, bow: .35, fire: .4, frost: .4, spark: .6 }, init: { heads: 3 },
     look: 'Arguing with it is pointless: it outvotes you.',
@@ -603,6 +632,29 @@ export const MON = {
     },
     run(b) { b.say('A howling blizzard tears at you!'); b.hurt(b.m.atk * 1.6 * (b.act_ === 'guard' ? .5 : 1)); if (b.p.mp > 0) { b.p.mp--; b.say('The cold numbs your magic.'); } },
     end(b) { const s = b.m.st; if (s.drip) s.drip--; else if (!b.m.stun && b.m.hp < b.m.max) { b.heal(.04, 'He pats fresh snow into place.'); b.learn('pack'); } },
+  },
+  knight: {
+    name: 'Sir Gallant', area: 3, hp: 196, atk: 22, res: { blade: .25, hammer: .35, bow: .2, fire: .35, frost: .4, spark: .7 }, opener: 'thrust',
+    look: 'A clockwork knight, wound up with a code of honour.',
+    moves: {
+      thrust: { k: 'quick', d: 1.1, tell: 'He levels his sword. Tick, tick.', means: 'Thrust. Guard.' },
+      cleave: { k: 'heavy', d: 2, pose: 'cleave', tell: 'He raises the great sword high. Tick... tick...', means: 'Cleave. Dodge!' },
+      salute: { k: 'own', pose: 'salute', tell: 'He lowers his sword. "You are hurt. I shall wait."', means: 'He will not strike you. Drink, or...' },
+    },
+    facts: [
+      ['honour', 'He fights fair. Very fair.', 'Badly hurt, you can drink in peace: he waits and salutes.'],
+      ['cad', 'A salute leaves his neck wide open.', 'Strike while he salutes: triple damage, but he never waits again.'],
+      ['plate', 'Thick plate. But it is all metal.', 'Blades and arrows glance off. Spark runs right through.'],
+    ],
+    dmg: b => b.m.st.cad ? 1.3 : 1,
+    hit(b, c) {
+      const s = b.m.st; if (b.m.move === 'salute') { c.mult = 3; s.cad = 1; c.msg = '"CAD!" You strike mid-salute. It works. He is furious.'; b.learn('cad'); return; }
+      if (c.t === 'spark' || ((c.t === 'blade' || c.t === 'bow') && b.rnd() < .5)) b.learn('plate');
+    },
+    run(b) { if (b.act_ === 'potion') { b.say('He waits, sword lowered, while you drink.'); b.learn('honour'); } else b.say('He holds the salute. Tick. Tick.'); },
+    // never strike a foe who is already badly hurt, even if the blow was planned
+    idleIf: b => !b.m.st.cad && b.p.hp < b.p.max * .4 && b.m.move !== 'salute',
+    next: (b, r) => !b.m.st.cad && b.p.hp < b.p.max * .4 ? 'salute' : r < .55 ? 'thrust' : 'cleave',
   },
   sniffles: {
     name: 'Sniffles', area: 3, hp: 215, atk: 23, res: { blade: .35, hammer: .55, bow: .35, fire: .65, frost: .35, spark: .5 }, opener: 'swing',
