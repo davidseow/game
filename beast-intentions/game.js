@@ -90,17 +90,32 @@ function drawDialog() {
   d.btns.forEach(([l, fn, o], i) => button(x + 12, yy + 2 + i * 28, w - 24, 24, l, () => { dialog = null; fn && fn(); }, o));
 }
 
+// ---------- full moon ----------
+// Every third rest you wake to a full moon: beasts you have mastered turn gilded, and every fight teaches more.
+const moon = () => (S.rests || 0) % 3 === 2;
+const MOON_XP = 1.3;
+/** Darken a finished picture to moonlight. */
+function moonlit(c) { const q = c.getContext('2d'); q.globalCompositeOperation = 'multiply'; q.fillStyle = '#5a68b8'; q.fillRect(0, 0, c.width, c.height); q.globalCompositeOperation = 'source-over'; return c; }
+const shadeCv = document.createElement('canvas');
+/** Night over the map, with stepped pools of light round you, the campfire and anything that glows. */
+function drawNight(c) {
+  if (shadeCv.width !== W || shadeCv.height !== H) { shadeCv.width = W; shadeCv.height = H; } const q = shadeCv.getContext('2d'); q.fillStyle = '#4652a4'; q.fillRect(0, 0, W, H);
+  const glow = [[me.x, me.y, 58]]; for (const e of map.ents) if (!e.gone && (e.type === 'camp' || e.type === 'visitor' || e.gold)) glow.push([e.x + (e.type === 'camp' ? 1 : 0), e.y, e.type === 'camp' ? 62 : 30]);
+  for (const [k, col] of [[1, '#6a72b8'], [.78, '#9a96c0'], [.55, '#e0d0c0']]) { q.fillStyle = col; for (const [x, y, r] of glow) { const R = r * k + Math.sin(time * 5 + x) * 1.2, X = Math.round(x * T + 12 - c.x), Y = Math.round(y * T + 4 - c.y); if (X < -R || X > W + R || Y < -R || Y > H + R) continue; for (let j = -R | 0; j <= R; j += 2) { const w = Math.sqrt(Math.max(0, R * R - j * j)) | 0; q.fillRect(X - w, Y + j, w * 2, 2); } } }
+  ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(shadeCv, 0, 0); ctx.globalCompositeOperation = 'source-over';
+}
+
 // ---------- map ----------
 let groundCv, gateCv, gateKey, parts = [];
 const solidAt = (x, y) => map.cell[y * MW + x];
 const entAt = (x, y, but) => map.ents.find(e => e !== but && !e.gone && Math.round(e.x) === x && Math.round(e.y) === y);
 function enterArea(a, pos) {
   S.area = a; map = makeMap(a);
-  for (const e of map.ents) { if (e.type === 'chest' && S.chests[a + '.' + e.id]) e.gone = 1; if (e.type === 'mon') { e.hx = e.x; e.hy = e.y; e.tx = e.x; e.ty = e.y; e.wait = Math.random() * 3; if (S.killed[a + '.' + e.id]) e.gone = 1; e.gold = e.id.endsWith('1') && !!S.pages[e.mon]?.done && !MON[e.mon].chest; } }
+  for (const e of map.ents) { if (e.type === 'chest' && S.chests[a + '.' + e.id]) e.gone = 1; if (e.type === 'mon') { e.hx = e.x; e.hy = e.y; e.tx = e.x; e.ty = e.y; e.wait = Math.random() * 3; if (S.killed[a + '.' + e.id]) e.gone = 1; e.gold = (moon() || e.id.endsWith('1')) && !!S.pages[e.mon]?.done && !MON[e.mon].chest; } }
   groundCv = ground(a, MW, MH, T, (x, y) => map.path[y * MW + x] ? 1 : 0, (x, y) => map.cell[y * MW + x] === 2 ? 1 : 0);
   [me.x, me.y] = pos && !solidAt(...pos) && !entAt(...pos) ? pos : CAMP; me.path = []; me.goal = null; scene = 'map'; parts = []; if (bannerArea !== a) { bannerArea = a; banner = 2.6; } save();
 }
-const rest = () => { for (const k in S.killed) if (k.startsWith(S.area + '.')) delete S.killed[k]; const s = st(); S.hp = s.max; S.mp = s.mpMax; enterArea(S.area); };
+const rest = () => { for (const k in S.killed) if (k.startsWith(S.area + '.')) delete S.killed[k]; const s = st(); S.hp = s.max; S.mp = s.mpMax; const was = moon(); S.rests = (S.rests || 0) + 1; if (moon() !== was) bannerArea = -1; enterArea(S.area); };
 function walkTo(x, y) {
   x = clamp(x, 0, MW - 1); y = clamp(y, 0, MH - 1); const e = entAt(x, y), at = [Math.round(me.x), Math.round(me.y)], f = flood(map.cell, at, (a, b) => { const q = entAt(a, b); return q && q !== e; });
   let k = y * MW + x;
@@ -192,6 +207,7 @@ function drawMap() {
   const pl = palAt(); if (pl && Math.hypot(pl.x - me.x, pl.y - me.y) > .4) list.push([pl.y * T + 19, monster(S.pal, 'idle', f, MON[S.pal].init || {}, 's'), pl.x * T - 13, -43 - (petT ? Math.abs(Math.sin(petT * 12)) * 7 : me.path.length ? Math.abs(Math.sin(time * 11)) * 3 : 0)]);
   list.sort((p, q) => p[0] - q[0]);
   for (const [y, img, x, oy, mark] of list) { if (mark === 3) { ctx.fillStyle = 'rgba(16,8,24,.4)'; ctx.fillRect(Math.round(x - c.x + 7), Math.round(y - c.y - 2), 14, 3); } ctx.drawImage(img, Math.round(x - c.x), Math.round(y + oy - c.y)); if (mark === 1) text(ctx, '?', x - c.x + 26, y + oy - c.y - 4 + Math.sin(time * 4) * 1.5, C.gold, { align: 'c' }); if (mark === 4) text(ctx, '!', x - c.x + 20, y + oy - c.y - 6 + Math.sin(time * 6) * 2, '#9ae0ff', { align: 'c', z: 2 }); if (mark === 2) { ctx.fillStyle = C.ink; ctx.fillRect(Math.round(x - c.x + 23), Math.round(y + oy - c.y), 5, 5); ctx.fillStyle = C.green; ctx.fillRect(Math.round(x - c.x + 24), Math.round(y + oy - c.y) + 1, 3, 3); } }
+  if (moon()) drawNight(c);
   // the hero shows faintly through scenery
   ctx.globalAlpha = .3; ctx.drawImage(chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), Math.round(me.x * T - 2 - c.x), Math.round(me.y * T - 10 - c.y)); ctx.globalAlpha = 1;
   for (let i = 0; i < 26; i++) { const sp = a === 3 ? 22 : a === 4 ? -16 : 4, X = ((hash(i, 1) * W + Math.sin(time * .7 + i) * 12 - c.x * .6) % W + W) % W, Y = ((hash(i, 2) * H + time * sp * (1 + hash(i, 3)) - c.y * .8) % H + H) % H; if (a === 3 || Math.sin(time * 2 + i * 2) > 0) { ctx.fillStyle = themeFx(a); ctx.fillRect(X | 0, Y | 0, hash(i, 4) > .7 ? 2 : 1, hash(i, 4) > .7 ? 2 : 1); } }
@@ -224,7 +240,7 @@ function pips(x, y, n, max) { for (let i = 0; i < max; i++) { ctx.fillStyle = C.
 
 // ---------- camp ----------
 function drawCamp() {
-  const a = S.area, gy = Math.round(H * .34), s = st(); ctx.drawImage(memo(bgCache, 'camp' + a, () => backdrop(a, W, H * .42 | 0, gy)), 0, 0); ctx.fillStyle = C.ink; ctx.fillRect(0, H * .42 | 0, W, H);
+  const a = S.area, gy = Math.round(H * .34), s = st(); ctx.drawImage(memo(bgCache, 'camp' + a + moon(), () => { const c = backdrop(a, W, H * .42 | 0, gy); return moon() ? moonlit(c) : c; }), 0, 0); ctx.fillStyle = C.ink; ctx.fillRect(0, H * .42 | 0, W, H);
   const f = (time * 6 | 0) % 4; ctx.drawImage(prop('camp'), 0, 0, 40, 56, W * .58 | 0, gy - 92, 80, 112); ctx.drawImage(prop('fire', f), W * .42 | 0, gy - 34); ctx.drawImage(heroSpr('idle', f), W * .06 | 0, gy - 54);
   const y0 = (H * .42 | 0) + 2, rh = clamp((H - y0 - 82) / 5 - 1 | 0, 24, 27); // rows shrink so everything fits on short phones
   box(2, y0, W - 4, H - y0 - 2); text(ctx, 'Camp', 10, y0 + 8, C.gold); text(ctx, `${S.gold} gold`, W - 10, y0 + 8, C.gold, { align: 'r' });
@@ -435,7 +451,7 @@ function endBattle() {
   if (V.ent.type === 'daily') { dailyEnd(); return; }
   if (B.over === 'won') {
     if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; } S.wins = (S.wins || 0) + 1;
-    const pg = page(id), firstM = pg.done && !pg.paid, dark = nightmare(V.ent), pay = dark ? 4 : a, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][pay], 1.35)), over = Math.max(0, S.lv - (dark ? 99 : [3, 6, 8, 11, 14][a])), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1) * (dark ? 1.3 : 1)), gold = Math.round((dark ? 1.5 : 1) * (V.ent.gold ? 3 : 1) * (9 + pay * 7) * (d.rich || 1) * (d.boss ? S.bosses[a] ? 2 : 5 : 1) * (S.charm === 'mimic' ? 1.5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
+    const pg = page(id), firstM = pg.done && !pg.paid, dark = nightmare(V.ent), pay = dark ? 4 : a, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][pay], 1.35)), over = Math.max(0, S.lv - (dark ? 99 : [3, 6, 8, 11, 14][a])), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1) * (dark ? 1.3 : 1) * (moon() ? MOON_XP : 1)), gold = Math.round((dark ? 1.5 : 1) * (V.ent.gold ? 3 : 1) * (9 + pay * 7) * (d.rich || 1) * (d.boss ? S.bosses[a] ? 2 : 5 : 1) * (S.charm === 'mimic' ? 1.5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
     S.xp += xp; S.gold += gold; S.mp = Math.min(st().mpMax, S.mp + 2); lines.push({ icon: 'coin', t: `+${gold} gold   +${xp} XP` }); if (over > 1 && !firstM && a < S.open) lines.push({ icon: 'study', t: 'These beasts have little left to teach you. Try a new land.', col: C.dim });
     const run = { lost: B.lost, max: B.p.max, turns: B.turns, boss: d.boss }, gr = grade(run), best = gr > (pg.best ?? -1), sPay = gr === 3 && !pg.sPaid ? 25 + a * 20 : 0; if (best) pg.best = gr; if (sPay) { pg.sPaid = 1; S.gold += sPay; track('grade_s', { beast: id }); }
     if (sPay) lines.push({ icon: 'coin', t: `First S on this beast: +${sPay} gold!`, col: C.gold }); else if (gr < 3 && pg.best < 3 && pg.done) lines.push({ t: gradeTip(run), col: C.dim });
@@ -461,7 +477,7 @@ function stunText() { const p = B.pose; return B.m.st.pile ? 'A heap of bones. T
 function drawBattle() {
   const a = MON[B.id].area, sh = H - 122, gy = gyOf(), f = (time * 5 | 0) % 4, d = MON[B.id], p = B.p;
   const jx = V.shake ? (Math.random() - .5) * V.shake * 16 | 0 : 0, jy = V.shake ? (Math.random() - .5) * V.shake * 12 | 0 : 0;
-  ctx.save(); ctx.translate(jx, jy); if (V.zoom > 0) { const z = 1 + .2 * V.zoom * V.zoom, zx = mx(), zy = gy - 50; ctx.translate(zx, zy); ctx.scale(z, z); ctx.translate(-zx, -zy); } ctx.drawImage(memo(bgCache, 'b' + a, () => backdrop(a, W, sh, gy)), 0, 0);
+  ctx.save(); ctx.translate(jx, jy); if (V.zoom > 0) { const z = 1 + .2 * V.zoom * V.zoom, zx = mx(), zy = gy - 50; ctx.translate(zx, zy); ctx.scale(z, z); ctx.translate(-zx, -zy); } ctx.drawImage(V.ent.type === 'mon' && moon() ? memo(bgCache, 'bn' + a, () => moonlit(backdrop(a, W, sh, gy))) : memo(bgCache, 'b' + a, () => backdrop(a, W, sh, gy)), 0, 0);
   for (let i = 0; i < 14; i++) { const X = ((hash(i, 1) * W + Math.sin(time + i) * 14) % W + W) % W, Y = ((hash(i, 2) * sh + time * (a === 3 ? 26 : a === 4 ? -20 : 5)) % sh + sh) % sh; ctx.fillStyle = themeFx(a); if (a === 3 || Math.sin(time * 2 + i * 2) > .1) ctx.fillRect(X | 0, Y | 0, 1 + (i % 4 === 0), 1 + (i % 4 === 0)); }
   const slide = V.intro * V.intro * 120, lg = V.lunge ? Math.sin(V.lunge / .34 * PI) * 34 : 0, kn = V.flash && V.knock > 1 ? 6 : 0, x = W - 150 + slide - lg + kn, shade = (cx, w) => { ctx.fillStyle = 'rgba(14,6,22,.42)'; ctx.fillRect(cx - w / 2 | 0, gy - 2, w, 5); ctx.fillRect(cx - w / 2 + 6 | 0, gy - 4, w - 12, 9); };
   if (!V.die || V.die > DIE / 2) shade(x + 78, 100);
@@ -539,7 +555,7 @@ function drawFade(dt) {
 }
 function drawBanner(dt) {
   if (banner <= 0 || scene !== 'map' || dialog) return; banner -= dt; const a = clamp(Math.min(2.6 - banner, banner) * 3, 0, 1), y = H * .2 | 0, n = areaMons(S.area).length;
-  ctx.globalAlpha = a; ctx.fillStyle = 'rgba(16,8,26,.78)'; ctx.fillRect(0, y, W, 40); ctx.fillStyle = C.gold; ctx.fillRect(0, y, W, 1); ctx.fillRect(0, y + 39, W, 1); text(ctx, AREAS[S.area], W / 2, y + 7, C.gold, { align: 'c', z: 2 }); text(ctx, `${mastered(S.area)} of ${n} beasts mastered`, W / 2, y + 27, C.txt, { align: 'c' }); ctx.globalAlpha = 1;
+  ctx.globalAlpha = a; ctx.fillStyle = 'rgba(16,8,26,.78)'; ctx.fillRect(0, y, W, 40); ctx.fillStyle = C.gold; ctx.fillRect(0, y, W, 1); ctx.fillRect(0, y + 39, W, 1); text(ctx, AREAS[S.area], W / 2, y + 7, C.gold, { align: 'c', z: 2 }); text(ctx, moon() ? 'Full moon! Mastered beasts turn gold.' : `${mastered(S.area)} of ${n} beasts mastered`, W / 2, y + 27, moon() ? '#b8c8ff' : C.txt, { align: 'c' }); ctx.globalAlpha = 1;
 }
 
 // ---------- loop and input ----------
