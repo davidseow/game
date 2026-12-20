@@ -338,6 +338,27 @@ export const MON = {
     landed(b) { if (b.m.st.burn) b.learn('blaze'); },
     end(b) { const s = b.m.st; if (s.burn) { s.burn--; b.sear(.05, 'It burns.'); } },
   },
+  gargoyle: {
+    name: 'Stonewatcher', area: 2, hp: 120, atk: 14, res: {}, opener: 'stone',
+    look: 'Only a statue. It was facing the other way a moment ago.',
+    moves: {
+      stone: { k: 'own', tell: 'It is a statue. Was it always this close?', means: 'Stone while you watch. Hide behind your shield!' },
+    },
+    facts: [
+      ['blink', 'It never moves while you are looking. So do not look.', 'Guard hides your eyes: it comes alive, pounces, and is flesh.'],
+      ['stare', 'Keep your eyes on it.', 'Attack or Study and you are watching it: it stays stone.'],
+      ['creep', 'Is it closer than before?', 'Each time you watch, it creeps closer. The third time, it grabs you.'],
+    ],
+    hit(b, c) { c.mult = c.t === 'hammer' ? .15 : .08; c.msg = 'Tink. Solid stone.'; b.learn('stare'); },
+    run(b) {
+      const s = b.m.st, a = b.act_;
+      if (a === 'guard') { b.say('You look away... and it leaps!'); b.hurt(b.m.atk * .3); s.near = 0; b.expose(2.7, 2, 'It hits your shield, warm and very much alive!', 'live'); b.learn('blink'); return; }
+      if (a === 'dodge') { b.say('You roll, and lose sight of it for a moment!'); b.hurt(b.m.atk * 1.2); return; }
+      s.near = (s.near || 0) + 1;
+      if (s.near > 2) { s.near = 0; b.say('You blink. Cold hands close round your neck!'); b.hurt(b.m.atk * 2.2); b.learn('creep'); } else b.say(s.near > 1 ? 'It is right in front of you now.' : 'It has not moved. It is nearer, though.');
+    },
+    next: () => 'stone',
+  },
   baron: {
     name: 'Baron Von Vein', boss: 1, area: 2, hp: 270, atk: 16, res: { blade: .5, hammer: .45, bow: .4, fire: .5, frost: .5, spark: .5 },
     look: 'Excellent host. You are the canape.',
