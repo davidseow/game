@@ -24,6 +24,8 @@ Each game picks its own stack. Ask before you choose one for a new game, then re
   - Run: `cd hole-foods && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone.
 - **Beast Intentions** (`beast-intentions/`): a bitmap monster-hunting RPG. Plain HTML, CSS and JS modules, no build step, no dependencies. All art is drawn in code (`pixel.js`, `art-*.js`); monster rules are in `monsters.js`. New files must also be added to the offline list in `sw.js`. Storage key: `beast-intentions.save`.
   - Run: `cd beast-intentions && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone.
+  - Analytics: `analytics.js` sends GA4 events, all starting `bi_`, to the same property as Gator Grab Auto. Only the published copy sends (or any copy with `?debug`). Bump `VERSION` there with each release.
+  - Undo one feature: `node revert.mjs <commit>` from the game folder. It merges word by word, because plain `git revert` often conflicts on the long lines.
   - Balance check after changing a monster: `node sim.mjs` (a player who knows the tricks should win, a random one should struggle).
 
 Requirements in the README that affect design:
