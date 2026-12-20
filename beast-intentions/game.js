@@ -1,6 +1,6 @@
 import { G, text, textWidth, wrap, clamp, hash, px, gild } from './pixel.js';
 import { ART } from './art-monsters.js';
-import { hero, chibi, propCanvas, gate, iconCanvas, hitCanvas, HITS, ICONS, ground, backdrop, themeProps, themeFx } from './art-world.js';
+import { hero, chibi, propCanvas, gate, iconCanvas, hitCanvas, HITS, ICONS, ground, backdrop, underwater, themeProps, themeFx } from './art-world.js';
 import { MON, IDS, AREAS, TOOLS, PERKS, Battle, INSTINCT, RANKS, RANK_UP, rankOf, newPage, stats, xpFor } from './monsters.js';
 import { newBounty, RULES } from './bounty.js';
 import { dailyHunt, dailyRecord, dailyGold, TWISTS } from './daily.js';
@@ -15,6 +15,7 @@ import { newRival } from './rival.js';
 import { TRAITS, randomTrait } from './traits.js';
 import { PALS, BONDS, heartsOf, treat } from './pals.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
+import { FISH, fishCanvas, fishIcon, fishSpots, cast, step as fishStep, price } from './fishing.js';
 
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), KEY = 'beast-intentions.save', T = 24, PI = Math.PI;
 const C = { ink: '#140b1c', panel: '#241a34', hi: '#3c2e54', line: '#6a5688', txt: '#f4ead0', dim: '#a094b4', gold: '#ffc83c', red: '#e8485a', green: '#7ad858', blue: '#5ab0f0' };
@@ -79,10 +80,11 @@ function bar(x, y, w, h, f, col, back = '#3a1a2c') { ctx.fillStyle = C.ink; ctx.
 const ask = (title, lines, btns = [['OK']], o = {}) => { dialog = { title, lines: [].concat(lines), btns, ...o }; };
 function drawDialog() {
   const d = dialog, w = Math.min(W - 16, 220), x = (W - w) / 2 | 0, rows = d.lines.map(l => wrap(typeof l === 'string' ? l : l.t, w - 24 - (l.icon ? 28 : 0)));
-  const hs = rows.map((r, i) => Math.max(r.length * 10 + 5, d.lines[i].icon ? 27 : 0)), h = 34 + hs.reduce((a, b) => a + b, 0) + d.btns.length * 28 + (d.mon ? 60 : 0), y = (H - h) / 2 | 0;
+  const hs = rows.map((r, i) => Math.max(r.length * 10 + 5, d.lines[i].icon ? 27 : 0)), h = 34 + hs.reduce((a, b) => a + b, 0) + d.btns.length * 28 + (d.mon ? 60 : d.pic ? 50 : 0), y = (H - h) / 2 | 0;
   ctx.fillStyle = 'rgba(12,6,20,.66)'; ctx.fillRect(0, 0, W, H); ui = []; hot(0, 0, W, H, () => {});
   box(x, y, w, h); text(ctx, d.title, W / 2, y + 10, C.gold, { align: 'c' }); let yy = y + 26;
   if (d.mon) { ctx.drawImage(monster(d.mon, 'idle', (time * 5 | 0) % 4, MON[d.mon].init || {}, 's'), W / 2 - 25, yy); yy += 56; }
+  if (d.pic) { ctx.drawImage(d.pic, W / 2 - d.pic.width / 2 | 0, yy + Math.sin(time * 4) * 2 | 0); yy += 46; }
   rows.forEach((r, i) => { const l = d.lines[i]; if (l.icon) ctx.drawImage(icons[l.icon], x + 10, yy); r.forEach((s, k) => text(ctx, s, l.icon ? x + 40 : W / 2, yy + k * 10 + (l.icon && r.length === 1 ? 7 : 0), l.col || C.txt, { align: l.icon ? 'l' : 'c' })); yy += hs[i]; });
   if (d.stamp !== undefined) { // the grade thumps down onto the corner of the card
     const t = time - d.at, k = clamp(t * 4 - 1, 0, 1), z = k < 1 ? 9 - Math.round(k * 5) : 4, g = GRADES[d.stamp], sx = x + w - 20, sy = y + 18;
@@ -118,6 +120,7 @@ function enterArea(a, pos) {
     const f = flood(map.cell, CAMP, (x, y) => !!entAt(x, y)).cells.filter(k => (k / MW | 0) > 6 && (k / MW | 0) < 18 && !entAt(k % MW, k / MW | 0)), k = f[hash(S.rests, a) * f.length | 0], x = k % MW, y = k / MW | 0;
     map.ents.push({ type: 'mon', mon: 'stag', id: 'stag', x, y, hx: x, hy: y, tx: x, ty: y, wait: 1, land: a, tier: { hp: HPS[a] / HPS[0], atk: ATKS[a] / ATKS[0] } });
   }
+  for (const e of fishSpots(map, S.rests || 0)) if (!S.killed[a + '.' + e.id]) map.ents.push(e);
   groundCv = ground(a, MW, MH, T, (x, y) => map.path[y * MW + x] ? 1 : 0, (x, y) => map.cell[y * MW + x] === 2 ? 1 : 0);
   [me.x, me.y] = pos && !solidAt(...pos) && !entAt(...pos) ? pos : CAMP; me.path = []; me.goal = null; scene = 'map'; parts = []; if (bannerArea !== a) { bannerArea = a; banner = 2.6; } save();
 }
@@ -131,7 +134,7 @@ function walkTo(x, y) {
 }
 function touch(e) {
   me.path = []; me.goal = null; const a = S.area;
-  if (e.type === 'visitor') meet(e); else if (e.type === 'camp') { scene = 'camp'; sfx('heal'); } else if (e.type === 'mon') startBattle(e.mon, e); else if (e.type === 'sign') {
+  if (e.type === 'visitor') meet(e); else if (e.type === 'fish') startFishing(e); else if (e.type === 'camp') { scene = 'camp'; sfx('heal'); } else if (e.type === 'mon') startBattle(e.mon, e); else if (e.type === 'sign') {
     const id = areaMons(a).find(i => !page(i).facts[MON[i].facts[0][0]]) || areaMons(a, 1).find(i => !page(i).facts[MON[i].facts[0][0]]);
     if (id) { page(id).facts[MON[id].facts[0][0]] = 1; sfx('clue'); ask('A hunter scratched this here', [`"${MON[id].facts[0][1]}"`, { t: `Clue added: ${MON[id].name}`, col: C.gold }], undefined, { mon: id }); save(); } else ask('A weathered sign', [a === 4 ? '"If you can read this, turn back."' : '"Nothing left to teach you. Go and fight something bigger."']);
   } else if (e.type === 'chest') {
@@ -168,6 +171,59 @@ function moveBeetle(e, dt) {
 }
 function puff(x, y, col, n = 14) { for (let i = 0; i < n; i++) parts.push({ x: x * T + 12, y: y * T + 12, vx: (Math.random() - .5) * 70, vy: -Math.random() * 70, t: .6, col }); }
 const keys = {};
+// ---------- fishing ----------
+let F = null;
+for (const k in FISH) { icons['f_' + k] = fishIcon(k); icons['s_' + k] = fishIcon(k, c => c ? px('#4a3e60') : 0); }
+/** Rings on the map where a fish is rising, and now and then the fish itself. */
+function drawSpot(x, y, seed) {
+  for (let i = 0; i < 2; i++) { const k = (time * .55 + i * .5 + seed * .3) % 1, r = 3 + k * 9; ctx.globalAlpha = 1 - k; ctx.fillStyle = '#e8fcff'; for (let j = 0; j < 22; j++) { const a = j / 22 * PI * 2; ctx.fillRect(x + Math.cos(a) * r | 0, y + Math.sin(a) * r * .55 | 0, 2, 1); } } ctx.globalAlpha = 1;
+  const t = (time + seed) % 4; if (t < .7) { ctx.fillStyle = '#1c2a48'; const u = t / .7, X = x - 7 + u * 14 | 0, Y = y - Math.sin(u * PI) * 13 | 0; ctx.fillRect(X - 3, Y - 1, 7, 4); ctx.fillRect(X + (u < .5 ? -5 : 3), Y - 2 + (u < .5 ? 2 : -1), 3, 5); ctx.fillStyle = '#c8e8f4'; ctx.fillRect(X - 2, Y, 5, 2); }
+}
+function startFishing(e) {
+  const go = () => { F = { ...cast(S.area, moon()), ent: e, say: 'Wait for the float to go right under...', col: C.txt, fx: W * .8, rock: 0 }; scene = 'fish'; sfx('plop'); };
+  track('fish_start', { area: AREAS[S.area] }); go();
+  if (!S.tips.fish) { S.tips.fish = 1; ask('Gone fishing', [{ t: 'Small bobs are only nibbles. When the float goes right under, tap!' }, { t: 'Then hold to reel and let go to rest. Keep the marker in the green.', col: C.green }, { t: 'When the fish darts, let go, or the line will snap.', col: C.gold }], [['Cast off', null, { gold: 1 }]]); }
+}
+const SAYS = { scare: ['Too soon! You scared it off. Wait for it...', '#ff8a8a'], nibble: ['Just a nibble. Wait...', C.dim], bite: ['NOW! Tap!', C.gold], missed: ['Too slow. It ate your bait and left a note.', '#ff8a8a'], hook: ['Got one! Hold to reel it in.', C.green], dart: ['It darts! Let go!', '#ff8a8a'] };
+function updateFish(dt) {
+  if (dialog || !F) return; const hold = !!(press && !press.u?.fn) || !!keys[' '], ev = fishStep(F, dt, hold), a = S.area;
+  F.rock = Math.max(0, F.rock - dt); if (hold && F.phase === 'reel' && (F.click = (F.click || 0) - dt) < 0) { F.click = .11; sfx('reel'); }
+  if (F.phase === 'reel' && F.surge <= 0 && F.say === SAYS.dart[0]) { F.say = 'Hold to reel.'; F.col = C.txt; }
+  if (!ev) return; if (SAYS[ev]) [F.say, F.col] = SAYS[ev];
+  sfx({ scare: 'nope', nibble: 'step', bite: 'plop', missed: 'nope', hook: 'weak', dart: 'dodge', snap: 'ouch', gone: 'nope', caught: 'win' }[ev]); if (ev === 'bite' || ev === 'dart') F.rock = .3; if (ev === 'bite' && S.buzz !== false) navigator.vibrate?.(40);
+  const back = () => { scene = 'map'; save(); }, again = ['Cast again', () => startFishing(F.ent), { gold: 1 }];
+  if (ev === 'snap') ask('Snap!', ['The line breaks. Let go when the fish darts, or when the marker nears the red.'], [again, ['Leave it', back]]);
+  if (ev === 'gone') ask('It slipped away', ['Keep the marker in the green band, and it will tire.'], [again, ['Leave it', back]]);
+  if (ev === 'caught') {
+    const d = FISH[F.id], r = (S.fish ||= {})[F.id], first = !r, best = first || F.cm > r.best, g = price(F.id, F.cm), s = st(), hp = Math.min(s.max - S.hp, Math.round(s.max * [.3, .5, 1][d.rare])); S.fish[F.id] = { n: (r?.n || 0) + 1, best: best ? F.cm : r.best }; S.killed[a + '.' + F.ent.id] = 1; F.ent.gone = 1; F.won = 1; const bonus = first ? 15 + a * 15 : 0; S.gold += bonus;
+    track('fish_caught', { fish: F.id, cm: F.cm, kinds: Object.keys(S.fish).length }); save();
+    ask(`${d.n}!`, [{ t: d.t, col: C.dim }, { t: `${F.cm} cm${first ? '' : best ? '. Your biggest yet!' : `. Your best is ${r.best} cm.`}` }, ...(first ? [{ icon: 'coin', t: `New in your fish log: +${bonus} gold`, col: C.green }] : [])], [[`Sell it: ${g} gold`, () => { S.gold += g; sfx('buy'); back(); }, { gold: 1 }], ...(hp > 0 ? [[`Eat it: +${hp} health`, () => { S.hp += hp; sfx('heal'); back(); }]] : []), ['Let it go', () => { sfx('plop'); back(); }]], { pic: fishCanvas(F.id) });
+  }
+}
+/** A hard-edged line, to match the pixels. sag: how far the middle hangs. */
+function pline(x0, y0, x1, y1, col, w = 1, sag = 0) { const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))) || 1; ctx.fillStyle = col; for (let i = 0; i <= n; i++) { const t = i / n; ctx.fillRect(x0 + (x1 - x0) * t | 0, y0 + (y1 - y0) * t + Math.sin(t * PI) * sag | 0, w, w); } }
+function drawFish() {
+  const a = S.area, top = H - 66, gy = Math.round(top * .5), f = (time * 5 | 0) % 4, reel = F.phase === 'reel' || F.phase === 'done'; ctx.fillStyle = C.ink; ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(memo(bgCache, 'fb' + a + moon(), () => { const c = backdrop(a, W, gy + 8, gy + 8); return moon() ? moonlit(c) : c; }), 0, 0); ctx.drawImage(memo(bgCache, 'fw' + a + moon(), () => { const c = underwater(a, W, top - gy); return moon() ? moonlit(c) : c; }), 0, gy);
+  for (let i = 0; i < 12; i++) { const x = 70 + ((hash(i, 2) * W + time * (4 + i % 3 * 3)) % (W - 70)); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x | 0, gy + (Math.sin(time * 2 + i) > 0 ? 0 : 1), 5 + i % 4 * 3, 1); if (i < 7) { const X = 80 + hash(i, 5) * (W - 90), Y = top - ((time * (9 + i) + hash(i, 6) * 200) % (top - gy)); ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(X + Math.sin(time * 2 + i) * 3 | 0, Y | 0, 1 + i % 2, 1 + i % 2); } }
+  // the fish circles while it makes up its mind, then is hauled towards the bank
+  const bx = reel ? W * .74 - F.got * (W * .74 - 92) + Math.sin(time * 3) * 4 + (F.surge > 0 ? 12 : 0) : W * .66, dip = F.phase === 'bite' ? 13 : F.dip > 0 ? 4 : Math.sin(time * 2.4) * 1.2, deep = reel ? 34 + Math.sin(time * (F.surge > 0 ? 22 : 4)) * 7 : F.phase === 'bite' ? 26 : 46 + Math.sin(time * 1.3) * 9;
+  const want = reel ? bx + 4 : F.phase === 'bite' || F.dip > 0 ? bx + 12 : bx + 26 + Math.sin(time * .9) * 34; F.fx += (want - F.fx) * .09; const dark = !(F.phase === 'done' && F.won), img = memo(props, 'fish' + F.id + (dark ? 'd' : '') + a, () => fishCanvas(F.id, dark ? c => c ? px(['#0c1430', '#0c1430', '#5a4e86', '#0c1430', '#5a1408'][a]) : 0 : null));
+  const X = F.fx - 14 | 0, Y = gy + deep - 20 | 0; ctx.globalAlpha = dark ? .72 : 1; ctx.drawImage(img, X, Y); ctx.globalAlpha = 1;
+  const bend = reel ? F.ten * 13 : 0, tx = 96 + bend * .3, ty = gy - 62 + bend, hx = 46, hy = gy - 30; pline(hx, hy, tx, ty, C.ink, 4, -bend * .5); pline(hx, hy, tx, ty, '#a8703c', 2, -bend * .5);
+  if (reel) pline(tx, ty, X + 33 - FISH[F.id].look[0], Y + 21, F.ten > F.hi ? '#ff6a5a' : '#f4f4ff'); else { pline(tx, ty, bx, gy - 4 + dip, '#f4f4ff', 1, 16); ctx.fillStyle = C.ink; ctx.fillRect(bx - 4 | 0, gy - 6 + dip | 0, 8, 10); ctx.fillStyle = C.red; ctx.fillRect(bx - 3 | 0, gy - 5 + dip | 0, 6, 4); ctx.fillStyle = '#f4f4ff'; ctx.fillRect(bx - 3 | 0, gy - 1 + dip | 0, 6, 4); }
+  ctx.drawImage(heroSpr(F.phase === 'done' && F.won ? 'drink' : 'guard', f), -8, gy - 68);
+  if (F.rock > 0 || F.phase === 'bite') for (let i = 0; i < 7; i++) { ctx.fillStyle = '#e8fcff'; ctx.fillRect((reel ? F.fx : bx) + (hash(i, 3) - .5) * 40 | 0, gy - Math.abs(Math.sin(time * 14 + i)) * 12 | 0, 2, 2); }
+  if (F.phase === 'bite') text(ctx, '!', bx, gy - 52 + Math.sin(time * 20) * 2, C.gold, { align: 'c', z: 4 }); if (F.surge > 0 && F.phase === 'reel') text(ctx, 'LET GO!', W / 2 + 20, gy - 44, '#ff8a8a', { align: 'c', z: 2 });
+  if (reel) { text(ctx, 'Caught', 74, 37, C.txt, { align: 'r' }); bar(80, 38, W - 92, 5, F.got, C.green); }
+  box(0, top, W, 66); wrap(F.say, W - 16).slice(0, 2).forEach((l, i) => text(ctx, l, 8, top + 7 + i * 10, F.col));
+  if (reel) { const x = 10, w = W - 20, y = top + 34, p = k => x + Math.round(w * k); ctx.fillStyle = C.ink; ctx.fillRect(x - 1, y - 1, w + 2, 14); ctx.fillStyle = '#3a3450'; ctx.fillRect(x, y, w, 12); ctx.fillStyle = '#3f8a3a'; ctx.fillRect(p(F.lo), y, p(F.hi) - p(F.lo), 12); ctx.fillStyle = '#a02c3c'; ctx.fillRect(p(F.hi + .06), y, x + w - p(F.hi + .06), 12); const m = p(Math.min(1, F.ten)); ctx.fillStyle = C.ink; ctx.fillRect(m - 3, y - 4, 7, 20); ctx.fillStyle = F.ten > F.lo && F.ten < F.hi ? '#ffffff' : C.gold; ctx.fillRect(m - 2, y - 3, 5, 18); text(ctx, 'slack', x, top + 53, C.dim); text(ctx, 'snap!', x + w, top + 53, '#ff8a8a', { align: 'r' }); } else button(W - 66, top + 34, 60, 26, 'Leave', () => { scene = 'map'; });
+}
+/** One land per page. Fish you have not caught are only shadows. */
+function fishLog(a) {
+  const ids = Object.keys(FISH).filter(i => FISH[i].area === a), n = (a + 1) % (S.open + 1);
+  ask(`Fish of ${AREAS[a]}`, [...ids.map(i => { const r = S.fish?.[i]; return { icon: (r ? 'f_' : 's_') + i, t: r ? `${FISH[i].n}. Best ${r.best} cm, caught ${r.n}` : ['Common', 'Uncommon', 'Rare. Easier to find under a full moon'][FISH[i].rare], col: r ? C.txt : C.dim }; }), { t: `Kinds caught: ${Object.keys(S.fish || {}).length} of ${Object.keys(FISH).length}`, col: C.gold }, { t: 'Look for rings on the water.', col: C.dim }], [...(S.open ? [[`See ${AREAS[n]}`, () => fishLog(n)]] : []), ['Back', null, { gold: 1 }]]);
+}
 // Your pal walks in your footsteps. Tap it to make a fuss of it.
 let trail = [], petT = 0, bubble = null, chatT = 14;
 const chat = () => { const L = PALS[S.pal].says; let s; do s = L[Math.random() * L.length | 0]; while (s === bubble?.s); bubble = { s, t: 2.6 }; chatT = 25 + Math.random() * 25; };
@@ -187,7 +243,7 @@ function updateMap(dt) {
       if (e) { face(x - me.x, y - me.y); touch(e); return; }
       const dx = x - me.x, dy = y - me.y, d = Math.hypot(dx, dy), v = 5.6 * dt; face(dx, dy); const w0 = me.walk; me.walk += dt * 9; if ((w0 / 2 | 0) !== (me.walk / 2 | 0)) sfx('step');
       if (d <= v) { me.x = x; me.y = y; me.path.shift(); if (me.goal && (me.goal.type === 'mon' || me.goal.kind === 'beetle') && !me.goal.gone) walkTo(Math.round(me.goal.x), Math.round(me.goal.y)); } else { me.x += dx / d * v; me.y += dy / d * v; }
-    } else me.walk = 0;
+    } else { me.walk = 0; const g = me.goal; if (g?.type === 'fish' && !g.gone && Math.hypot(g.x - me.x, g.y - me.y) < 1.6) { face(g.x - me.x, g.y - me.y); touch(g); return; } }
     if ((S.wins || 0) >= EVERY && !toast && banner <= 0 && !map.ents.some(e => e.type === 'visitor' && !e.gone)) callVisitor();
     for (const e of map.ents) if (e.kind === 'beetle' && !e.gone) { moveBeetle(e, dt); if (!e.gone && Math.hypot(e.x - me.x, e.y - me.y) < .75) { touch(e); return; } }
     for (const e of map.ents) if (e.type === 'mon' && !e.gone && !MON[e.mon].chest && e.mon !== 'yeti') {
@@ -206,6 +262,7 @@ function drawMap() {
   for (let y = Math.max(0, y0); y <= Math.min(MH - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(MW - 1, x1); x++) if (solidAt(x, y) === 1) { const h = hash(x * 7 + a, y * 13), v = hash(x + 50, y) * 3 | 0; list.push([y * T + 20 + (hash(y, x) * 4 | 0), prop(P[h * 5 | 0], v), x * T - 8 + ((hash(x, y + 9) - .5) * 7 | 0), -49]); }
   for (const e of map.ents) if (!e.gone) {
     const X = e.x * T, Y = e.y * T + 20;
+    if (e.type === 'fish') { drawSpot(e.x * T + 12 - c.x | 0, e.y * T + 13 - c.y | 0, e.x); continue; }
     if (e.type === 'gate') { const k = a + '|' + mastered(a) + '|' + !!S.bosses[a]; if (gateKey !== k) { gateKey = k; gateCv = gate(mastered(a) >= NEED || S.bosses[a], Math.min(NEED, mastered(a)), NEED); } list.push([Y, gateCv, X - 26, -68]); } else if (e.type === 'camp') { list.push([Y, prop('camp'), X - 22, -48]); list.push([Y + 2, prop('fire', f), X + 4, -50]); } else if (e.type === 'visitor') list.push([Y, prop(e.kind, f), X - 8, -50, 4]); else if (e.type === 'sign') list.push([Y, prop('sign'), X - 8, -50]); else if (e.type === 'chest') list.push([Y, monster('mimic', 'shut', f, {}, 's'), X - 13, -43]); else if (e.type === 'mon') {
       const d = MON[e.mon], s0 = d.init || {}, pose = d.chest ? 'shut' : e.mon === 'yeti' ? (time % 3 < 1.5 ? 'in' : 'out') : 'idle', done = S.pages[e.mon]?.done; ctx.fillStyle = 'rgba(16,8,24,.35)'; ctx.fillRect(Math.round(X + 1 - c.x), Math.round(Y - 2 - c.y), 24, 4);
       list.push([Y, monster(e.mon, pose, f, s0, e.gold ? 'sg' : 's'), X - 13, -43, d.chest ? 0 : done ? 2 : 1]); if (e.gold && Math.random() < .05) parts.push({ x: X + Math.random() * 24, y: Y - 6 - Math.random() * 26, vx: 0, vy: -24, t: .5, col: '#fff0a0' });
@@ -226,7 +283,7 @@ function drawMap() {
   drawMini(); const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax); for (let i = 0; i < INSTINCT; i++) for (let q = -3; q <= 3; q++) { const w = 3 - Math.abs(q); ctx.fillStyle = i < S.instinct ? q < 0 ? '#ffe68a' : C.gold : '#3a2e4c'; ctx.fillRect(48 + s.mpMax * 9 + i * 8 - w, 22 + q, w * 2 + 1, 1); }
   text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, S.won && S.nightmare ? C.red : C.dim, { align: 'r' });
   const bw = (W - 8) / 3 | 0, by = H - 36; button(3, by, bw, 34, 'Journal', () => openJournal(), { icon: 'book' }); button(4 + bw, by, bw, 34, 'Drink x' + S.potions, () => { S.potions--; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .55)); sfx('heal'); save(); }, { icon: 'potion', off: !S.potions || S.hp >= s.max });
-  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Weapon ranks', showRanks], ['Feats', () => { scene = 'feats'; }], ['Settings', settings]]), { icon: 'seal' });
+  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Weapon ranks', showRanks], ['Fish log', () => fishLog(S.area)], ['Feats', () => { scene = 'feats'; }], ['Settings', settings]]), { icon: 'seal' });
 }
 const showRanks = () => ask('Weapon ranks', [{ t: 'Hit weak points to make a weapon stronger.', col: C.dim }, ...S.tools.map(t => { const n = S.skill[t] || 0, r = rankOf(S.skill, t); return { icon: t, t: `${TOOLS[t].n} rank ${r}. ${RANKS[r] ? `Next: ${n}/${RANKS[r]}` : 'Fully mastered!'}`, col: RANKS[r] ? C.txt : C.gold }; })]);
 // Each switch reopens the menu, so you can see it change.
@@ -243,7 +300,7 @@ function drawMini() {
   }
   ctx.fillStyle = C.ink; ctx.fillRect(x0 - 2, y0 - 2, w + 4, h + 4); ctx.fillStyle = C.line; ctx.fillRect(x0 - 1, y0 - 1, w + 2, h + 2); ctx.drawImage(mini.c, x0, y0);
   const dot = (x, y, col, n = 2) => { ctx.fillStyle = col; ctx.fillRect(x0 + Math.round(x * z), y0 + Math.round(y * z), n, n); };
-  for (const e of map.ents) if (!e.gone) { if (e.type === 'gate') dot(e.x - .5, e.y - .5, (time * 2 | 0) % 2 || mastered(a) < NEED ? C.gold : '#ffffff', 4); else if (e.type === 'visitor') dot(e.x, e.y, (time * 3 | 0) % 2 ? '#9ae0ff' : '#ffffff', 3); else if (e.type === 'camp') dot(e.x, e.y, '#ff8a3c', 3); else if (e.type === 'mon' && !MON[e.mon].chest && Math.hypot(e.x - me.x, e.y - me.y) < 9) dot(e.x, e.y, e.gold ? C.gold : C.red); }
+  for (const e of map.ents) if (!e.gone) { if (e.type === 'gate') dot(e.x - .5, e.y - .5, (time * 2 | 0) % 2 || mastered(a) < NEED ? C.gold : '#ffffff', 4); else if (e.type === 'visitor') dot(e.x, e.y, (time * 3 | 0) % 2 ? '#9ae0ff' : '#ffffff', 3); else if (e.type === 'camp') dot(e.x, e.y, '#ff8a3c', 3); else if (e.type === 'fish' && Math.hypot(e.x - me.x, e.y - me.y) < 9) dot(e.x, e.y, '#d8f8ff'); else if (e.type === 'mon' && !MON[e.mon].chest && Math.hypot(e.x - me.x, e.y - me.y) < 9) dot(e.x, e.y, e.gold ? C.gold : C.red); }
   dot(me.x - .25, me.y - .25, '#ffffff', 3);
 }
 function pips(x, y, n, max) { for (let i = 0; i < max; i++) { ctx.fillStyle = C.ink; ctx.fillRect(x + i * 9, y, 8, 8); ctx.fillStyle = i < n ? C.blue : '#2a2444'; ctx.fillRect(x + 1 + i * 9, y + 1, 6, 6); if (i < n) { ctx.fillStyle = '#c8ecff'; ctx.fillRect(x + 2 + i * 9, y + 2, 2, 2); } } }
@@ -590,8 +647,8 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; time += dt;
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0);
   music(document.hidden ? null : V && !V.result && (scene === 'battle' || J?.lock && scene === 'journal') ? { area: MON[B.id].area, fight: MON[B.id].boss ? 2 : 1 } : { area: scene === 'title' ? 4 : scene === 'ending' ? 0 : S.area, fight: 0 });
-  if (scene === 'map') updateMap(dt); if (scene === 'battle') updateBattle(dt);
-  ui = []; ({ title: drawTitle, map: drawMap, camp: drawCamp, charms: drawCharms, pals: drawPals, feats: drawFeats, journal: drawJournal, battle: drawBattle, ending: drawEnding })[scene](); drawBanner(dt); drawToast(dt); drawFade(dt); if (dialog) drawDialog();
+  if (scene === 'map') updateMap(dt); if (scene === 'battle') updateBattle(dt); if (scene === 'fish') updateFish(dt);
+  ui = []; ({ title: drawTitle, map: drawMap, camp: drawCamp, charms: drawCharms, pals: drawPals, feats: drawFeats, journal: drawJournal, battle: drawBattle, fish: drawFish, ending: drawEnding })[scene](); drawBanner(dt); drawToast(dt); drawFade(dt); if (dialog) drawDialog();
   requestAnimationFrame(frame);
 }
 const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };

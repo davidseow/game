@@ -29,6 +29,7 @@ const FX = {
   final: () => { tone(90, 30, .6, 'sine', .3); hiss(.35, 500, .4); tone(1200, 200, .4, 'triangle', .05); },
   visitor: () => tune([1047, 1319, 1175, 1568], .08, 'triangle', .06),
   stamp: () => { hiss(.12, 260, .5); tone(130, 50, .16, 'square', .1); },
+  plop: () => { tone(520, 140, .12, 'sine', .14); hiss(.1, 1100, .1); }, reel: () => tone(900, 700, .03, 'square', .025),
   purr: () => { for (let i = 0; i < 4; i++) tone(95, 80, .07, 'triangle', .14, i * .09); tune([784, 1047], .08, 'triangle', .05); },
   read: () => tune([880, 1175], .05, 'triangle', .07), full: () => tune([659, 880, 1175, 1760], .06, 'square', .05), instinct: () => { tone(200, 1400, .45, 'sawtooth', .05); hiss(.5, 1800, .12); },
   roar: () => { tone(110, 38, 1, 'sawtooth', .1); tone(83, 30, 1.1, 'square', .05); hiss(.9, 260, .4); },

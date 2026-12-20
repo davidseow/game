@@ -194,3 +194,14 @@ export function backdrop(area, w, h, gy) {
   if (area !== 2) { for (let i = 0; i < 7; i++) big(pr[i % 5], i % 3, i * w / 6 - 24, hz + 6 + hash(i, area) * 5, .85 + hash(i, 4) * .4); big(pr[0], 1, w - 46, hz + 12, 1.5); big(pr[2], 0, -14, hz + 16, 1.4); } else { big('pillar', 0, -8, hz + 14, 1.8); big('pillar', 2, w - 50, hz + 12, 1.6); big('grave', 1, w * .4, hz + 5, .9); big('grave', 0, w * .58, hz + 4, .8); }
   return cv;
 }
+/** Under the water for fishing: light at the top, dark at the bottom, with the bank you stand on at the left. */
+export function underwater(area, w, h) {
+  const cv = document.createElement('canvas'), im = new ImageData(w, h), d = new Uint32Array(im.data.buffer), th = TH[area]; cv.width = w; cv.height = h;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const edge = 66 - y * .16 + noise(y * .09, 3) * 16, bed = h - 14 - noise(x * .05, 8) * 16, n = noise(x * .07, y * .07) * .6 + noise(x * .28, y * .28) * .4; let c;
+    if (x < edge || y > bed) { c = pal(th.g, n * .8, x, y); if (y > 7 || y > bed) c = mix(c, [30, 18, 30], x < edge ? Math.min(.72, .3 + y / h * .6) : .55); if (noise(x * .2, y * .2) > .74) c = mix(c, [120, 112, 120], .35); }
+    else { const t = y / h, ray = Math.max(0, noise((x + y * .6) * .05, 2) - .5) * (1 - t) * 1.2; c = mix(th.pool[1], mix(th.pool[0], [8, 6, 26], .55), clamp(Math.round((t + (bayer(x, y) - .5) * .12) * 9) / 9, 0, 1)); c = mix(c, th.pool[2], clamp(ray, 0, .5)); if (y < 2) c = th.pool[2]; }
+    put(d, y * w + x, c);
+  }
+  cv.getContext('2d').putImageData(im, 0, 0); return cv;
+}
