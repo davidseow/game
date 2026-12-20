@@ -93,6 +93,25 @@ export const MON = {
       if (quiet(b)) { b.expose(2.6, 2, 'Silence... THUD. It flies into a wall!'); b.learn('quiet'); } else { b.say('It heard that! Fangs out of nowhere!'); b.hurt(b.m.atk * 2); b.learn('noise'); }
     },
   },
+  burrow: {
+    name: 'Burrowmaw', area: 0, hp: 74, atk: 10, res: { blade: .45, hammer: .5, bow: .45, fire: .6 },
+    look: 'Digs through hillsides, gardens and, lately, hunters.',
+    moves: {
+      swipe: { k: 'quick', d: 1.1, tell: 'It draws back a paw full of claws.', means: 'Claw swipe. Guard.' },
+      dig: { k: 'heavy', d: 2, tell: 'It dives underground. The soil trembles.', means: 'Erupts beneath you. Dodge, or thump the ground!' },
+      idle: { k: 'none', tell: 'Its nose wriggles in every direction.', means: 'Harmless.' },
+    },
+    facts: [
+      ['thump', 'It feels everything through the ground.', 'Hammer the ground while it tunnels: it pops out, stunned.'],
+      ['dirt', 'Where did it go?', 'Underground, blades, arrows and magic only hit soil.'],
+      ['lamp', 'That lamp on its head is for you, not for it.', 'Fire dazzles it above ground, and it loses its turn.'],
+    ],
+    hit(b, c) {
+      const s = b.m.st;
+      if (b.m.move === 'dig') { if (c.t === 'hammer') { c.mult = 2.2; c.msg = 'THUMP! It shoots out of the ground!'; b.expose(2.2, 2); b.learn('thump'); } else { c.mult = 0; c.msg = 'You attack a patch of soil.'; b.learn('dirt'); } } else if (c.t === 'fire' && !s.lamp) { s.lamp = 4; c.msg = 'It covers its eyes and stumbles!'; b.cancel(0); b.learn('lamp'); }
+    },
+    end(b) { if (b.m.st.lamp) b.m.st.lamp--; },
+  },
   troll: {
     name: 'Mother Grumble', boss: 1, area: 0, hp: 150, atk: 11, res: { blade: .65, hammer: .65, bow: .6, fire: 1.2 },
     look: 'Troll matriarch. Her wounds close faster than her mouth.',

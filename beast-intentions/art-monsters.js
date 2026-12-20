@@ -103,6 +103,30 @@ export const ART = {
     if (shut) for (let i = 1; i < 4; i++) for (let a = -8; a < 9; a++) if ((i * 3 + f * 4) % 4 < 3) g.d(hx - 14 - (i * 8 + f * 2) * Math.cos(a * .1), hy + (i * 8 + f * 2) * Math.sin(a * .1), '#e8dcff');
   },
 
+  burrow(g, { pose, f, b }) {
+    const F = ramp('#5a4a5e'), S = ramp('#e08a94'), D = ramp('#7a5434'), T = tex.shag(1, .55), claw = ramp('#f0e4c4');
+    const dirt = (x, y, r) => g.e(x, y, r, r * .62, D, { t: tex.rock(.5, .5) });
+    if (pose === 'dig') {
+      each([[20, 98, 11], [100, 98, 12], [38, 92, 14], [82, 92, 14], [60, 84 + (f & 1) * 2, 20]], a => dirt(...a));
+      each([[44, 78, -2], [76, 78, -1.1]], ([x, y, a]) => { for (let i = -1; i < 2; i++) g.k(x + i * 4, y, a + i * .25, 13, 2.4, claw); });
+      g.dots(60, 62, 70, 34, 22, f, ['#a87848', '#5a3a28', '#c89868']);
+      for (let i = 0; i < 4; i++) g.ln(6 + i * 30, 103, 16 + i * 30, 99 + (f + i & 1) * 2, '#3a2418');
+      return;
+    }
+    const y = b, up = pose === 'swipe';
+    g.l([[90, 92, 9], [106, 98, 4], [116, 94, 1.4]], S);
+    each([[78, 98], [48, 99]], ([x, q]) => { g.e(x, q, 13, 6, F, { t: T }); claws(g, x - 13, q + 3, PI * .95, 3, 6, claw, 4); });
+    g.e(66, 70 + y, 34, 32, F, { t: T }).e(56, 78 + y, 20, 20, ramp('#8a7688'), { t: tex.shag(1, .4) });
+    g.l([[82, 62 + y, 10], [98, 72 + y, 8], [100, 84 + y, 8]], F, { t: T }); claws(g, 94, 90 + y, PI * .6, 4, 13, claw, 4);
+    g.e(48, 50 + y, 24, 20, F, { t: T }).l([[40, 54 + y, 13], [24, 58 + y, 8], [16, 57 + y, 5]], F, { t: T });
+    for (let i = 0; i < 9; i++) { const a = i * PI * 2 / 9 + f * .06; g.l([[14 + Math.cos(a) * 4, 57 + y + Math.sin(a) * 4, 2.4], [13 + Math.cos(a) * 12, 57 + y + Math.sin(a) * 12, 1.4]], S); }
+    g.e(14, 57 + y, 5.6, 5.6, ramp('#c85a70')).d(11, 56 + y, '#3a1020', 2, 2).d(15, 56 + y, '#3a1020', 2, 2);
+    if (pose === 'stun') { g.ln(34, 42, 40, 48, '#f0e0ff').ln(34, 48, 40, 42, '#f0e0ff').ln(48, 41, 54, 47, '#f0e0ff').ln(48, 47, 54, 41, '#f0e0ff'); stars(g, 48, 22, f); } else g.eye(37, 46 + y, 2.2, '#ffffff').eye(50, 45 + y, 2.2, '#ffffff');
+    g.l([[30, 39 + y, 3], [44, 34 + y, 4], [58, 38 + y, 3]], ramp('#c89a3a')).e(43, 32 + y, 5, 4, ramp('#fff0a0'), { b: .2 }).glow(42, 31 + y, 11, '#fff0a0', .6);
+    g.e(30, 68 + y, 8, 3, MOUTH, { deco: 1 }).teeth(25, 66 + y, 33, 66 + y, 2, 5);
+    const h = up ? [20, 22] : [22, 86 + y]; g.l([[46, 68 + y, 10], [28, up ? 46 : 76 + y, 8], [h[0], h[1], 8]], F, { t: T }); claws(g, h[0] - 8, h[1] + (up ? -4 : 4), up ? -2 : PI * .7, 4, 14, claw, 4.6);
+  },
+
   troll(g, { pose, f, b, st }) {
     const S = ramp('#6f8f58'), Sk = ramp('#7c5236'), M = ramp('#3f5c3a'), up = pose === 'club', eat = pose === 'eat', bk = pose === 'back';
     // far arm
