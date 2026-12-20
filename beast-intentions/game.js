@@ -256,7 +256,7 @@ function drawCamp() {
   box(2, y0, W - 4, H - y0 - 2); text(ctx, 'Camp', 10, y0 + 8, C.gold); text(ctx, `${S.gold} gold`, W - 10, y0 + 8, C.gold, { align: 'r' });
   const cost = { potion: 12 + a * 6, edge: 45 + S.up.edge * 45, mail: 40 + S.up.mail * 40, vial: 60 + S.up.vial * 60 };
   const rows = [['fire', 'Rest: heal up, beasts return', 0, () => { rest(); sfx('heal'); }], ['potion', `Potion (have ${S.potions})`, cost.potion, () => S.potions++], ['edge', 'Whetstone: hit harder', cost.edge, () => S.up.edge++], ['mail', 'Mail: +14 health', cost.mail, () => { S.up.mail++; S.hp += 14; }], ['vial', 'Vial: +1 mana', cost.vial, () => { S.up.vial++; S.mp++; }]];
-  rows.forEach(([ic, l, g, fn], i) => { button(8, y0 + 20 + i * (rh + 1), W - 16, rh, l, () => { if (g) { S.gold -= g; sfx('buy'); track('buy', { item: ic }); } fn(); save(); }, { icon: ic, row: 1, off: g > S.gold }); if (g) text(ctx, g, W - 14, y0 + 30 + i * (rh + 1), g > S.gold ? '#6a5e7c' : C.gold, { align: 'r' }); });
+  rows.forEach(([ic, l, g, fn], i) => { button(8, y0 + 20 + i * (rh + 1), W - 16, rh, l, () => { if (g > S.gold) return; if (g) { S.gold -= g; sfx('buy'); track('buy', { item: ic }); } fn(); save(); }, { icon: ic, row: 1, off: g > S.gold }); if (g) text(ctx, g, W - 14, y0 + 30 + i * (rh + 1), g > S.gold ? '#6a5e7c' : C.gold, { align: 'r' }); });
   if (!S.bounty) S.bounty = newBounty(S.pages);
   const bn = S.bounty, by = y0 + 22 + 5 * (rh + 1) + 27;
   // Guild jobs share one row: [full label, short label, action, greyed out, highlighted]
