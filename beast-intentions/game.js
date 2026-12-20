@@ -234,7 +234,7 @@ const palAt = () => S.pal && trail.length ? trail[0] : null;
 function follow() { const e = trail[trail.length - 1]; if (!S.pal) return; if (!e || Math.hypot(e.x - me.x, e.y - me.y) > 3) trail = [{ x: me.x, y: me.y }]; else if (Math.hypot(e.x - me.x, e.y - me.y) > .1) { trail.push({ x: me.x, y: me.y }); if (trail.length > 9) trail.shift(); } }
 /** The pal at your heels turns something up. */
 function forage() {
-  S.walked = -Math.random() * 25; const a = S.area, id = areaMons(a, 1).find(i => !page(i).facts[MON[i].facts[0][0]]); if (S.pal === 'gargoyle' && id) page(id).facts[MON[id].facts[0][0]] = 1;
+  S.walked = -Math.random() * 25; (S.count ||= {}).finds = (S.count.finds || 0) + 1; const a = S.area, id = areaMons(a, 1).find(i => !page(i).facts[MON[i].facts[0][0]]); if (S.pal === 'gargoyle' && id) page(id).facts[MON[id].facts[0][0]] = 1;
   const [t, icon] = FINDS[S.pal](S, a, st(), S.pal === 'gargoyle' && id && MON[id].name); bubble = { s: 'Look!', t: 1.6 }; sfx('chest'); const p = palAt(); if (p) puff(p.x, p.y - .5, C.gold, 16);
   toast = { card: { n: PALS[S.pal].n + ' found something', t, icon }, t: 3.6 }; track('forage', { beast: S.pal }); save();
 }
@@ -405,8 +405,8 @@ function drawPals() {
     ctx.save(); ctx.beginPath(); ctx.rect(4, y + 2, 50, rh - 6); ctx.clip(); ctx.drawImage(monster(id, 'idle', f, d.init || {}, S.pages[id] ? 's' : 'sd'), 4, y + rh - 50 - (on ? Math.abs(Math.sin(time * 5)) * 3 | 0 : 0)); ctx.restore();
     text(ctx, got ? c.n : S.pages[id] ? d.name : '? ? ?', 58, y + 6, on ? C.gold : got || done ? C.txt : C.dim); text(ctx, on ? 'with you' : got ? 'at camp' : done ? `${cost} gold` : '', W - 8, y + 6, on || (done && !got && S.gold >= cost) ? C.gold : C.dim, { align: 'r' });
     if (got) for (let h = 0; h < BONDS.length; h++) heart(60 + textWidth(c.n) + 8 + h * 8, y + 7, h < heartsOf(S.bond[id]) ? '#ff6a8a' : '#4a3e60');
-    const L = wrap(done ? c.t : S.pages[id] ? 'Master it, and it may follow you.' : `Lives in ${AREAS[d.area]}`, W - 66); L.slice(0, rh > 42 ? 2 : 1).forEach((l, n) => text(ctx, l, 58, y + 18 + n * 10, got ? C.green : done ? C.txt : '#7a6e90'));
-    if (got) hot(2, y, W - 4, rh - 2, () => { sfx('learn'); takePal(on ? null : id); }); else if (done) hot(2, y, W - 4, rh - 2, () => { if (S.gold < cost) { sfx('nope'); return; } sfx('tap'); ask(`Befriend ${d.name}?`, [`It wants ${cost} gold of snacks. You will call it ${c.n}.`, { t: c.t, col: C.green }], [['Open the snacks', () => { S.gold -= cost; S.pals[id] = 1; sfx('win'); track('pal', { beast: id }); takePal(id); }, { gold: 1 }], ['Not yet']], { mon: id }); });
+    const L = wrap(done ? (got ? `${c.t} ${c.walk}` : c.t) : S.pages[id] ? 'Master it, and it may follow you.' : `Lives in ${AREAS[d.area]}`, W - 66); L.slice(0, rh > 42 ? 2 : 1).forEach((l, n) => text(ctx, l, 58, y + 18 + n * 10, got ? C.green : done ? C.txt : '#7a6e90'));
+    if (got) hot(2, y, W - 4, rh - 2, () => { sfx('learn'); takePal(on ? null : id); }); else if (done) hot(2, y, W - 4, rh - 2, () => { if (S.gold < cost) { sfx('nope'); return; } sfx('tap'); ask(`Befriend ${d.name}?`, [`It wants ${cost} gold of snacks. You will call it ${c.n}.`, { t: c.t, col: C.green }, { t: `On walks: ${c.walk.toLowerCase()}`, col: C.gold }], [['Open the snacks', () => { S.gold -= cost; S.pals[id] = 1; sfx('win'); track('pal', { beast: id }); takePal(id); }, { gold: 1 }], ['Not yet']], { mon: id }); });
   });
   button(4, H - 28, W - 8, 25, 'Back to camp', () => { scene = 'camp'; }, { gold: 1 });
 }
