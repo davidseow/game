@@ -380,7 +380,7 @@ function checkFeats() { const k = nextFeat(S); if (!k) return; (S.feats ||= {})[
 /** A card that slides in over the map or camp and leaves on its own. */
 function drawToast(dt) {
   if (dialog || (scene !== 'map' && scene !== 'camp')) return; if (!toast) { if (S.started && banner <= 0) checkFeats(); return; }
-  const f = toast.card || FEATS[toast.k], k = clamp(Math.min(3.4 - toast.t, toast.t) * 5, 0, 1), w = Math.min(W - 4, Math.max(170, textWidth(f.t) + 44)), x = (W - w) / 2 | 0, y = Math.round(36 - (1 - k) * 80); toast.t -= dt;
+  const f = toast.card || FEATS[toast.k], k = clamp(Math.min(3.4 - toast.t, toast.t) * 5, 0, 1), w = Math.min(W - 4, Math.max(170, textWidth(f.t) + 44, textWidth((toast.card ? '' : 'Feat: ') + f.n) + 44 + (f.gold ? textWidth(`+${f.gold}`) + 8 : 0))), x = (W - w) / 2 | 0, y = Math.round(36 - (1 - k) * 80); toast.t -= dt;
   box(x, y, w, 34, '#4a3418', C.gold); ctx.drawImage(icons[f.icon || 'seal'], x + 5, y + 5); text(ctx, (toast.card ? '' : 'Feat: ') + f.n, x + 34, y + 7, C.gold); text(ctx, `${f.t}`, x + 34, y + 19, C.txt); if (f.gold) text(ctx, `+${f.gold}`, x + w - 7, y + 7, C.gold, { align: 'r' });
   if (toast.t <= 0) toast = null;
 }
