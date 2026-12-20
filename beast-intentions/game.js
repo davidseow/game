@@ -329,7 +329,7 @@ function drawCamp() {
   const dr = S.daily = dailyRecord(S.daily, S.open); jobs.push(['', 'Daily', dailyIntro, !allKills(), !dr.won && allKills()]);
 
   const jw = (W - 16 - (jobs.length - 1) * 3) / jobs.length; jobs.forEach(([long, short, fn, off, gold], i) => button(8 + i * (jw + 3), by, jw | 0, 24, jobs.length > 1 ? short : long, fn, { off, gold }));
-  const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ...(S.won ? [['Nightmare: ' + (S.nightmare ? 'on' : 'off'), nightmareIntro]] : []), ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
+  const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ...(rushBosses().length > 1 ? [['Boss Rush' + (S.rush ? `  (best ${S.rush.rounds} rounds)` : ''), rushIntro, { gold: 1 }]] : []), ...(S.won ? [['Nightmare: ' + (S.nightmare ? 'on' : 'off'), nightmareIntro]] : []), ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
 }
 
 /** Every wild fight uses up some of the meal, even one you run from. */
@@ -434,12 +434,32 @@ function arenaNext() {
 }
 const arenaLeave = () => { track('arena_end', { wins: arena.n, gold: arena.pot }); S.gold += arena.pot; arena = null; const s = st(); S.hp = s.max; S.mp = s.mpMax; scene = 'camp'; save(); };
 function arenaEnd(id) {
-  V.result = 1;
+  V.result = 1; if (arena.rush) { rushEnd(id); return; }
   if (B.over === 'won') {
     arena.n++; const add = (7 + S.open * 5) * arena.n * (MON[id].boss ? 2 : 1), s = st(), best = arena.n > (S.arenaBest || 0); arena.pot += add; if (best) S.arenaBest = arena.n; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .3)); S.mp = Math.min(s.mpMax, S.mp + 2); sfx('win');
     ask(`Arena: ${arena.n} won`, [{ icon: 'coin', t: `Pot: ${arena.pot} gold (+${add})` }, { icon: 'potion', t: 'You catch your breath: some health and mana back.' }, best ? { t: 'Your best run yet!', col: C.green } : { t: `Best run: ${S.arenaBest}`, col: C.dim }], [['Next beast' + (arena.n % 5 === 4 ? ': a boss!' : ''), arenaNext, { gold: 1 }], [`Leave with ${arena.pot} gold`, arenaLeave]]);
   } else { const n = arena.n; arena.pot = 0; sfx('lose'); ask('The crowd goes quiet', [`You won ${n} ${n === 1 ? 'fight' : 'fights'} before you fell. The pot is gone.`, { t: `Best run: ${S.arenaBest || 0}`, col: C.gold }], [['Back to camp', arenaLeave, { gold: 1 }]]); }
   save();
+}
+// Boss Rush: every boss you have beaten, one after another, with a borrowed perk between them. Scored by rounds taken.
+const RUSH = { hp: .8, atk: .9, heal: .45 };
+const rushBosses = () => IDS.filter(i => MON[i].boss && S.bosses[MON[i].area]);
+const rushIntro = () => { const n = rushBosses().length, r = S.rush?.n === n ? S.rush.rounds : 0; ask('Boss Rush', [`All ${n} bosses you have beaten, back to back. You catch your breath between them, and borrow a perk each time.`, { icon: 'coin', t: `${rushGold(n)} gold for beating them all. Losing costs nothing.` }, { t: r ? `Your best: ${r} rounds` : 'Beat them all in as few rounds as you can.', col: C.gold }], [['Begin', () => { const s = st(); arena = { n: 0, pot: 0, rounds: 0, boons: [], rush: rushBosses(), kit: { hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct } }; S.hp = s.max; S.mp = s.mpMax; S.potions = 2; S.instinct = 0; track('rush_start', { bosses: n }); rushNext(); }, { gold: 1 }], ['Not today']]); };
+const rushGold = n => n * (30 + S.open * 20);
+function rushNext() { const id = arena.rush[arena.n], a = MON[id].area; startBattle(id, { type: 'arena', tier: { hp: HPS[S.open] / HPS[a] * RUSH.hp, atk: ATKS[S.open] / ATKS[a] * RUSH.atk } }); Object.assign(S, arena.kit); save(); }
+/** Your own health, potions and gold come back when it is over. */
+function rushOver() { Object.assign(S, arena.kit); arena = null; scene = 'camp'; save(); }
+function rushEnd(id) {
+  const n = arena.rush.length, left = { hp: S.hp, mp: S.mp, potions: S.potions, instinct: S.instinct }; Object.assign(S, arena.kit); arena.rounds += B.turns;
+  if (B.over !== 'won') { sfx('lose'); track('rush_end', { wins: arena.n, bosses: n }); ask('The rush is over', [`${MON[id].name} stopped you after ${arena.n} of ${n}.`, { t: 'You lose nothing but your breath.', col: C.dim }], [['Start again', () => { rushOver(); rushIntro(); }, { gold: 1 }], ['Back to camp', rushOver]]); save(); return; }
+  arena.n++; sfx('win');
+  if (arena.n === n) {
+    const best = S.rush?.n !== n || arena.rounds < S.rush.rounds, g = rushGold(n); arena.kit.gold += g; if (best) S.rush = { n, rounds: arena.rounds }; track('rush_end', { wins: n, bosses: n, rounds: arena.rounds });
+    ask('Every boss beaten!', [{ icon: 'seal', t: `${n} bosses in ${arena.rounds} rounds`, col: C.gold }, { icon: 'coin', t: `+${g} gold` }, best ? { t: 'Your best rush yet!', col: C.green } : { t: `Best: ${S.rush.rounds} rounds`, col: C.dim }], [['Back to camp', rushOver, { gold: 1 }]]); save(); return;
+  }
+  const s = st(), mine = [...S.perks, ...arena.boons], pick = Object.keys(PERKS).filter(k => !mine.includes(k)).sort(() => Math.random() - .5).slice(0, 3), next = arena.rush[arena.n];
+  const on = k => () => { if (k) arena.boons.push(k); Object.assign(S, left, { hp: Math.min(s.max, left.hp + Math.round(s.max * RUSH.heal)), mp: s.mpMax }); rushNext(); };
+  ask(`${arena.n} of ${n} beaten`, [{ t: `Next: ${MON[next].name}. Borrow a perk for the rest of the rush.`, col: C.gold }, ...pick.map(k => ({ icon: PERKS[k].icon, t: PERKS[k].t }))], pick.length ? pick.map(k => [PERKS[k].n, on(k), { gold: 1 }]) : [['Next boss', on(), { gold: 1 }]]); save();
 }
 // Daily Hunt: free to try and free to lose. You fight at full strength and get your own health, mana and potions back after.
 const allKills = () => Object.values(S.pages).reduce((n, p) => n + p.kills, 0);
@@ -474,7 +494,7 @@ function dailyEnd() {
 const nightmare = ent => S.won && S.nightmare && (ent.type === 'mon' || ent.type === 'gate');
 const nightmareIntro = () => ask('Nightmare', ['Every beast in every land is now tougher than the Ember Deep.', { icon: 'coin', t: 'Gold and XP to match, wherever you hunt.' }, { t: `Bosses beaten on Nightmare: ${Object.keys(S.darkBosses || {}).length} of 5`, col: C.gold }], [[S.nightmare ? 'Turn it off' : 'Turn it on', () => { S.nightmare = !S.nightmare; track('nightmare', { on: S.nightmare ? 'yes' : 'no' }); save(); }, { gold: 1 }], ['Back']]);
 function startBattle(id, ent) {
-  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct, pal: S.pal, hearts: heartsOf(S.bond[S.pal]), skill: S.skill, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold, meal = S.meal && (ent.type === 'mon' || ent.type === 'gate') ? MEALS[S.meal.k] : null; meal?.start?.(p); B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2), trait: ent.trait } : ent.gold ? { hp: 1.5, atk: 1.3, trait: ent.trait } : undefined));
+  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct, pal: S.pal, hearts: heartsOf(S.bond[S.pal]), skill: S.skill, tools: S.tools, perks: [...S.perks, ...(arena?.boons || []), ...(S.charm ? ['c_' + S.charm] : [])] }, first = !S.pages[id], gold = ent.gold, meal = S.meal && (ent.type === 'mon' || ent.type === 'gate') ? MEALS[S.meal.k] : null; meal?.start?.(p); B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2), trait: ent.trait } : ent.gold ? { hp: 1.5, atk: 1.3, trait: ent.trait } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, ins: p.instinct, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   meal?.ready?.(B);
   if (MON[id].boss) { V.card = 2.2; V.shake = .5; sfx('roar'); }
