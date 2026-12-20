@@ -321,6 +321,35 @@ export const MON = {
     },
     end(b) { const s = b.m.st; if (s.cross) s.cross--; if (s.singe) s.singe--; },
   },
+  snail: {
+    name: 'Dawdle', area: 1, hp: 104, atk: 12.5, res: { blade: .55, hammer: .3, bow: .5, fire: .6, frost: .55, spark: .6 }, init: { due: null, right: 0 }, opener: 'spit',
+    look: 'A snail the size of a cart. It is in no hurry.',
+    // Everything it does lands a turn late: what you see now is what hits you next time.
+    moves: {
+      spit: { k: 'own', tell: 'Its eyestalks narrow. It puckers up, very slowly.', means: 'Winding up a spit.' },
+      rear: { k: 'own', tell: 'It begins, very slowly, to rear up.', means: 'Winding up a crushing flop.' },
+      ponder: { k: 'own', tell: 'It gazes at a cloud.', means: 'Thinking about nothing.' },
+    },
+    facts: [
+      ['late', 'It always seems to be a step behind.', 'Every move lands one turn after you see it coming.'],
+      ['muddle', 'It has a lot on its mind already.', 'Read two late moves in a row and it loses its place.'],
+      ['shell', 'That shell has seen off a lot of hammers.', 'Hammers just ring off the shell.'],
+    ],
+    hit(b, c) { if (c.t === 'hammer') { c.msg = 'BONGGG. The shell barely notices.'; b.learn('shell'); } },
+    run(b, id) {
+      const s = b.m.st, due = s.due, a = b.act_; s.due = id;
+      if (!due || due === 'ponder') { b.say(due ? 'It finishes thinking about the cloud.' : 'It is still getting going.'); return; }
+      const right = due === 'spit' ? a === 'guard' : a === 'dodge';
+      if (right) {
+        b.push(due === 'spit' ? 'block' : 'miss'); if (due === 'spit') b.hurt(b.m.atk * .12); b.read(); b.learn('late');
+        if (++s.right >= 2) { s.right = 0; s.due = null; b.expose(2.5, 1, 'It forgets what it was doing. Its eyes cross.', 'muddle'); b.learn('muddle'); } else b.say(due === 'spit' ? 'The spit you saw last turn splats on your shield.' : 'The flop you saw coming lands, late, where you were.');
+        return;
+      }
+      s.right = 0; b.say(due === 'spit' ? 'Splat! The spit from last turn finally arrives.' : 'The flop from last turn lands on you. Slowly. Heavily.');
+      b.hurt(b.m.atk * (due === 'spit' ? 1 : 1.9) * (a === 'guard' && due === 'rear' ? .75 : 1));
+    },
+    next: (b, r) => { const k = ['spit', 'rear', 'ponder'].filter(k => k !== 'ponder' || b.m.move !== 'ponder'); return k[r * k.length | 0]; },
+  },
   hydra: {
     name: 'Mirehydra', boss: 1, area: 1, hp: 209, atk: 12, res: { hammer: .35, bow: .35, fire: .4, frost: .4, spark: .6 }, init: { heads: 3 },
     look: 'Arguing with it is pointless: it outvotes you.',

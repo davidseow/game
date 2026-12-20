@@ -324,6 +324,21 @@ export const ART = {
     if (up) for (let i = 0; i < 6; i++) { const q = (i * 29 + f * 13) % 92, x = 112 - (i * 31) % 104 - q * .25; g.ln(x + 8, q - 10, x + 2, q - 2, '#8ac0ff'); g.star(x, q, '#fff4b0'); }
     if (off) stars(g, hx, hy - 24, f); else g.dots(cx - 12, cy - 12, 104, 88, 12, f, ['#ffffff', '#b8d4ff']);
   },
+  snail(g, { pose, f, b }) {
+    const B = ramp('#9ab86a'), Sh = ramp('#b8784a'), Sk = ramp('#d8b47a'), rear = pose === 'rear', y = rear ? -8 : 0;
+    // foot and slime
+    g.e(64, 103, 50, 3, flat('#c8e8d0'), { deco: 1 }); g.l([[106, 100, 5], [70, 98, 12], [34, 96 + y * .5, 11], [26, 82 + y * 2, 10]], B, { t: tex.wart(.5, .2) });
+    // the shell, a spiral
+    const cx = 76, cy = 66 + y * .4; g.e(cx, cy, 30, 29, Sh, { t: (x, yy) => { const a = Math.atan2(yy - cy, x - cx), r = Math.hypot(x - cx, yy - cy); return ((r / 7 - a / (2 * PI) * 1.1 + 10) % 1) < .22 ? -.32 : 0; } });
+    g.e(cx + 2, cy + 2, 5, 5, Sk); each([[86, 48], [98, 66], [60, 50]], ([x, q]) => g.e(x, q + y * .4, 2.6, 2, ramp('#6a8a3a'), { deco: 1 }));
+    // head and eyestalks
+    const hx = 24, hy = 70 + y * 2.2;
+    g.e(hx, hy, 14, 12, B, { t: tex.wart(.5, .2) });
+    if (pose === 'muddle') { g.l([[hx - 2, hy - 8, 2.2], [hx + 8, hy - 22, 1.8], [hx - 8, hy - 26, 1.8]], B).l([[hx + 4, hy - 8, 2.2], [hx - 6, hy - 20, 1.8], [hx + 6, hy - 28, 1.8]], B); g.e(hx - 8, hy - 27, 3.4, 3.4, ramp('#f8f4e0')).e(hx + 6, hy - 29, 3.4, 3.4, ramp('#f8f4e0')).d(hx - 7, hy - 27, '#1c1020', 2, 2).d(hx + 4, hy - 29, '#1c1020', 2, 2); stars(g, hx, hy - 40, f); g.ln(hx - 8, hy + 5, hx - 2, hy + 4, '#3a4a2a'); return; }
+    const sq = pose === 'spit', tip = (dx, a) => [hx + dx + Math.cos(a) * 20, hy - 8 + Math.sin(a) * 20];
+    each([[-4, -2.1 - (f & 1) * .05], [5, -1.8 + (f & 1) * .05]], ([dx, a]) => { const [x, q] = tip(dx, a); g.l([[hx + dx, hy - 8, 2.4], [x, q, 1.8]], B).e(x, q, 3.4, sq ? 2 : 3.4, ramp('#f8f4e0')).d(x - 1, q - (sq ? 0 : 1), '#1c1020', 2, sq ? 1 : 2); });
+    if (sq) { g.e(hx - 10, hy + 3, 3, 3, MOUTH, { deco: 1 }); g.e(hx - 15, hy + 3, 2, 2, ramp('#c8f0a0')); } else if (pose === 'ponder') { g.ln(hx - 9, hy + 4, hx - 3, hy + 5, '#3a4a2a'); g.e(hx + 16, hy - 40, 9, 5, ramp('#f4f4ff')).e(hx + 26, hy - 42, 7, 5, ramp('#f4f4ff')); } else g.e(hx - 8, hy + 4, 4, 2.4, MOUTH, { deco: 1 });
+  },
   plume(g, { pose, f, b, st }) {
     const B = ramp('#2f62c8'), G = ramp('#2f9a6a'), L = ramp('#6a5a4a'), T = tex.scales(5, .2), fan = pose === 'display', bow = pose === 'bow', peck = pose === 'peck', leap = pose === 'leap', off = pose === 'stun', y = b - (leap ? 14 : 0), cx = 66, cy = 72 + y;
     const feather = (a, len, i) => { const x = cx + 8 + Math.cos(a) * len, q = cy + 2 + Math.sin(a) * len; g.l([[cx + 8, cy + 2, 2.4], [cx + 8 + Math.cos(a) * len * .7, cy + 2 + Math.sin(a) * len * .7, 4.6], [x, q, 6]], G, { t: tex.fold(a, .9, .3) }); g.e(x, q, 5.6, 5.6, ramp('#d8a840'), { deco: 1 }).e(x, q, 4, 4, ramp('#2fb8c8'), { deco: 1 }).e(x, q, 2.1, 2.1, flat(fan && (i + f) % 4 === 0 ? '#ffffff' : '#2a1a6a'), { deco: 1 }); };
