@@ -1,5 +1,6 @@
 // Small chip-style sound effects, made on the fly.
 let ac = null, muted = false;
+export const audio = () => ac;
 export const setMuted = m => { muted = m; };
 export function wake() { if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); } if (ac && ac.state === 'suspended') ac.resume(); }
 function tone(f0, f1, dur, type = 'square', vol = .06, at = 0) {

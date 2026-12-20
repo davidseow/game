@@ -4,6 +4,7 @@ import { hero, chibi, propCanvas, gate, iconCanvas, ICONS, ground, backdrop, the
 import { MON, IDS, AREAS, TOOLS, Battle, newPage, stats, xpFor } from './monsters.js';
 import { makeMap, flood, MW, MH, CAMP, GATE } from './map.js';
 import { sfx, wake, setMuted } from './sound.js';
+import { tick as music, setMusic } from './music.js';
 
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), KEY = 'beast-intentions.save', T = 24, PI = Math.PI;
 const C = { ink: '#140b1c', panel: '#241a34', hi: '#3c2e54', line: '#6a5688', txt: '#f4ead0', dim: '#a094b4', gold: '#ffc83c', red: '#e8485a', green: '#7ad858', blue: '#5ab0f0' };
@@ -35,7 +36,7 @@ const prop = (n, v = 0) => memo(props, n + v, () => propCanvas(n, v));
 const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, muted: false, won: false, started: false });
 let S = fresh();
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.lv) S = { ...fresh(), ...j }; } catch { /* no save, or storage blocked */ }
-setMuted(S.muted);
+setMuted(S.muted); setMusic(S.music !== false);
 const save = () => { try { if (map) S.pos = [Math.round(me.x), Math.round(me.y)]; localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* storage blocked: play on */ } };
 const page = id => S.pages[id] || (S.pages[id] = newPage());
 const st = () => stats(S.lv, S.up);
@@ -148,7 +149,7 @@ function drawMap() {
   const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax);
   text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, C.dim, { align: 'r' });
   const bw = (W - 8) / 3 | 0, by = H - 36; button(3, by, bw, 34, 'Journal', () => openJournal(), { icon: 'book' }); button(4 + bw, by, bw, 34, 'Drink x' + S.potions, () => { S.potions--; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .55)); sfx('heal'); save(); }, { icon: 'potion', off: !S.potions || S.hp >= s.max });
-  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Sound: ' + (S.muted ? 'off' : 'on'), () => { S.muted = !S.muted; setMuted(S.muted); save(); }]]), { icon: 'seal' });
+  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Sound: ' + (S.muted ? 'off' : 'on'), () => { S.muted = !S.muted; setMuted(S.muted); save(); }], ['Music: ' + (S.music === false ? 'off' : 'on'), () => { S.music = S.music === false; setMusic(S.music); save(); }]]), { icon: 'seal' });
 }
 function pips(x, y, n, max) { for (let i = 0; i < max; i++) { ctx.fillStyle = C.ink; ctx.fillRect(x + i * 9, y, 8, 8); ctx.fillStyle = i < n ? C.blue : '#2a2444'; ctx.fillRect(x + 1 + i * 9, y + 1, 6, 6); if (i < n) { ctx.fillStyle = '#c8ecff'; ctx.fillRect(x + 2 + i * 9, y + 2, 2, 2); } } }
 
@@ -305,7 +306,7 @@ function drawTitle() {
   bigText('BEAST', H * .08 | 0, 5, '#ffd85a'); bigText('INTENTIONS', (H * .08 | 0) + 44, 3, '#ffb03c'); text(ctx, 'Know your monster. Then hit it.', W / 2, (H * .08 | 0) + 74, C.txt, { align: 'c' });
   const y = H - 72; if (S.started) { button(24, y, W - 48, 28, 'Continue   Lv ' + S.lv, () => { enterArea(S.area, S.pos); }, { gold: 1 }); button(24, y + 32, W - 48, 24, 'New game', () => ask('Start again?', ['This wipes your journal and all progress.'], [['Keep my save', null, { gold: 1 }], ['Wipe and start again', newGame]])); } else button(24, y + 8, W - 48, 32, 'Begin the hunt', newGame, { gold: 1 });
 }
-function newGame() { const m = S.muted; S = fresh(); S.muted = m; S.started = true; map = null; enterArea(0); ask('The Guild needs a new book', ['The old beast journal burned, along with its author.', 'Walk up to monsters, learn how each one works, and write it all down.', { t: 'Tap the ground to walk. Tap a beast to fight it.', col: C.gold }], [['Off I go', null, { gold: 1 }]]); }
+function newGame() { const m = S.muted, mu = S.music; S = fresh(); S.muted = m; S.music = mu; S.started = true; map = null; enterArea(0); ask('The Guild needs a new book', ['The old beast journal burned, along with its author.', 'Walk up to monsters, learn how each one works, and write it all down.', { t: 'Tap the ground to walk. Tap a beast to fight it.', col: C.gold }], [['Off I go', null, { gold: 1 }]]); }
 function drawEnding() {
   const gy = Math.round(H * .6), f = (time * 4 | 0) % 4, n = IDS.filter(i => S.pages[i]?.done).length; ctx.drawImage(memo(bgCache, 'end', () => backdrop(0, W, H, gy)), 0, 0); ctx.drawImage(heroSpr('study', f), W / 2 - 40 | 0, gy - 50);
   bigText('THE END', H * .08 | 0, 4, '#ffd85a'); let y = (H * .08 | 0) + 44; for (const s of ['The last dragon is down, and the Guild has its book back.', n === IDS.length ? 'Every page is complete. No hunter has ever managed that.' : `${n} of ${IDS.length} beasts mastered. The blank pages are waiting.`]) y += wrap(s, W - 30).reduce((h, l, i) => { text(ctx, l, W / 2, y + i * 11, C.txt, { align: 'c' }); return h + 11; }, 6);
@@ -316,6 +317,7 @@ function drawEnding() {
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; time += dt;
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0);
+  music(document.hidden ? null : V && !V.result && (scene === 'battle' || J?.lock && scene === 'journal') ? { area: MON[B.id].area, fight: MON[B.id].boss ? 2 : 1 } : { area: scene === 'title' ? 4 : scene === 'ending' ? 0 : S.area, fight: 0 });
   if (scene === 'map') updateMap(dt); if (scene === 'battle') updateBattle(dt);
   ui = []; ({ title: drawTitle, map: drawMap, camp: drawCamp, journal: drawJournal, battle: drawBattle, ending: drawEnding })[scene](); if (dialog) drawDialog();
   requestAnimationFrame(frame);
@@ -334,7 +336,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.key] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; press = null; });
 addEventListener('resize', resize);
-document.addEventListener('visibilitychange', () => { if (document.hidden && scene === 'map') save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) music(null); if (document.hidden && scene === 'map') save(); });
 resize(); requestAnimationFrame(frame);
 // Only used by tests on localhost.
 if (location.hostname === 'localhost') window.__bi = { get S() { return S; }, set S(v) { S = v; }, get B() { return B; }, get V() { return V; }, get map() { return map; }, get ui() { return ui; }, me, startBattle, enterArea, openJournal, doAct, walkTo, scene: v => { if (v) scene = v; return scene; }, close: () => { dialog = null; }, get dialog() { return dialog; } };
