@@ -10,7 +10,7 @@ export const RULES = {
 };
 /** Pick a fresh bounty from beasts the hunter has already beaten once. */
 export function newBounty(pages, last, rnd = Math.random) {
-  const ids = IDS.filter(i => pages[i]?.kills && !MON[i].boss && i !== last); if (!ids.length) return null;
+  const ids = IDS.filter(i => pages[i]?.kills && !MON[i].boss && !MON[i].moon && i !== last); if (!ids.length) return null;
   const mon = ids[rnd() * ids.length | 0], rules = Object.keys(RULES).filter(k => !RULES[k].not.includes(mon)), rule = rules[rnd() * rules.length | 0];
   return { mon, rule, gold: 30 + MON[mon].area * 25 };
 }

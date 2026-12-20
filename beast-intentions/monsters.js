@@ -129,6 +129,29 @@ export const MON = {
     },
     end(b) { if (b.m.st.lamp) b.m.st.lamp--; },
   },
+  stag: {
+    name: 'Moonhart', moon: 1, area: 0, hp: 105, atk: 10, rich: 4, res: { blade: .3, hammer: .3, bow: .3, fire: .3, frost: .3, spark: .3 }, opener: 'idle',
+    look: 'Comes with the full moon. It is hunting for a worthy hunter.', bye: 'Moonhart bows to you, and melts into the moonlight.',
+    moves: {
+      jab: { k: 'quick', d: 1, tell: 'It lowers its antlers at you.', means: 'Antler jab. Guard.' },
+      leap: { k: 'heavy', d: 2, tell: 'It rears up, hooves in the air.', means: 'Flying leap. Dodge!' },
+      stars: { k: 'own', tell: 'It looks up. The stars begin to fall.', means: 'Starfall. Stand still, Study, and make a wish!' },
+      idle: { k: 'none', tell: 'It watches you closely, breathing silver.', means: 'Harmless. It is judging you.' },
+    },
+    facts: [
+      ['trust', 'It is not your weapon that is being tested.', 'Spend a full Instinct on it, and it kneels to you.'],
+      ['wish', 'What do you do when you see a falling star?', 'Study the falling stars: your wish fills two Instinct gems.'],
+      ['light', 'It is made mostly of moonbeams.', 'Ordinary attacks barely scratch it.'],
+    ],
+    pose: b => b.calm ? 'kneel' : 0,
+    hit(b, c) { c.msg = 'Your attack slides through the moonlight.'; b.learn('light'); },
+    sensed(b) { b.expose(2.2, 3, 'It saw you trust yourself. It kneels.', 'kneel'); b.learn('trust'); },
+    run(b) {
+      if (b.act_ === 'study') { b.say('You make a wish. A star lands softly in your hands.'); b.read(); b.read(); b.learn('wish'); return; }
+      b.say('Stars rain down all around you!'); b.hurt(b.m.atk * 1.5 * (b.act_ === 'guard' ? .5 : b.act_ === 'dodge' ? .7 : 1));
+    },
+    zero(b) { b.calm = 1; return false; },
+  },
   troll: {
     name: 'Mother Grumble', boss: 1, area: 0, hp: 150, atk: 11, res: { blade: .65, hammer: .65, bow: .6, fire: 1.2 },
     look: 'Troll matriarch. Her wounds close faster than her mouth.',
@@ -761,7 +784,7 @@ export class Battle {
   /** A blow that ignores hide, shell and tricks, for `x` times your strength. */
   strike(x, text) { const n = Math.min(this.m.hp, Math.max(1, Math.round(this.p.pow * x * (.92 + this.rnd() * .16)))); this.m.hp -= n; this.push('mhit', { n, t: 'instinct', cls: 3, text }); }
   mend(f) { const p = this.p, n = Math.min(p.max - p.hp, Math.round(p.max * f)); p.hp += n; p.poison = 0; this.push('pheal', { n }); }
-  instinct() { this.p.instinct = 0; const pal = PALS[this.p.pal]; if (pal) { pal.go(this); return; } this.strike(1.8, 'You see the opening, and take it!'); this.cancel(1); }
+  instinct() { this.p.instinct = 0; const pal = PALS[this.p.pal]; if (pal) pal.go(this); else { this.strike(1.8, 'You see the opening, and take it!'); this.cancel(1); } if (this.m.hp > 0 && this.def.sensed) this.def.sensed(this); }
   back() { const s = this.stolen, p = this.p; if (s.gold || s.potions) { p.gold += s.gold; p.potions += s.potions; this.stolen = { gold: 0, potions: 0 }; this.m.st.loot = 0; this.say('It drops everything it stole!'); } this.m.st.loot = 0; }
   can(a) {
     const p = this.p;

@@ -1,7 +1,7 @@
 // Feats: goals that pay gold once. Each says how far along the save is, so old saves get credit for what they have already done.
 import { IDS, MON } from './monsters.js';
 const done = (S, f = () => true) => IDS.filter(i => S.pages[i]?.done && f(i)).length;
-const fullLands = S => [0, 1, 2, 3, 4].filter(a => IDS.every(i => MON[i].area !== a || S.pages[i]?.done)).length;
+const fullLands = S => [0, 1, 2, 3, 4].filter(a => IDS.every(i => MON[i].area !== a || MON[i].moon || S.pages[i]?.done)).length;
 export const FEATS = {
   first: { n: 'First Page', t: 'Master a beast', gold: 20, goal: 1, at: S => done(S) },
   ten: { n: 'Field Guide', t: 'Master 10 beasts', gold: 100, goal: 10, at: S => done(S) },

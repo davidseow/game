@@ -266,6 +266,28 @@ export const ART = {
     else { const s = pose === 'slap' ? -8 : 0; arm([[49, 46 + y, 4.6], [36, 60 + y, 3.6], [26 + s, 54 + y, 3]]); hand(24 + s, 53 + y, PI); arm([[68, 46 + y, 4.6], [78, 60 + y, 3.6], [70, 68 + y, 3]]); }
   },
 
+  stag(g, { pose, f, b }) {
+    const B = ramp('#a8bce8'), P = ramp('#e8f0ff'), A = ramp('#f4ecc0'), K = ramp('#4a5488'), T = tex.fur(.35), jab = pose === 'jab', leap = pose === 'leap', kneel = pose === 'kneel', off = pose === 'stun', up = pose === 'stars', y = b * .7 + (leap ? -14 : kneel ? 16 : 0), cx = 76, cy = 62 + y;
+    g.glow(cx - 10, cy - 10, 56, '#9ac0ff', .45);
+    const leg = (x, q, kx, fx, fy, j) => g.l([[x, q, 5], [kx, (q + fy) / 2, 3], [fx, fy - 4, 2.1]], B, { t: T, b: j ? -.18 : 0 }).l([[fx, fy - 3, 2.6], [fx - 1, fy, 3]], K);
+    const front = leap ? [[38, 74], [44, 80]] : kneel ? [[46, 102], [54, 103]] : [[56, 103], [64, 104]], back = leap ? [[112, 96], [106, 102]] : [[92, 103], [100, 104]];
+    leg(94, cy + 6, leap ? 106 : 100, back[1][0] + 2, back[1][1], 1); leg(60, cy + 6, leap ? 46 : kneel ? 48 : 62, front[1][0], front[1][1], 1);
+    g.l([[96, cy - 5, 3], [106, cy - 9 + b, 4], [108, cy - 2 + b, 1.6]], P, { t: tex.shag(.5, .5) }); // tail
+    g.l([[94, cy, 13], [76, cy + 1, 11.5], [60, cy - 1, 13]], B, { t: T });
+    for (let i = 0; i < 7; i++) g.d(72 + (i * 11) % 30, cy - 8 + (i * 7) % 11, '#ffffff', 2, 2);
+    leg(90, cy + 7, leap ? 102 : 95, back[0][0], back[0][1]); leg(57, cy + 7, leap ? 40 : kneel ? 42 : 55, front[0][0], front[0][1]);
+    const [hx, hy] = jab ? [28, 60 + y] : kneel ? [30, 66 + y] : up ? [42, 22 + y] : leap ? [34, 32 + y] : [36, 32 + y];
+    g.l([[58, cy - 4, 11], [(58 + hx) / 2 + 2, (cy + hy) / 2 - 3, 7.5], [hx + 4, hy, 6]], B, { t: T }).l([[52, cy + 2, 7], [(54 + hx) / 2, (cy + hy) / 2 + 5, 4]], P, { t: tex.shag(.6, .6) });
+    const dn = jab || kneel ? 1 : 0, tip = up ? [hx - 13, hy - 5] : dn ? [hx - 9, hy + 12] : [hx - 15, hy + 5]; // muzzle
+    const ant = (s, j) => { const r = (dn ? -1.15 : up ? .45 : -.12) + s * .16, c = Math.cos(r), n = Math.sin(r), w = (u, v) => [hx + 3 + s * 3 + u * c - v * n, hy - 5 + u * n + v * c], o = { b: j ? -.2 : 0 }, L = (...p) => g.l(p.map(([u, v, z]) => [...w(u, v), z]), A, o); L([0, 0, 2.2], [5, -11, 1.9], [13, -19, 1.6], [13, -29, .6]); L([3, -8, 1.6], [-5, -14, 1.2], [-7, -21, .5]); L([8, -14, 1.5], [4, -22, 1.1], [4, -29, .5]); L([13, -19, 1.3], [20, -22, 1], [23, -28, .5]); };
+    ant(1.6, 1); g.l([[hx + 6, hy - 3, 3], [hx + 15, hy - (dn ? 8 : 5), .8]], B);
+    g.e(hx + 1, hy, 8, 7, B, { t: T }).l([[hx, hy + 1, 6], [...tip, 3.4]], B, { t: T }).e(tip[0] - 1.5, tip[1], 2.4, 2.2, K);
+    ant(-.6);
+    if (off) g.ln(hx - 6, hy - 4, hx - 1, hy + 1, '#1c1428').ln(hx - 6, hy + 1, hx - 1, hy - 4, '#1c1428'); else if (kneel || up) g.ln(hx - 5, hy - 1, hx, hy - 1, '#1c1428'); else g.eye(hx - 3, hy - 2, 2.6, '#ffe88a', { brow: jab ? 1 : 0 });
+    g.l([[hx + 1, hy - 10, 1.1], [hx - 2, hy - 7, 1.5], [hx + 1, hy - 4, 1.1]], flat('#ffffff')); // crescent on the brow
+    if (up) for (let i = 0; i < 6; i++) { const q = (i * 29 + f * 13) % 92, x = 112 - (i * 31) % 104 - q * .25; g.ln(x + 8, q - 10, x + 2, q - 2, '#8ac0ff'); g.star(x, q, '#fff4b0'); }
+    if (off) stars(g, hx, hy - 24, f); else g.dots(cx - 12, cy - 12, 104, 88, 12, f, ['#ffffff', '#b8d4ff']);
+  },
   plume(g, { pose, f, b, st }) {
     const B = ramp('#2f62c8'), G = ramp('#2f9a6a'), L = ramp('#6a5a4a'), T = tex.scales(5, .2), fan = pose === 'display', bow = pose === 'bow', peck = pose === 'peck', leap = pose === 'leap', off = pose === 'stun', y = b - (leap ? 14 : 0), cx = 66, cy = 72 + y;
     const feather = (a, len, i) => { const x = cx + 8 + Math.cos(a) * len, q = cy + 2 + Math.sin(a) * len; g.l([[cx + 8, cy + 2, 2.4], [cx + 8 + Math.cos(a) * len * .7, cy + 2 + Math.sin(a) * len * .7, 4.6], [x, q, 6]], G, { t: tex.fold(a, .9, .3) }); g.e(x, q, 5.6, 5.6, ramp('#d8a840'), { deco: 1 }).e(x, q, 4, 4, ramp('#2fb8c8'), { deco: 1 }).e(x, q, 2.1, 2.1, flat(fan && (i + f) % 4 === 0 ? '#ffffff' : '#2a1a6a'), { deco: 1 }); };

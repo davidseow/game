@@ -49,7 +49,7 @@ setMuted(S.muted); setMusic(S.music !== false);
 const save = () => { try { if (map) S.pos = [Math.round(me.x), Math.round(me.y)]; localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* storage blocked: play on */ } };
 const page = id => S.pages[id] || (S.pages[id] = newPage());
 const st = () => stats(S.lv, S.up);
-const areaMons = (a, boss) => IDS.filter(id => MON[id].area === a && (boss || !MON[id].boss));
+const areaMons = (a, boss) => IDS.filter(id => MON[id].area === a && (boss || !MON[id].boss && !MON[id].moon));
 const mastered = a => areaMons(a).filter(id => S.pages[id]?.done).length;
 const NEED = 3;
 const allMastered = () => IDS.filter(i => S.pages[i]?.done).length;
@@ -101,7 +101,7 @@ const shadeCv = document.createElement('canvas');
 /** Night over the map, with stepped pools of light round you, the campfire and anything that glows. */
 function drawNight(c) {
   if (shadeCv.width !== W || shadeCv.height !== H) { shadeCv.width = W; shadeCv.height = H; } const q = shadeCv.getContext('2d'); q.fillStyle = '#4652a4'; q.fillRect(0, 0, W, H);
-  const glow = [[me.x, me.y, 58]]; for (const e of map.ents) if (!e.gone && (e.type === 'camp' || e.type === 'visitor' || e.gold)) glow.push([e.x + (e.type === 'camp' ? 1 : 0), e.y, e.type === 'camp' ? 62 : 30]);
+  const glow = [[me.x, me.y, 58]]; for (const e of map.ents) if (!e.gone && (e.type === 'camp' || e.type === 'visitor' || e.gold || e.mon === 'stag')) glow.push([e.x + (e.type === 'camp' ? 1 : 0), e.y, e.type === 'camp' ? 62 : 30]);
   for (const [k, col] of [[1, '#6a72b8'], [.78, '#9a96c0'], [.55, '#e0d0c0']]) { q.fillStyle = col; for (const [x, y, r] of glow) { const R = r * k + Math.sin(time * 5 + x) * 1.2, X = Math.round(x * T + 12 - c.x), Y = Math.round(y * T + 4 - c.y); if (X < -R || X > W + R || Y < -R || Y > H + R) continue; for (let j = -R | 0; j <= R; j += 2) { const w = Math.sqrt(Math.max(0, R * R - j * j)) | 0; q.fillRect(X - w, Y + j, w * 2, 2); } } }
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(shadeCv, 0, 0); ctx.globalCompositeOperation = 'source-over';
 }
@@ -113,6 +113,10 @@ const entAt = (x, y, but) => map.ents.find(e => e !== but && !e.gone && Math.rou
 function enterArea(a, pos) {
   S.area = a; map = makeMap(a);
   for (const e of map.ents) { if (e.type === 'chest' && S.chests[a + '.' + e.id]) e.gone = 1; if (e.type === 'mon') { e.hx = e.x; e.hy = e.y; e.tx = e.x; e.ty = e.y; e.wait = Math.random() * 3; if (S.killed[a + '.' + e.id]) e.gone = 1; e.gold = (moon() || e.id.endsWith('1')) && !!S.pages[e.mon]?.done && !MON[e.mon].chest; if (e.gold) e.trait = randomTrait(); } }
+  if (moon() && !S.killed[a + '.stag']) { // the rare guest of the full moon, somewhere in the far half of the land
+    const f = flood(map.cell, CAMP, (x, y) => !!entAt(x, y)).cells.filter(k => (k / MW | 0) > 6 && (k / MW | 0) < 18 && !entAt(k % MW, k / MW | 0)), k = f[hash(S.rests, a) * f.length | 0], x = k % MW, y = k / MW | 0;
+    map.ents.push({ type: 'mon', mon: 'stag', id: 'stag', x, y, hx: x, hy: y, tx: x, ty: y, wait: 1, land: a, tier: { hp: HPS[a] / HPS[0], atk: ATKS[a] / ATKS[0] } });
+  }
   groundCv = ground(a, MW, MH, T, (x, y) => map.path[y * MW + x] ? 1 : 0, (x, y) => map.cell[y * MW + x] === 2 ? 1 : 0);
   [me.x, me.y] = pos && !solidAt(...pos) && !entAt(...pos) ? pos : CAMP; me.path = []; me.goal = null; scene = 'map'; parts = []; if (bannerArea !== a) { bannerArea = a; banner = 2.6; } save();
 }
@@ -327,7 +331,7 @@ function drawJournal() {
     const L = areaMons(J.tab, 1), rh = Math.min(66, (H - 44 - 30) / L.length | 0);
     L.forEach((id, i) => {
       const y = 44 + i * rh, p = S.pages[id], seen = !!p; box(2, y, W - 4, rh - 2, p?.done ? '#2c3a2c' : C.panel, p?.done ? '#6a9a4a' : C.line); ctx.save(); ctx.beginPath(); ctx.rect(4, y + 2, 54, rh - 6); ctx.clip(); ctx.drawImage(monster(id, MON[id].chest ? 'open' : id === 'yeti' ? 'out' : 'idle', f, MON[id].init || {}, seen ? 's' : 'sd'), 6, y + rh - 50); ctx.restore();
-      text(ctx, seen ? MON[id].name : '? ? ?', 64, y + 7, seen ? C.txt : C.dim); if (MON[id].boss) text(ctx, 'BOSS', W - (p?.best >= 0 ? 28 : 10), y + 7, C.red, { align: 'r' }); if (p?.best >= 0) text(ctx, GRADES[p.best], W - 10, y + 7, GRADE_COL[p.best], { align: 'r', z: 2 });
+      text(ctx, seen ? MON[id].name : '? ? ?', 64, y + 7, seen ? C.txt : C.dim); if (MON[id].moon) text(ctx, 'FULL MOON', W - (p?.best >= 0 ? 28 : 10), y + 7, '#9ab8ff', { align: 'r' }); if (MON[id].boss) text(ctx, 'BOSS', W - (p?.best >= 0 ? 28 : 10), y + 7, C.red, { align: 'r' }); if (p?.best >= 0) text(ctx, GRADES[p.best], W - 10, y + 7, GRADE_COL[p.best], { align: 'r', z: 2 });
       if (seen) { const n = MON[id].facts.filter(q => p.facts[q[0]] === 2).length; text(ctx, `Beaten ${p.kills}`, W - 10, y + rh - 14, C.dim, { align: 'r' }); for (let k = 0; k < 3; k++) { ctx.fillStyle = k < n ? C.green : '#140b1c'; ctx.fillRect(64 + k * 11, y + rh - 14, 8, 7); } if (rh > 46) text(ctx, p.done ? 'Mastered' : secretState(id) === 2 ? 'Secret proven. Now win!' : secretState(id) === 1 ? 'You have a clue' : 'Secret unknown', 64, y + 20, p.done ? C.green : C.gold); hot(2, y, W - 4, rh - 2, () => { sfx('tap'); J.id = id; J.sub = 0; }); }
     });
     button(4, H - 28, W - 8, 25, 'Close', () => { scene = J.back; }, { gold: 1 }); return;
@@ -351,7 +355,7 @@ let arena = null;
 const HPS = [60, 92, 128, 168, 215], ATKS = [9, 12.5, 15.5, 18, 21]; // typical beast per area, to bring old ones up to strength
 const arenaIntro = () => ask('The Guild Arena', ['Beasts from every land you have opened, one after another. Every fifth is a boss.', 'Each win grows the pot. Leave whenever you like, but if you fall, the pot is gone.', { t: `Best run: ${S.arenaBest || 0}`, col: C.gold }], [['Enter', () => { const s = st(); S.hp = s.max; S.mp = s.mpMax; arena = { n: 0, pot: 0, last: null }; arenaNext(); }, { gold: 1 }], ['Not today']]);
 function arenaNext() {
-  const boss = arena.n % 5 === 4, pool = IDS.filter(i => MON[i].area <= S.open && !!MON[i].boss === boss && i !== arena.last && i !== 'snatchkin' && (!boss || S.bosses[MON[i].area])), id = pool[Math.random() * pool.length | 0], a = MON[id].area, grow = .8 + arena.n * .06;
+  const boss = arena.n % 5 === 4, pool = IDS.filter(i => MON[i].area <= S.open && !MON[i].moon && !!MON[i].boss === boss && i !== arena.last && i !== 'snatchkin' && (!boss || S.bosses[MON[i].area])), id = pool[Math.random() * pool.length | 0], a = MON[id].area, grow = .8 + arena.n * .06;
   arena.last = id; startBattle(id, { type: 'arena', tier: { hp: HPS[S.open] / HPS[a] * grow, atk: ATKS[S.open] / ATKS[a] * grow } });
 }
 const arenaLeave = () => { track('arena_end', { wins: arena.n, gold: arena.pot }); S.gold += arena.pot; arena = null; const s = st(); S.hp = s.max; S.mp = s.mpMax; scene = 'camp'; save(); };
@@ -431,7 +435,7 @@ function begin(ev) {
     case 'clue': sfx('clue'); say(`Clue: "${ev.text}"`, C.gold); return read(ev.text) + .8;
     case 'learn': sfx('learn'); V.learn = ev.text; say('Journal: ' + ev.text, C.green); return read(ev.text) + .8;
     case 'ready': snap(ev.s); V.stoned = 0; V.hero = 'idle'; V.heroT = 0; return .02;
-    case 'over': snap(ev.s); if (ev.how === 'won') { V.die = DIE; V.calm = B.calm; if (B.calm) { V.die = DIE * 2; sfx('heal'); say(`${MON[B.id].name} feels better, and trots off home.`, C.green); return V.die + .05; } sfx('hiss'); say(`${MON[B.id].name} is beaten!`, C.gold); return DIE + .05; } return .02;
+    case 'over': snap(ev.s); if (ev.how === 'won') { V.die = DIE; V.calm = B.calm; if (B.calm) { V.die = DIE * 2; sfx('heal'); say(MON[B.id].bye || `${MON[B.id].name} feels better, and trots off home.`, C.green); return V.die + .05; } sfx('hiss'); say(`${MON[B.id].name} is beaten!`, C.gold); return DIE + .05; } return .02;
     default: snap(ev.s); return .02;
   }
 }
@@ -458,7 +462,7 @@ function endBattle() {
     const was = rankOf(S.skill, t); S.skill[t] = (S.skill[t] || 0) + B.weak[t]; const r = rankOf(S.skill, t);
     if (r > was) { toast = { card: { n: `${TOOLS[t].n} rank ${r}!`, t: `It now hits ${Math.round(r * RANK_UP * 100)}% harder`, icon: t }, t: 3.4 }; track('weapon_rank', { tool: t, rank: r }); }
   }
-  takeBack(); trackFight(B.over); const id = B.id, d = MON[id], a = d.area, lines = [];
+  takeBack(); trackFight(B.over); const id = B.id, d = MON[id], a = V.ent.land ?? d.area, lines = [];
   if (V.ent.type === 'arena') { arenaEnd(id); return; }
   if (V.ent.type === 'daily') { dailyEnd(); return; }
   if (B.over === 'won') {
@@ -476,7 +480,7 @@ function endBattle() {
     if (d.boss && !S.bosses[a]) { S.bosses[a] = 1; track('area_cleared', { area: AREAS[a], level: S.lv }); S.open = Math.max(S.open, Math.min(4, a + 1)); if (a === 0) { S.tools.push('frost'); lines.push({ icon: 'frost', t: 'You learn FROST magic!', col: C.blue }); } if (a === 1) { S.tools.push('spark'); lines.push({ icon: 'spark', t: 'You learn SPARK magic!', col: C.gold }); } if (a === 2) { S.up.vial++; S.mp++; lines.push({ icon: 'vial', t: 'Blood-red vial: +1 max mana', col: C.blue }); } if (a === 3) { S.up.edge++; lines.push({ icon: 'edge', t: 'Mirror steel: you hit harder', col: C.txt }); } if (a < 4) lines.push({ icon: 'book', t: `The way to ${AREAS[a + 1]} is open.` }); }
     if (!V.calm) V.hp = 0; sfx('win'); const end = id === 'dragon';
     if (d.boss && nightmare(V.ent) && !S.darkBosses?.[id]) { (S.darkBosses ||= {})[id] = 1; const n = Object.keys(S.darkBosses).length; lines.push({ icon: 'seal', t: n === 5 ? 'All five bosses beaten on Nightmare! There is no greater hunter.' : `Nightmare bosses beaten: ${n} of 5`, col: C.red }); track('nightmare_boss', { beast: id, total: n }); }
-    V.result = 1; ask(V.ent.type === 'gate' ? `${d.name} falls!` : V.calm ? 'A friend made!' : 'Victory!', lines, [['Continue', () => { if (end && !S.won) { S.won = true; scene = 'ending'; track('ending', { level: S.lv, total: allMastered() }); } else scene = 'map'; save(); }, { gold: 1 }], ['Read its page', () => { scene = 'map'; save(); openJournal(id); }]], { stamp: gr, at: time });
+    V.result = 1; ask(V.ent.type === 'gate' ? `${d.name} falls!` : V.calm ? d.moon ? 'You are worthy' : 'A friend made!' : 'Victory!', lines, [['Continue', () => { if (end && !S.won) { S.won = true; scene = 'ending'; track('ending', { level: S.lv, total: allMastered() }); } else scene = 'map'; save(); }, { gold: 1 }], ['Read its page', () => { scene = 'map'; save(); openJournal(id); }]], { stamp: gr, at: time });
   } else if (B.over === 'lost') {
     const g = Math.round(S.gold * .25), s = st(); S.gold -= g; S.hp = s.max; S.mp = s.mpMax; sfx('lose'); V.result = 1; const go = () => { me.x = CAMP[0]; me.y = CAMP[1]; me.path = []; scene = 'map'; save(); };
     // Losing always teaches something: the next clue you have not seen.
@@ -485,9 +489,9 @@ function endBattle() {
   } else { V.result = 1; if (B.over === 'fled') { if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; } ask('It got away', ['Along with whatever it took. Next time, do not let it run.'], [['Continue', () => { scene = 'map'; save(); }]]); } }
   save();
 }
-function stunText() { const p = B.pose; return B.m.st.pile ? 'A heap of bones. The eyes still glow.' : { frozen: 'It is frozen in place.', stone: 'It is a statue, for now.', bow: 'He is still bowing. Strike now!', belly: 'It lies belly up, legs waving.', tongue: 'Its tongue hangs out, undefended.', solid: 'It is solid! Strike!', flat: 'It is a helpless puddle.', live: 'It is flesh and blood. Strike!' }[p] || 'It is stunned. Strike now!'; }
+function stunText() { const p = B.pose; return B.m.st.pile ? 'A heap of bones. The eyes still glow.' : { frozen: 'It is frozen in place.', stone: 'It is a statue, for now.', bow: 'He is still bowing. Strike now!', kneel: 'It kneels, head bowed. Strike now!', belly: 'It lies belly up, legs waving.', tongue: 'Its tongue hangs out, undefended.', solid: 'It is solid! Strike!', flat: 'It is a helpless puddle.', live: 'It is flesh and blood. Strike!' }[p] || 'It is stunned. Strike now!'; }
 function drawBattle() {
-  const a = MON[B.id].area, sh = H - 122, gy = gyOf(), f = (time * 5 | 0) % 4, d = MON[B.id], p = B.p;
+  const a = V.ent.land ?? MON[B.id].area, sh = H - 122, gy = gyOf(), f = (time * 5 | 0) % 4, d = MON[B.id], p = B.p;
   const jx = V.shake ? (Math.random() - .5) * V.shake * 16 | 0 : 0, jy = V.shake ? (Math.random() - .5) * V.shake * 12 | 0 : 0;
   ctx.save(); ctx.translate(jx, jy); if (V.zoom > 0) { const z = 1 + .2 * V.zoom * V.zoom, zx = mx(), zy = gy - 50; ctx.translate(zx, zy); ctx.scale(z, z); ctx.translate(-zx, -zy); } ctx.drawImage(V.ent.type === 'mon' && moon() ? memo(bgCache, 'bn' + a, () => moonlit(backdrop(a, W, sh, gy))) : memo(bgCache, 'b' + a, () => backdrop(a, W, sh, gy)), 0, 0);
   for (let i = 0; i < 14; i++) { const X = ((hash(i, 1) * W + Math.sin(time + i) * 14) % W + W) % W, Y = ((hash(i, 2) * sh + time * (a === 3 ? 26 : a === 4 ? -20 : 5)) % sh + sh) % sh; ctx.fillStyle = themeFx(a); if (a === 3 || Math.sin(time * 2 + i * 2) > .1) ctx.fillRect(X | 0, Y | 0, 1 + (i % 4 === 0), 1 + (i % 4 === 0)); }
@@ -568,7 +572,7 @@ function drawFade(dt) {
 }
 function drawBanner(dt) {
   if (banner <= 0 || scene !== 'map' || dialog) return; banner -= dt; const a = clamp(Math.min(2.6 - banner, banner) * 3, 0, 1), y = H * .2 | 0, n = areaMons(S.area).length;
-  ctx.globalAlpha = a; ctx.fillStyle = 'rgba(16,8,26,.78)'; ctx.fillRect(0, y, W, 40); ctx.fillStyle = C.gold; ctx.fillRect(0, y, W, 1); ctx.fillRect(0, y + 39, W, 1); text(ctx, AREAS[S.area], W / 2, y + 7, C.gold, { align: 'c', z: 2 }); text(ctx, moon() ? 'Full moon! Mastered beasts turn gold.' : `${mastered(S.area)} of ${n} beasts mastered`, W / 2, y + 27, moon() ? '#b8c8ff' : C.txt, { align: 'c' }); ctx.globalAlpha = 1;
+  ctx.globalAlpha = a; ctx.fillStyle = 'rgba(16,8,26,.78)'; ctx.fillRect(0, y, W, 40); ctx.fillStyle = C.gold; ctx.fillRect(0, y, W, 1); ctx.fillRect(0, y + 39, W, 1); text(ctx, AREAS[S.area], W / 2, y + 7, C.gold, { align: 'c', z: 2 }); text(ctx, moon() ? 'Full moon! Gold beasts, and something rare.' : `${mastered(S.area)} of ${n} beasts mastered`, W / 2, y + 27, moon() ? '#b8c8ff' : C.txt, { align: 'c' }); ctx.globalAlpha = 1;
 }
 
 // ---------- loop and input ----------
