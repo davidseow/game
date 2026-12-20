@@ -633,6 +633,29 @@ export const MON = {
     run(b) { b.say('A howling blizzard tears at you!'); b.hurt(b.m.atk * 1.6 * (b.act_ === 'guard' ? .5 : 1)); if (b.p.mp > 0) { b.p.mp--; b.say('The cold numbs your magic.'); } },
     end(b) { const s = b.m.st; if (s.drip) s.drip--; else if (!b.m.stun && b.m.hp < b.m.max) { b.heal(.04, 'He pats fresh snow into place.'); b.learn('pack'); } },
   },
+  knight: {
+    name: 'Sir Gallant', area: 3, hp: 196, atk: 22, res: { blade: .25, hammer: .35, bow: .2, fire: .35, frost: .4, spark: .7 }, opener: 'thrust',
+    look: 'A clockwork knight, wound up with a code of honour.',
+    moves: {
+      thrust: { k: 'quick', d: 1.1, tell: 'He levels his sword. Tick, tick.', means: 'Thrust. Guard.' },
+      cleave: { k: 'heavy', d: 2, pose: 'cleave', tell: 'He raises the great sword high. Tick... tick...', means: 'Cleave. Dodge!' },
+      salute: { k: 'own', pose: 'salute', tell: 'He lowers his sword. "You are hurt. I shall wait."', means: 'He will not strike you. Drink, or...' },
+    },
+    facts: [
+      ['honour', 'He fights fair. Very fair.', 'Badly hurt, you can drink in peace: he waits and salutes.'],
+      ['cad', 'A salute leaves his neck wide open.', 'Strike while he salutes: triple damage, but he never waits again.'],
+      ['plate', 'Thick plate. But it is all metal.', 'Blades and arrows glance off. Spark runs right through.'],
+    ],
+    dmg: b => b.m.st.cad ? 1.3 : 1,
+    hit(b, c) {
+      const s = b.m.st; if (b.m.move === 'salute') { c.mult = 3; s.cad = 1; c.msg = '"CAD!" You strike mid-salute. It works. He is furious.'; b.learn('cad'); return; }
+      if (c.t === 'spark' || ((c.t === 'blade' || c.t === 'bow') && b.rnd() < .5)) b.learn('plate');
+    },
+    run(b) { if (b.act_ === 'potion') { b.say('He waits, sword lowered, while you drink.'); b.learn('honour'); } else b.say('He holds the salute. Tick. Tick.'); },
+    // never strike a foe who is already badly hurt, even if the blow was planned
+    idleIf: b => !b.m.st.cad && b.p.hp < b.p.max * .4 && b.m.move !== 'salute',
+    next: (b, r) => !b.m.st.cad && b.p.hp < b.p.max * .4 ? 'salute' : r < .55 ? 'thrust' : 'cleave',
+  },
   sniffles: {
     name: 'Sniffles', area: 3, hp: 215, atk: 23, res: { blade: .35, hammer: .55, bow: .35, fire: .65, frost: .35, spark: .5 }, opener: 'swing',
     look: 'A baby mammoth with a dreadful cold. Bring a hankie.',
