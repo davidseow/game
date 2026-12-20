@@ -3,6 +3,7 @@
 export const PALS = {
   gloop: { n: 'Pudding', says: ['Blorp.', 'I ate a flower. Sorry.', 'You are warm.', 'Was that a snail?'], t: 'Holds a beast for 2 turns.', go(b) { b.strike(1, 'Pudding hugs it. Pudding will not let go.'); b.expose(1.4, 2); } },
   burrow: { n: 'Digby', says: ['Good soil here.', 'I smell worms!', 'The sun is too loud.', 'Want a hole? I can do holes.'], t: 'One huge hit from below.', go(b) { b.strike(3, 'Digby bursts up right underneath it!'); b.cancel(0); } },
+  copycat: { n: 'Ditto', says: ['Ditto.', 'I did that first.', 'Nice hat. I have one now.', 'You walk. I walk. See?'], t: 'A hit, and one gem back.', go(b) { b.strike(1.4, 'Ditto copies your best swing, only better.'); b.p.instinct = 1; b.cancel(1); } },
   mudling: { n: 'Puddle', says: ['Squelch.', 'You look too clean.', 'Rain soon. Lovely.', 'I was a puddle once.'], t: 'Heals you, stops the beast.', go(b) { b.strike(1, 'Puddle flops on it, then on you. Lovely.'); b.mend(.35); b.cancel(1); } },
   crab: { n: 'Pebble', says: ['Stay behind me.', 'Click. Click.', 'I could live in that tent.', 'Nice rock. Single?'], t: 'Next 3 hits hurt 70% less.', go(b) { b.strike(1.3, 'Pebble shoves it back and stands guard.'); b.p.shell = 3; b.cancel(0); } },
   gargoyle: { n: 'Gary', says: ['I blinked. Did you see?', 'Pigeons. I hate pigeons.', 'Do not stare. I do that.', 'My knees are gravel.'], t: 'Stuns. Your hits do double.', go(b) { b.strike(.8, 'Gary stares. It stiffens all over.'); b.expose(2, 2); } },

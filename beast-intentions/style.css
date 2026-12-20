@@ -1,3 +1,7 @@
 html, body { margin: 0; height: 100%; background: #140b1c; overflow: hidden; overscroll-behavior: none; }
 body { display: flex; align-items: center; justify-content: center; height: 100dvh; box-sizing: border-box; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 canvas { display: block; image-rendering: pixelated; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.code { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px; background: rgba(12, 6, 20, .92); }
+.code textarea { height: 40%; padding: 12px; border: 2px solid #6a5688; background: #241a34; color: #f4ead0; font: 16px monospace; resize: none; user-select: text; -webkit-user-select: text; touch-action: auto; }
+.code div { display: flex; gap: 12px; }
+.code button { flex: 1; padding: 14px; border: 2px solid #ffc83c; background: #7a4a18; color: #f4ead0; font: bold 16px monospace; }

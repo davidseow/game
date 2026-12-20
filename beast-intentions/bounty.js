@@ -6,7 +6,7 @@ export const RULES = {
   fast: { t: 'in 8 rounds or fewer', ok: r => r.turns <= 8, not: ['baron', 'dragon', 'mirror', 'hydra', 'troll', 'yeti'] },
   tough: { t: 'losing under a quarter of your health', ok: r => r.lost < r.max * .25, not: ['dragon', 'baron', 'grudge', 'wraith'] },
   steel: { t: 'without any magic', ok: r => !MAGIC.some(m => r.used[m]), not: ['troll', 'wisp', 'mudling', 'hydra', 'rime', 'dragon', 'baron'] },
-  dry: { t: 'without a potion or your shield', ok: r => !r.used.potion && !r.used.guard, not: ['wraith', 'gargoyle', 'gloamwing', 'grudge', 'mimic', 'sniffles', 'dragon', 'baron', 'mirror'] },
+  dry: { t: 'without a potion or your shield', ok: r => !r.used.potion && !r.used.guard, not: ['wraith', 'gargoyle', 'gloamwing', 'grudge', 'mimic', 'sniffles', 'twins', 'simon', 'dragon', 'baron', 'mirror'] },
 };
 /** Pick a fresh bounty from beasts the hunter has already beaten once. */
 export function newBounty(pages, last, rnd = Math.random) {

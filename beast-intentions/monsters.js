@@ -129,6 +129,27 @@ export const MON = {
     },
     end(b) { if (b.m.st.lamp) b.m.st.lamp--; },
   },
+  copycat: {
+    name: 'Copycat', area: 0, hp: 72, atk: 9.5, res: { blade: .55, hammer: .5, bow: .55, fire: .7 }, opener: 'claw',
+    look: 'She has been watching hunters. She has notes.',
+    moves: {
+      claw: { k: 'quick', d: 1, tell: 'Her claws slide out, one by one.', means: 'Scratch. Guard.' },
+      pounce: { k: 'heavy', d: 1.9, tell: 'She crouches low and wiggles her bottom.', means: 'Pounce. Dodge!' },
+      lid: { k: 'none', tell: 'She lifts a pan lid, just like your shield.', means: 'Copying your guard. Hits barely land.' },
+      roll: { k: 'own', tell: 'She tucks her head in, just like you did.', means: 'Copying your roll. She cannot do it!' },
+      stare: { k: 'none', tell: 'She sits and studies you right back.', means: 'Copying your study. Hit her freely.' },
+    },
+    facts: [
+      ['trip', 'She copies whatever you just did. What can a cat not copy?', 'Dodge, and she tries to roll too. She lands on her head, dazed.'],
+      ['lid', 'That pan lid looks familiar.', 'Guard, and she guards next: your hits bounce off the lid.'],
+      ['stare', 'She would love to write a book of her own.', 'Study her, and she spends her next turn studying you.'],
+    ],
+    hit(b, c) { if (b.m.move === 'lid') { c.mult = .15; c.msg = 'CLONK! Right on the pan lid.'; b.learn('lid'); } },
+    run(b) { b.expose(2.6, 1, 'She rolls, squeaks, and stops upside down.', 'tumble'); b.learn('trip'); },
+    end(b) { if (b.m.move === 'stare') b.learn('stare'); },
+    // Copies follow only her own attacks, so nobody can trade guards with her for ever.
+    next(b, r) { const copy = ['claw', 'pounce'].includes(b.m.move) && { guard: 'lid', dodge: 'roll', study: 'stare' }[b.act_]; return copy || (r < .5 ? 'claw' : 'pounce'); },
+  },
   stag: {
     name: 'Moonhart', moon: 1, area: 0, hp: 105, atk: 10, rich: 4, res: { blade: .3, hammer: .3, bow: .3, fire: .3, frost: .3, spark: .3 }, opener: 'idle',
     look: 'Comes with the full moon. It is hunting for a worthy hunter.', bye: 'Moonhart bows to you, and melts into the moonlight.',
@@ -424,6 +445,33 @@ export const MON = {
     },
     next: () => 'stone',
   },
+  twins: {
+    name: 'Fib and Nib', area: 2, hp: 168, atk: 17.5, res: { blade: .4, hammer: .35, bow: .4, fire: .45, frost: .4, spark: .45 }, init: { right: 0 }, opener: 'jabN',
+    look: 'Two heads, one club, and no agreement.',
+    // Both heads call out the next blow and one of them lies. Only the liar's red ears give it away, so pose, not text, tells you which.
+    moves: {
+      jabN: { k: 'quick', d: 1.1, pose: 'nib', tell: 'Left: "Quick poke!" Right: "Big smash!"', means: 'One is lying. Whose ears are red?' },
+      jabF: { k: 'quick', d: 1.1, pose: 'fib', tell: 'Left: "Big smash!" Right: "Quick poke!"', means: 'One is lying. Whose ears are red?' },
+      slamN: { k: 'heavy', d: 1.9, pose: 'nib', tell: 'Left: "Big smash!" Right: "Quick poke!"', means: 'One is lying. Whose ears are red?' },
+      slamF: { k: 'heavy', d: 1.9, pose: 'fib', tell: 'Left: "Quick poke!" Right: "Big smash!"', means: 'One is lying. Whose ears are red?' },
+    },
+    facts: [
+      ['argue', 'When a plan goes wrong, each blames the other.', 'Stop two blows running and the heads fight each other instead.'],
+      ['ears', 'Do not listen to them. Look at them.', 'The liar has red ears. Trust the other head: poke, guard. Smash, dodge.'],
+      ['bonk', 'Two big heads, very close together.', 'A hammer knocks the heads together, and they forget their turn.'],
+    ],
+    hit(b, c) { const s = b.m.st; if (c.t === 'hammer' && !s.sore) { s.sore = 5; c.mult = 1; c.msg = 'BONK! The heads crack together.'; b.cancel(0); b.learn('bonk'); } },
+    foiled(b) {
+      const s = b.m.st; b.learn('ears');
+      if (++s.right < 2) { b.say('"You TOLD him!" The heads glare at each other.'); return; }
+      s.right = 0; b.expose(2.4, 2, '"Your fault!" "No, YOURS!" They start a fist fight.', 'brawl'); b.learn('argue');
+    },
+    guarded(b) { this.foiled(b); },
+    dodged(b) { this.foiled(b); },
+    landed(b) { b.m.st.right = 0; },
+    end(b) { if (b.m.st.sore) b.m.st.sore--; },
+    next: (b, r) => ['jabN', 'jabF', 'slamN', 'slamF'][r * 4 | 0],
+  },
   baron: {
     name: 'Baron Von Vein', boss: 1, area: 2, hp: 270, atk: 16, res: { blade: .5, hammer: .45, bow: .4, fire: .5, frost: .5, spark: .5 },
     look: 'Excellent host. You are the canape.',
@@ -684,6 +732,32 @@ export const MON = {
     },
     end(b) { const s = b.m.st; if (s.jam) s.jam--; },
     next(b) { const s = b.m.st; s.beat = (s.beat + 1) % 4; if (s.beat === 0) b.learn('beat'); return ['wind', 'jab', 'slam', 'vent'][s.beat]; },
+  },
+  simon: {
+    name: 'Simon', area: 4, hp: 270, atk: 21, res: { blade: .3, hammer: .3, bow: .3, fire: .12, frost: .35, spark: .3 }, opener: 'yesGuard',
+    look: 'A small imp with a large rule book.',
+    // "Simon says" must be obeyed. An order without it must not be.
+    moves: {
+      yesGuard: { k: 'own', pose: 'order', want: 'guard', tell: '"Simon says: shield up!"', means: 'He said Simon says. Do it: Guard!' },
+      yesDodge: { k: 'own', pose: 'order', want: 'dodge', tell: '"Simon says: roll over!"', means: 'He said Simon says. Do it: Dodge!' },
+      yesStudy: { k: 'own', pose: 'order', want: 'study', tell: '"Simon says: look at me!"', means: 'He said Simon says. Do it: Study!' },
+      noGuard: { k: 'own', pose: 'trick', trap: 'guard', tell: '"Shield up! Quickly!"', means: 'He did not say Simon says. Hit him!' },
+      noDodge: { k: 'own', pose: 'trick', trap: 'dodge', tell: '"Roll over! Go on!"', means: 'He did not say Simon says. Hit him!' },
+      noStudy: { k: 'own', pose: 'trick', trap: 'study', tell: '"Look at me! Look!"', means: 'He did not say Simon says. Hit him!' },
+    },
+    facts: [
+      ['obey', 'Listen to exactly how he gives an order.', 'Do what Simon says, and the rules leave him wide open.'],
+      ['trick', 'Sometimes two little words are missing.', 'No "Simon says"? Attack him instead, and he loses his turn.'],
+      ['cheat', 'He is a very sore loser.', 'Get it wrong and the rule book bursts into flames, at you.'],
+    ],
+    run(b, id) {
+      const mv = this.moves[id], a = b.act_;
+      if (mv.want && a === mv.want) { b.expose(2.7, 1, 'You did it! "No fair!" He has to stand still.', 'sulk'); b.learn('obey'); return; }
+      if (mv.trap && b.attacked) { b.say('"I never said Simon says! ...Oh. Well done."'); b.read(); b.learn('trick'); return; }
+      if (mv.trap && a !== mv.trap) { b.say('"Hmph. You were listening."'); return; }
+      b.say(mv.trap ? '"I did not say SIMON SAYS!"' : '"Simon SAID! You are out!"'); b.hurt(b.m.atk * 1.7); b.learn('cheat');
+    },
+    next: (b, r) => { const k = ['yesGuard', 'yesDodge', 'yesStudy', 'noGuard', 'noDodge', 'noStudy'].filter(k => k !== b.m.move); return k[r * k.length | 0]; },
   },
   grudge: {
     name: 'Grudgemaw', area: 4, hp: 235, atk: 19, res: { blade: .6, hammer: .6, bow: .55, fire: .4, frost: .6, spark: .6 }, opener: 'punch',
