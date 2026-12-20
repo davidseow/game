@@ -286,7 +286,16 @@ function drawMap() {
   text(ctx, S.gold + ' gold', W - 8, 7, C.gold, { align: 'r' }); text(ctx, AREAS[a], W - 8, 18, S.won && S.nightmare ? C.red : C.dim, { align: 'r' });
   if (S.meal) { box(2, 33, 36, 27); ctx.drawImage(icons.pot, 3, 34); text(ctx, S.meal.n, 29, 46, C.gold); hot(2, 33, 34, 26, () => { const m = MEALS[S.meal.k]; sfx('tap'); ask(m.n, [{ icon: 'pot', t: m.t }, { t: `${S.meal.n} more ${S.meal.n === 1 ? 'fight' : 'fights'}`, col: C.gold }]); }); }
   const bw = (W - 8) / 3 | 0, by = H - 36; button(3, by, bw, 34, 'Journal', () => openJournal(), { icon: 'book' }); button(4 + bw, by, bw, 34, 'Drink x' + S.potions, () => { S.potions--; S.hp = Math.min(s.max, S.hp + Math.round(s.max * .55)); sfx('heal'); save(); }, { icon: 'potion', off: !S.potions || S.hp >= s.max });
-  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Weapon ranks', showRanks], ['Fish log', () => fishLog(S.area)], ['Feats', () => { scene = 'feats'; }], ['Settings', settings]]), { icon: 'seal' });
+  const n = Math.min(NEED, mastered(a)); button(5 + bw * 2, by, bw, 34, S.bosses[a] ? 'Gate open' : `Seals ${n}/${NEED}`, () => ask('Your hunt', [S.bosses[a] ? 'The gate to the north is open.' : n >= NEED ? 'The gate to the north is ready for you.' : `Master ${NEED} kinds of beast to open the north gate. To master one, prove its secret in battle and win.`, { icon: 'study', t: nextStep(), col: C.gold }, { t: S.perks.length ? 'Perks: ' + S.perks.map(k => PERKS[k].n).join(', ') : 'Every five beasts mastered earns you a perk.', col: C.green }, { t: 'Rest at camp to heal. The beasts come back too.', col: C.dim }], [['Back'], ['Weapon ranks', showRanks], ['Fish log', () => fishLog(S.area)], ['Feats', () => { scene = 'feats'; }], ['Settings', settings]]), { icon: 'seal' });
+}
+/** One concrete thing to try next in this land, from what the journal already knows. */
+function nextStep() {
+  const a = S.area, L = areaMons(a, 1).filter(i => !S.pages[i]?.done && (!MON[i].boss || mastered(a) >= NEED || S.bosses[a])), by = f => L.find(f), known = by(i => secretState(i) === 2), clue = by(i => secretState(i) === 1);
+  if (known) return `You know the secret of ${MON[known].name}. Beat it to master it.`;
+  if (clue) return `${MON[clue].name}: "${MON[clue].facts[0][1]}"`;
+  if (by(i => !S.pages[i])) return 'There is a beast here you have not met yet.';
+  if (L.length) return `Study ${MON[L[0]].name} for a clue to its secret.`;
+  return a < S.open ? `You have mastered this land. Try ${AREAS[S.open]}.` : 'You have mastered this land!';
 }
 const showRanks = () => ask('Weapon ranks', [{ t: 'Hit weak points to make a weapon stronger.', col: C.dim }, ...S.tools.map(t => { const n = S.skill[t] || 0, r = rankOf(S.skill, t); return { icon: t, t: `${TOOLS[t].n} rank ${r}. ${RANKS[r] ? `Next: ${n}/${RANKS[r]}` : 'Fully mastered!'}`, col: RANKS[r] ? C.txt : C.gold }; })]);
 /** Copy the save as a code, or load one. */
