@@ -219,6 +219,7 @@ function drawFish() {
   if (F.phase === 'bite') text(ctx, '!', bx, gy - 52 + Math.sin(time * 20) * 2, C.gold, { align: 'c', z: 4 }); if (F.surge > 0 && F.phase === 'reel') text(ctx, 'LET GO!', W / 2 + 20, gy - 44, '#ff8a8a', { align: 'c', z: 2 });
   if (reel) { text(ctx, 'Caught', 74, 37, C.txt, { align: 'r' }); bar(80, 38, W - 92, 5, F.got, C.green); }
   box(0, top, W, 66); wrap(F.say, W - 16).slice(0, 2).forEach((l, i) => text(ctx, l, 8, top + 7 + i * 10, F.col));
+  const o = order(); if (!reel && o && FISH[o].area === S.area) text(ctx, `Cook wants: ${FISH[o].n}`, 8, top + 34, C.gold);
   if (reel) { const x = 10, w = W - 20, y = top + 34, p = k => x + Math.round(w * k); ctx.fillStyle = C.ink; ctx.fillRect(x - 1, y - 1, w + 2, 14); ctx.fillStyle = '#3a3450'; ctx.fillRect(x, y, w, 12); ctx.fillStyle = '#3f8a3a'; ctx.fillRect(p(F.lo), y, p(F.hi) - p(F.lo), 12); ctx.fillStyle = '#a02c3c'; ctx.fillRect(p(F.hi + .06), y, x + w - p(F.hi + .06), 12); const m = p(Math.min(1, F.ten)); ctx.fillStyle = C.ink; ctx.fillRect(m - 3, y - 4, 7, 20); ctx.fillStyle = F.ten > F.lo && F.ten < F.hi ? '#ffffff' : C.gold; ctx.fillRect(m - 2, y - 3, 5, 18); text(ctx, 'slack', x, top + 53, C.dim); text(ctx, 'snap!', x + w, top + 53, '#ff8a8a', { align: 'r' }); } else button(W - 66, top + 34, 60, 26, 'Leave', () => { scene = 'map'; });
 }
 /** One land per page. Fish you have not caught are only shadows. */
