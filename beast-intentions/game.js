@@ -338,7 +338,7 @@ function digest() { if (S.meal && --S.meal.n <= 0) { toast = { card: { n: 'Hungr
 function cook() {
   const L = S.larder || [0, 0, 0, 0, 0], have = MEALS.map((m, i) => i).filter(i => L[i] > 0), on = S.meal && MEALS[S.meal.k];
   ask('The cooking pot', [...have.map(i => ({ icon: 'f_' + Object.keys(FISH).find(k => FISH[k].area === i && FISH[k].rare === 1), t: `${MEALS[i].n}: ${MEALS[i].t}` })), on ? { t: `You are full of ${on.n}: ${S.meal.n} more ${S.meal.n === 1 ? 'fight' : 'fights'}. A new meal replaces it.`, col: C.green } : { t: have.length ? `A meal lasts ${MEAL_FIGHTS} fights, won or lost.` : 'Nothing to cook. Catch a fish and keep it: look for rings on the water.', col: C.dim }],
-    [...have.map(i => [`Cook ${MEALS[i].n} (${L[i]} left)`, () => { L[i]--; S.meal = { k: i, n: MEAL_FIGHTS }; sfx('heal'); track('meal', { dish: MEALS[i].n }); save(); }, { gold: 1 }]), ['Back']]);
+    [...have.map(i => [`Cook ${MEALS[i].n} (${L[i]} left)`, () => { L[i]--; S.meal = { k: i, n: MEAL_FIGHTS }; (S.count ||= {}).meals = (S.count.meals || 0) + 1; sfx('heal'); track('meal', { dish: MEALS[i].n }); save(); }, { gold: 1 }]), ['Back']]);
 }
 
 // ---------- feats ----------
@@ -351,15 +351,16 @@ function drawToast(dt) {
   box(x, y, w, 34, '#4a3418', C.gold); ctx.drawImage(icons[f.icon || 'seal'], x + 5, y + 5); text(ctx, (toast.card ? '' : 'Feat: ') + f.n, x + 34, y + 7, C.gold); text(ctx, `${f.t}`, x + 34, y + 19, C.txt); if (f.gold) text(ctx, `+${f.gold}`, x + w - 7, y + 7, C.gold, { align: 'r' });
   if (toast.t <= 0) toast = null;
 }
+let featPage = 0;
 function drawFeats() {
-  ctx.fillStyle = C.ink; ctx.fillRect(0, 0, W, H); const ks = Object.keys(FEATS), rh = Math.min(34, (H - 54) / ks.length | 0);
-  text(ctx, 'Feats', 8, 8, C.gold); text(ctx, `${ks.filter(k => S.feats?.[k]).length}/${ks.length} done`, W - 8, 8, C.dim, { align: 'r' });
+  ctx.fillStyle = C.ink; ctx.fillRect(0, 0, W, H); const all = Object.keys(FEATS), pages = Math.ceil(all.length / Math.floor((H - 54) / 28)), per = Math.ceil(all.length / pages), pg = featPage % pages, ks = all.slice(pg * per, (pg + 1) * per), rh = Math.min(34, (H - 54) / per | 0);
+  text(ctx, 'Feats', 8, 8, C.gold); text(ctx, `${all.filter(k => S.feats?.[k]).length}/${all.length} done`, W - 8, 8, C.dim, { align: 'r' });
   ks.forEach((k, i) => {
     const f = FEATS[k], y = 21 + i * rh, got = S.feats?.[k], n = Math.min(f.at(S), f.goal); box(2, y, W - 4, rh - 1, got ? '#2c3a2c' : C.panel, got ? '#6a9a4a' : C.line);
     text(ctx, f.n, 8, y + (rh >= 28 ? 5 : 4), got ? C.green : C.txt); text(ctx, got ? 'Done' : `${f.gold} gold`, W - 8, y + (rh >= 28 ? 5 : 4), got ? C.green : C.gold, { align: 'r' });
     text(ctx, f.t, 8, y + rh - 12, C.dim); if (!got && f.goal > 1) text(ctx, `${n}/${f.goal}`, W - 8, y + rh - 12, C.txt, { align: 'r' });
   });
-  button(4, H - 28, W - 8, 25, 'Back', () => { scene = 'map'; }, { gold: 1 });
+  const bw = pages > 1 ? (W - 12) / 2 | 0 : W - 8; if (pages > 1) button(8 + bw, H - 28, bw, 25, `More (${pg + 1}/${pages})`, () => { featPage = pg + 1; }); button(4, H - 28, bw, 25, 'Back', () => { scene = 'map'; featPage = 0; }, { gold: 1 });
 }
 
 // ---------- pals ----------

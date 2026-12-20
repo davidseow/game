@@ -1,5 +1,6 @@
 // Feats: goals that pay gold once. Each says how far along the save is, so old saves get credit for what they have already done.
 import { IDS, MON } from './monsters.js';
+import { FISH } from './fishing.js';
 const done = (S, f = () => true) => IDS.filter(i => S.pages[i]?.done && f(i)).length;
 const fullLands = S => [0, 1, 2, 3, 4].filter(a => IDS.every(i => MON[i].area !== a || MON[i].moon || S.pages[i]?.done)).length;
 export const FEATS = {
@@ -14,6 +15,10 @@ export const FEATS = {
   bounty: { n: 'On the Payroll', t: 'Claim 5 bounties', gold: 100, goal: 5, at: S => S.bounties || 0 },
   arena: { n: 'Crowd Pleaser', t: 'Win 8 in a row in the Arena', gold: 150, goal: 8, at: S => S.arenaBest || 0 },
   daily: { n: 'Creature of Habit', t: 'A 3-day Daily Hunt streak', gold: 120, goal: 3, at: S => S.daily?.best || 0 },
+  fish: { n: 'Gone Fishing', t: 'Catch 5 kinds of fish', gold: 80, goal: 5, at: S => Object.keys(S.fish || {}).length },
+  fishes: { n: 'Scales of Justice', t: 'Catch every kind of fish', gold: 500, goal: Object.keys(FISH).length, at: S => Object.keys(S.fish || {}).length },
+  chef: { n: 'Camp Chef', t: 'Cook 5 meals', gold: 80, goal: 5, at: S => S.count?.meals || 0 },
+  rush: { n: 'Back to Back', t: 'Beat all 5 bosses in a Boss Rush', gold: 400, goal: 1, at: S => S.rush?.n === 5 ? 1 : 0 },
   dragon: { n: 'Last of Her Kind', t: 'Beat Vyrmaxia', gold: 300, goal: 1, at: S => S.bosses[4] ? 1 : 0 },
   dark: { n: 'No Greater Hunter', t: 'Beat all 5 bosses on Nightmare', gold: 800, goal: 5, at: S => Object.keys(S.darkBosses || {}).length },
 };
