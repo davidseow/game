@@ -22,7 +22,7 @@ Each game picks its own stack. Ask before you choose one for a new game, then re
   - Run: `cd dough-or-die && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone.
 - **Hole Foods** (`hole-foods/`): plain HTML, CSS and JS plus Three.js r180, bundled in `hole-foods/lib/`. No build step, no tests yet. Falling items are faked with simple maths, not a physics engine. Storage keys (when added) start `hole-foods.`.
   - Run: `cd hole-foods && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone.
-- **Beast Intentions** (`beast-intentions/`): a bitmap monster-hunting RPG. Plain HTML, CSS and JS modules, no build step, no dependencies. All art is drawn in code (`pixel.js`, `art-*.js`); monster rules are in `monsters.js`. Storage key: `beast-intentions.save`.
+- **Beast Intentions** (`beast-intentions/`): a bitmap monster-hunting RPG. Plain HTML, CSS and JS modules, no build step, no dependencies. All art is drawn in code (`pixel.js`, `art-*.js`); monster rules are in `monsters.js`. New files must also be added to the offline list in `sw.js`. Storage key: `beast-intentions.save`.
   - Run: `cd beast-intentions && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone.
   - Balance check after changing a monster: `node sim.mjs` (a player who knows the tricks should win, a random one should struggle).
 
