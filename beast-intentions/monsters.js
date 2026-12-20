@@ -654,13 +654,13 @@ const clone = o => JSON.parse(JSON.stringify(o));
 export const newPage = () => ({ kills: 0, facts: {}, tells: {}, tools: {}, done: 0 });
 
 export class Battle {
-  /** p: {hp,max,mp,mpMax,pow,tools[],potions,gold}; page: journal entry for this monster; tier: new-game-plus scaling */
-  constructor(p, id, page, rnd = Math.random, tier = 1) {
+  /** p: {hp,max,mp,mpMax,pow,tools[],potions,gold}; page: journal entry for this monster; tier: scales health and attack */
+  constructor(p, id, page, rnd = Math.random, tier = { hp: 1, atk: 1 }) {
     const d = MON[id];
     this.id = id; this.def = d; this.p = p; this.page = page; this.rnd = rnd;
     p.locks = {}; p.poison = 0; p.stone = 0; p.focus = 0;
-    const hp = Math.round(d.hp * tier);
-    this.m = { hp, max: hp, atk: d.atk * tier, st: clone(d.init || {}), move: d.opener || 'idle', stun: 0, exp: 1, spose: 0, off: 0 };
+    const hp = Math.round(d.hp * tier.hp);
+    this.m = { hp, max: hp, atk: d.atk * tier.atk, st: clone(d.init || {}), move: d.opener || 'idle', stun: 0, exp: 1, spose: 0, off: 0 };
     if (!d.moves[this.m.move]) this.m.move = Object.keys(d.moves)[0];
     this.over = null; this.ev = []; this.stolen = { gold: 0, potions: 0 }; this.turns = 0;
   }

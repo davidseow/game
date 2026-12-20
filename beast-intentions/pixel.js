@@ -42,6 +42,12 @@ export function ramp(base, spread = 1) {
   return out;
 }
 export const flat = h => [px(h)];
+const golds = new Map();
+/** Recolour a ramp towards polished gold, keeping its light and dark steps. */
+export function gild(R) {
+  if (!golds.has(R)) golds.set(R, R.map(c => { const r = c & 255, g = c >> 8 & 255, b = c >> 16 & 255, l = clamp(((r * .35 + g * .5 + b * .15) / 255 - .06) * 1.55, 0, 1), k = .86; return pack(clamp(r * (1 - k) + (84 + l * 185) * k, 0, 255) | 0, clamp(g * (1 - k) + (34 + l * 208) * k, 0, 255) | 0, clamp(b * (1 - k) + (18 + l * l * l * 165) * k, 0, 255) | 0); }));
+  return golds.get(R);
+}
 
 export function hash(x, y) {
   let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);

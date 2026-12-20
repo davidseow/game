@@ -1,4 +1,4 @@
-import { G, text, textWidth, wrap, clamp, hash, px } from './pixel.js';
+import { G, text, textWidth, wrap, clamp, hash, px, gild } from './pixel.js';
 import { ART } from './art-monsters.js';
 import { hero, chibi, propCanvas, gate, iconCanvas, ICONS, ground, backdrop, themeProps, themeFx } from './art-world.js';
 import { MON, IDS, AREAS, TOOLS, Battle, newPage, stats, xpFor } from './monsters.js';
@@ -23,7 +23,7 @@ const memo = (m, k, f) => { if (!m.has(k)) { if (m.size > 420) for (const o of [
 const B4 = [0, 1, 0, -1];
 function monster(id, pose, f, st = {}, mode = '') {
   return memo(sprites, `${id}|${pose}|${f}|${mode}|${JSON.stringify(st)}`, () => {
-    const small = mode === 's' || mode === 'sd', s = small ? .36 : 1, g = small ? new G(50, 46, s, 4, 6) : new G(144, 132, 1, 14, 20);
+    const small = mode[0] === 's', s = small ? .36 : 1, g = small ? new G(50, 46, s, 4, 6) : new G(144, 132, 1, 14, 20); if (mode.includes('g')) g.mod = gild;
     ART[id](g, { pose, f, b: B4[f], st }); g.finish();
     return g.canvas(mode === 'w' ? c => c ? 0xffffffff : 0 : mode === 'd' || mode === 'sd' ? c => c ? px('#0c0714') : 0 : null);
   });
@@ -78,7 +78,7 @@ const solidAt = (x, y) => map.cell[y * MW + x];
 const entAt = (x, y, but) => map.ents.find(e => e !== but && !e.gone && Math.round(e.x) === x && Math.round(e.y) === y);
 function enterArea(a, pos) {
   S.area = a; map = makeMap(a);
-  for (const e of map.ents) { if (e.type === 'chest' && S.chests[a + '.' + e.id]) e.gone = 1; if (e.type === 'mon') { e.hx = e.x; e.hy = e.y; e.tx = e.x; e.ty = e.y; e.wait = Math.random() * 3; if (S.killed[a + '.' + e.id]) e.gone = 1; } }
+  for (const e of map.ents) { if (e.type === 'chest' && S.chests[a + '.' + e.id]) e.gone = 1; if (e.type === 'mon') { e.hx = e.x; e.hy = e.y; e.tx = e.x; e.ty = e.y; e.wait = Math.random() * 3; if (S.killed[a + '.' + e.id]) e.gone = 1; e.gold = e.id.endsWith('1') && !!S.pages[e.mon]?.done && !MON[e.mon].chest; } }
   groundCv = ground(a, MW, MH, T, (x, y) => map.path[y * MW + x] ? 1 : 0, (x, y) => map.cell[y * MW + x] === 2 ? 1 : 0);
   [me.x, me.y] = pos && !solidAt(...pos) && !entAt(...pos) ? pos : CAMP; me.path = []; me.goal = null; scene = 'map'; parts = []; save();
 }
@@ -134,7 +134,7 @@ function drawMap() {
     const X = e.x * T, Y = e.y * T + 20;
     if (e.type === 'gate') { const k = a + '|' + mastered(a) + '|' + !!S.bosses[a]; if (gateKey !== k) { gateKey = k; gateCv = gate(mastered(a) >= NEED || S.bosses[a], Math.min(NEED, mastered(a)), NEED); } list.push([Y, gateCv, X - 26, -68]); } else if (e.type === 'camp') { list.push([Y, prop('camp'), X - 22, -48]); list.push([Y + 2, prop('fire', f), X + 4, -50]); } else if (e.type === 'sign') list.push([Y, prop('sign'), X - 8, -50]); else if (e.type === 'chest') list.push([Y, monster('mimic', 'shut', f, {}, 's'), X - 13, -43]); else if (e.type === 'mon') {
       const d = MON[e.mon], s0 = d.init || {}, pose = d.chest ? 'shut' : e.mon === 'yeti' ? (time % 3 < 1.5 ? 'in' : 'out') : 'idle', done = S.pages[e.mon]?.done; ctx.fillStyle = 'rgba(16,8,24,.35)'; ctx.fillRect(Math.round(X + 1 - c.x), Math.round(Y - 2 - c.y), 24, 4);
-      list.push([Y, monster(e.mon, pose, f, s0, 's'), X - 13, -43, d.chest ? 0 : done ? 2 : 1]);
+      list.push([Y, monster(e.mon, pose, f, s0, e.gold ? 'sg' : 's'), X - 13, -43, d.chest ? 0 : done ? 2 : 1]); if (e.gold && Math.random() < .05) parts.push({ x: X + Math.random() * 24, y: Y - 6 - Math.random() * 26, vx: 0, vy: -24, t: .5, col: '#fff0a0' });
     }
   }
   const mf = me.path.length ? (me.walk | 0) % 4 : 0; list.push([me.y * T + 20, chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), me.x * T - 2, -30, 3]);
@@ -196,10 +196,10 @@ function drawJournal() {
 // ---------- battle ----------
 let B = null, V = null;
 function startBattle(id, ent) {
-  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools }, first = !S.pages[id]; B = new Battle(p, id, page(id));
+  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, tools: S.tools }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.gold ? { hp: 1.5, atk: 1.3 } : undefined);
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   scene = 'battle'; sfx('start'); save();
-  if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
+  if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (gold) { V.msg = 'A gilded beast! Tougher and meaner, but it pays triple gold.'; V.col = C.gold; } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
 }
 const COLS = { blade: '#e8f4ff', hammer: '#e0c090', bow: '#f0e0b0', fire: '#ff8a2c', frost: '#9ae0ff', spark: '#fff06a', poison: '#a8e04a' };
 const mx = () => W - 150 + 66, gyOf = () => Math.round((H - 122) * .84);
@@ -247,7 +247,7 @@ function endBattle() {
   takeBack(); const id = B.id, d = MON[id], a = d.area, lines = [];
   if (B.over === 'won') {
     if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; }
-    const pg = page(id), firstM = pg.done && !pg.paid, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][a], 1.35)), xp = Math.round(base * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1)), gold = Math.round((9 + a * 7) * (d.rich || 1) * (d.boss ? 5 : 1)); if (firstM) pg.paid = 1;
+    const pg = page(id), firstM = pg.done && !pg.paid, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][a], 1.35)), xp = Math.round(base * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1)), gold = Math.round((V.ent.gold ? 3 : 1) * (9 + a * 7) * (d.rich || 1) * (d.boss ? 5 : 1)); if (firstM) pg.paid = 1;
     S.xp += xp; S.gold += gold; S.mp = Math.min(st().mpMax, S.mp + 2); lines.push({ icon: 'coin', t: `+${gold} gold   +${xp} XP` });
     if (firstM) lines.push({ icon: 'seal', t: `${d.name} mastered! Bonus XP.`, col: C.green }); else if (!pg.done) lines.push({ icon: 'study', t: 'You won, but its secret is still unproven. Check your journal.', col: C.gold });
     while (S.xp >= xpFor(S.lv)) { S.xp -= xpFor(S.lv); S.lv++; const s = st(); S.hp = s.max; S.mp = s.mpMax; lines.push({ icon: 'edge', t: `Level ${S.lv}! Stronger, and fully healed.`, col: C.gold }); }
@@ -270,7 +270,7 @@ function drawBattle() {
   for (let i = 0; i < 14; i++) { const X = ((hash(i, 1) * W + Math.sin(time + i) * 14) % W + W) % W, Y = ((hash(i, 2) * sh + time * (a === 3 ? 26 : a === 4 ? -20 : 5)) % sh + sh) % sh; ctx.fillStyle = themeFx(a); if (a === 3 || Math.sin(time * 2 + i * 2) > .1) ctx.fillRect(X | 0, Y | 0, 1 + (i % 4 === 0), 1 + (i % 4 === 0)); }
   const slide = V.intro * V.intro * 120, lg = V.lunge ? Math.sin(V.lunge / .34 * PI) * 34 : 0, kn = V.flash && V.knock > 1 ? 6 : 0, x = W - 150 + slide - lg + kn, shade = (cx, w) => { ctx.fillStyle = 'rgba(14,6,22,.42)'; ctx.fillRect(cx - w / 2 | 0, gy - 2, w, 5); ctx.fillRect(cx - w / 2 + 6 | 0, gy - 4, w - 12, 9); };
   if (!V.die || V.die > DIE / 2) shade(x + 78, 100);
-  if (!(V.result && B.over === 'won')) { const img = monster(B.id, V.pose, f, V.st, (V.flash > .02 && (V.flash * 30 | 0) % 2) || V.die > DIE - .12 ? 'w' : '');
+  if (!(V.result && B.over === 'won')) { const img = monster(B.id, V.pose, f, V.st, (V.flash > .02 && (V.flash * 30 | 0) % 2) || V.die > DIE - .12 ? 'w' : V.ent.gold ? 'g' : '');
     if (V.die) { // crumble away from the top, row by row
       const k = 1 - V.die / DIE; for (let r = 0; r < 132; r += 2) { const q = clamp(k * 2.1 - r / 132 + (hash(r, 5) - .5) * .25, 0, 1); if (q < 1) { ctx.globalAlpha = 1 - q; ctx.drawImage(img, 0, r, 144, 2, Math.round(x + (hash(r, 9) - .5) * q * 46), gy - 122 + r - q * 12 | 0, 144, 2); } } ctx.globalAlpha = 1;
     } else ctx.drawImage(img, Math.round(x), gy - 124 + 2); }
@@ -281,7 +281,7 @@ function drawBattle() {
   V.nums.forEach((n, i) => text(ctx, n.s, clamp(n.x, 30, W - 34), n.y - Math.min(n.t * 60, 22) , n.col, { align: 'c', z: n.z }));
   ctx.restore();
   // monster plate
-  box(2, 2, W - 60, 24); text(ctx, d.name, 8, 6, C.txt); bar(8, 17, W - 74, 4, V.hp / B.m.max, V.hp / B.m.max < .3 ? C.red : C.green, '#2a1a2c'); if (page(B.id).done) text(ctx, 'mastered', W - 66, 6, C.green, { align: 'r' });
+  box(2, 2, W - 60, 24); text(ctx, (V.ent.gold ? 'Gilded ' : '') + d.name, 8, 6, V.ent.gold ? C.gold : C.txt); bar(8, 17, W - 74, 4, V.hp / B.m.max, V.hp / B.m.max < .3 ? C.red : C.green, '#2a1a2c'); if (page(B.id).done && !V.ent.gold) text(ctx, 'mastered', W - 66, 6, C.green, { align: 'r' });
   button(W - 56, 2, 26, 26, '', () => { if (V.ready) openJournal(B.id, 1); }, { icon: 'book' }); button(W - 29, 2, 27, 26, 'Run', () => { if (!V.ready) return; ask('Run away?', ['It will get one free hit in.'], [['Run', flee], ['Stay and fight']]); }, {});
   // message panel
   const py = sh, mv = d.moves[B.m.move], known = page(B.id).tells[B.m.move]; box(0, py, W, 122); hot(0, 0, W, py + 46, () => { if (!V.ready) V.t = Math.min(V.t, .02); });
