@@ -246,6 +246,31 @@ export const MON = {
     },
     run(b) { b.say('Your eyes close... She leans in and bites.'); b.hurt(b.m.atk * .8); b.heal(.08, 'She licks her lips.'); b.p.stone = 1; b.sleep = 1; b.learn('sleep'); },
   },
+  plume: {
+    name: 'Lord Plume', area: 1, hp: 92, atk: 10.5, res: { blade: .55, hammer: .5, bow: .5, fire: .75, frost: .55, spark: .6 }, opener: 'peck',
+    look: 'Has a hundred eyes and wants yours on him too.',
+    moves: {
+      peck: { k: 'quick', d: 1.1, tell: 'His neck draws back like a spring.', means: 'Peck. Guard.' },
+      leap: { k: 'heavy', d: 2, tell: 'He flutters up, spurs first.', means: 'Flying kick. Dodge!' },
+      display: { k: 'own', tell: 'He fans out his tail and shuts his eyes. Ahem.', means: 'He wants an audience. Study him!' },
+    },
+    facts: [
+      ['admire', 'All that effort, and nobody is looking.', 'Study him while he shows off: he takes a long, deep bow.'],
+      ['rude', 'He cannot bear to be interrupted.', 'Attack during the show and he is furious: he hits harder.'],
+      ['singe', 'Such long, dry feathers.', 'Fire singes his tail, and he spends a turn fussing over it.'],
+    ],
+    dmg: b => b.m.st.cross ? 1.3 : 1,
+    hit(b, c) {
+      const s = b.m.st;
+      if (b.m.move === 'display') { c.mult = .3; s.cross = 4; c.msg = 'You hit him mid-pose. He is OUTRAGED.'; b.learn('rude'); } else if (c.t === 'fire' && !s.singe) { s.singe = 5; c.msg = 'Not the feathers! He beats out the flames.'; b.cancel(0); b.learn('singe'); }
+    },
+    run(b) {
+      if (b.act_ === 'study') { b.m.st.cross = 0; b.expose(2.8, 2, 'You gasp in wonder. He bows, very low.', 'bow'); b.learn('admire'); return; }
+      if (b.act_ === 'guard') b.say('You peek over your shield. A hundred eyes glare back.'); else b.say('You were not even watching! The tail flashes.');
+      b.hurt(b.m.atk * 1.2 * (b.act_ === 'guard' ? .5 : 1)); if (b.p.mp > 0 && b.act_ !== 'guard') b.p.mp--;
+    },
+    end(b) { const s = b.m.st; if (s.cross) s.cross--; if (s.singe) s.singe--; },
+  },
   hydra: {
     name: 'Mirehydra', boss: 1, area: 1, hp: 209, atk: 12, res: { hammer: .35, bow: .35, fire: .4, frost: .4, spark: .6 }, init: { heads: 3 },
     look: 'Arguing with it is pointless: it outvotes you.',

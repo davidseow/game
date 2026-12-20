@@ -266,6 +266,23 @@ export const ART = {
     else { const s = pose === 'slap' ? -8 : 0; arm([[49, 46 + y, 4.6], [36, 60 + y, 3.6], [26 + s, 54 + y, 3]]); hand(24 + s, 53 + y, PI); arm([[68, 46 + y, 4.6], [78, 60 + y, 3.6], [70, 68 + y, 3]]); }
   },
 
+  plume(g, { pose, f, b, st }) {
+    const B = ramp('#2f62c8'), G = ramp('#2f9a6a'), L = ramp('#6a5a4a'), T = tex.scales(5, .2), fan = pose === 'display', bow = pose === 'bow', peck = pose === 'peck', leap = pose === 'leap', off = pose === 'stun', y = b - (leap ? 14 : 0), cx = 66, cy = 72 + y;
+    const feather = (a, len, i) => { const x = cx + 8 + Math.cos(a) * len, q = cy + 2 + Math.sin(a) * len; g.l([[cx + 8, cy + 2, 2.4], [cx + 8 + Math.cos(a) * len * .7, cy + 2 + Math.sin(a) * len * .7, 4.6], [x, q, 6]], G, { t: tex.fold(a, .9, .3) }); g.e(x, q, 5.6, 5.6, ramp('#d8a840'), { deco: 1 }).e(x, q, 4, 4, ramp('#2fb8c8'), { deco: 1 }).e(x, q, 2.1, 2.1, flat(fan && (i + f) % 4 === 0 ? '#ffffff' : '#2a1a6a'), { deco: 1 }); };
+    if (fan) { for (let i = 0; i < 11; i++) feather(-PI * 1.02 + i * PI * 1.04 / 10, 46, i); for (let i = 0; i < 8; i++) feather(-PI * .95 + i * PI * .9 / 7, 29, i + 2); } else for (let i = 0; i < 5; i++) feather((bow ? -.75 : .12) + i * .13, 42 + (i & 1) * 6, i);
+    each([[60, 0], [73, 0]], ([x], i) => { const q = leap ? 92 : 102, z = leap ? x - 14 + i * 4 : x; g.l([[x, cy + 12, 3], [x + 2, (cy + q) / 2 + 6, 1.8], [z, q, 1.8]], L); each([-6, -2, 3], k => g.l([[z, q, 1.5], [z + k, q + 2, .9]], L)); });
+    g.e(cx, cy, 20, 15, B, { t: T, r: -.25 }).e(cx + 8, cy + 1, 14, 9, ramp('#8a6a4a'), { t: tex.bands(4, .3, .6), r: .15 }); // body and wing
+    if (leap) g.p([[60, cy - 4], [92, cy - 34], [104, cy - 22], [98, cy - 8], [80, cy + 4]], ramp('#8a6a4a'), { t: tex.bands(5, .3, .6) });
+    const [hx, hy] = bow ? [26, 92] : peck ? [28, 46 + y] : [44, 30 + y];
+    g.l([[cx - 10, cy - 4, 10], [(cx + hx) / 2 - (bow ? 2 : 6), (cy + hy) / 2 - (bow ? 8 : 0), 7], [hx, hy, 6.4]], B, { t: T }).e(hx - 1, hy - 1, 8, 7.4, B);
+    g.l([[hx - 6, hy, 3.4], [hx - 17, hy + (bow ? 5 : 3), .5]], ramp('#e0b040')).e(hx - 4, hy - 3, 5, 2.6, flat('#f4f0ff'), { deco: 1 });
+    for (let i = 0; i < 4; i++) { const a = -PI / 2 - .35 + i * .3 + (bow ? -.5 : 0), x = hx + 2 + Math.cos(a) * 15, q = hy - 5 + Math.sin(a) * 12; g.l([[hx + 2, hy - 5, .9], [x, q, .8]], B).e(x, q, 2.3, 2.3, ramp('#48d0d8')); }
+    if (off) g.ln(hx - 6, hy - 5, hx - 1, hy, '#1c1020').ln(hx - 6, hy, hx - 1, hy - 5, '#1c1020'); else if (fan || bow) g.ln(hx - 6, hy - 2, hx - 1, hy - 2, '#1c1020').ln(hx - 6, hy - 3, hx - 4, hy - 4, '#1c1020'); else g.eye(hx - 3, hy - 2, 2.8, st.cross ? '#ff8a6a' : '#ffffff', { brow: 1.4 });
+    const [rx, ry, ra] = bow ? [10, -8, 1] : peck ? [10, 7, -.9] : [1, 12, 0]; g.e(hx + rx, hy + ry, 9, 3.4, ramp('#f0ecf8'), { t: tex.fold(0, 1.4, .3), r: ra }).e(hx + rx - 2, hy + ry + 2, 2, 2, ramp('#e8485a')); // ruff
+    if (st.cross) { g.ln(hx + 8, hy - 14, hx + 14, hy - 20, '#ff5040').ln(hx + 10, hy - 10, hx + 18, hy - 12, '#ff5040'); }
+    if (fan) g.glow(cx, cy - 20, 60, '#ffe89a', .5); if (off) stars(g, hx, hy - 22, f);
+  },
+
   hydra(g, { pose, f, b, st }) {
     const S = ramp('#3f8a78'), U = ramp('#d0c27a'), T = tex.scales(6, .2), n = st.heads ?? 3;
     g.l([[86, 88, 14], [108, 94, 8], [118, 82, 4], [112, 74, 1]], S, { t: T });
