@@ -9,6 +9,7 @@ import { sfx, wake, setMuted } from './sound.js';
 import { tick as music, setMusic } from './music.js';
 import { track } from './analytics.js';
 import { FEATS, nextFeat } from './feats.js';
+import { PALS, treat } from './pals.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
 
 const cv = document.getElementById('view'), ctx = cv.getContext('2d'), KEY = 'beast-intentions.save', T = 24, PI = Math.PI;
@@ -38,7 +39,7 @@ const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}`, () => 
 const prop = (n, v = 0) => memo(props, n + v, () => propCanvas(n, v));
 
 // ---------- saved state ----------
-const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, seen: {}, perks: [], instinct: 0, muted: false, won: false, started: false });
+const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, seen: {}, perks: [], instinct: 0, pal: null, pals: {}, muted: false, won: false, started: false });
 let S = fresh();
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.lv) S = { ...fresh(), ...j }; } catch { /* no save, or storage blocked */ }
 setMuted(S.muted); setMusic(S.music !== false);
@@ -115,7 +116,13 @@ function touch(e) {
 }
 function puff(x, y, col, n = 14) { for (let i = 0; i < n; i++) parts.push({ x: x * T + 12, y: y * T + 12, vx: (Math.random() - .5) * 70, vy: -Math.random() * 70, t: .6, col }); }
 const keys = {};
+// Your pal walks in your footsteps. Tap it to make a fuss of it.
+let trail = [], petT = 0;
+const palAt = () => S.pal && trail.length ? trail[0] : null;
+function follow() { const e = trail[trail.length - 1]; if (!S.pal) return; if (!e || Math.hypot(e.x - me.x, e.y - me.y) > 3) trail = [{ x: me.x, y: me.y }]; else if (Math.hypot(e.x - me.x, e.y - me.y) > .1) { trail.push({ x: me.x, y: me.y }); if (trail.length > 11) trail.shift(); } }
+function pet() { const p = palAt(); petT = .8; sfx('purr'); for (let i = 0; i < 6; i++) parts.push({ x: p.x * T + 12 + (Math.random() - .5) * 20, y: p.y * T - 12 - Math.random() * 8, vx: (Math.random() - .5) * 30, vy: -50 - Math.random() * 40, t: .7 + Math.random() * .3, col: '#ff6a8a', heart: 1 }); }
 function updateMap(dt) {
+  follow(); petT = Math.max(0, petT - dt);
   if (!dialog && S.perks.length < 6 && allMastered() >= (S.perks.length + 1) * 5) offerPerk();
   if (!dialog) {
     if (press && press.map && time - press.t0 > .25) { const c = cam(); walkTo(Math.floor((press.x + c.x) / T), Math.floor((press.y + c.y) / T)); }
@@ -149,12 +156,13 @@ function drawMap() {
     }
   }
   const mf = me.path.length ? (me.walk | 0) % 4 : 0; list.push([me.y * T + 20, chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), me.x * T - 2, -30, 3]);
+  const pl = palAt(); if (pl && Math.hypot(pl.x - me.x, pl.y - me.y) > .4) list.push([pl.y * T + 19, monster(S.pal, 'idle', f, MON[S.pal].init || {}, 's'), pl.x * T - 13, -43 - (petT ? Math.abs(Math.sin(petT * 12)) * 7 : me.path.length ? Math.abs(Math.sin(time * 11)) * 3 : 0)]);
   list.sort((p, q) => p[0] - q[0]);
   for (const [y, img, x, oy, mark] of list) { if (mark === 3) { ctx.fillStyle = 'rgba(16,8,24,.4)'; ctx.fillRect(Math.round(x - c.x + 7), Math.round(y - c.y - 2), 14, 3); } ctx.drawImage(img, Math.round(x - c.x), Math.round(y + oy - c.y)); if (mark === 1) text(ctx, '?', x - c.x + 26, y + oy - c.y - 4 + Math.sin(time * 4) * 1.5, C.gold, { align: 'c' }); if (mark === 2) { ctx.fillStyle = C.ink; ctx.fillRect(Math.round(x - c.x + 23), Math.round(y + oy - c.y), 5, 5); ctx.fillStyle = C.green; ctx.fillRect(Math.round(x - c.x + 24), Math.round(y + oy - c.y) + 1, 3, 3); } }
   // the hero shows faintly through scenery
   ctx.globalAlpha = .3; ctx.drawImage(chibiSpr(me.dir, mf, me.dir === 'side' && me.flip), Math.round(me.x * T - 2 - c.x), Math.round(me.y * T - 10 - c.y)); ctx.globalAlpha = 1;
   for (let i = 0; i < 26; i++) { const sp = a === 3 ? 22 : a === 4 ? -16 : 4, X = ((hash(i, 1) * W + Math.sin(time * .7 + i) * 12 - c.x * .6) % W + W) % W, Y = ((hash(i, 2) * H + time * sp * (1 + hash(i, 3)) - c.y * .8) % H + H) % H; if (a === 3 || Math.sin(time * 2 + i * 2) > 0) { ctx.fillStyle = themeFx(a); ctx.fillRect(X | 0, Y | 0, hash(i, 4) > .7 ? 2 : 1, hash(i, 4) > .7 ? 2 : 1); } }
-  for (const p of parts) { ctx.fillStyle = p.col; ctx.fillRect(p.x - c.x | 0, p.y - c.y | 0, 2, 2); }
+  for (const p of parts) { ctx.fillStyle = p.col; const x = p.x - c.x | 0, y = p.y - c.y | 0; if (p.heart) { ctx.fillRect(x - 2, y, 2, 2); ctx.fillRect(x + 1, y, 2, 2); ctx.fillRect(x - 2, y + 1, 5, 2); ctx.fillRect(x - 1, y + 3, 3, 1); ctx.fillRect(x, y + 4, 1, 1); } else ctx.fillRect(x, y, 2, 2); }
   if (me.path.length) { const [x, y] = me.path[me.path.length - 1]; ctx.strokeStyle = C.gold; ctx.strokeRect(x * T - c.x + 4.5, y * T - c.y + 4.5, 15, 15); }
   hot(0, 0, W, H, null);
   drawMini(); const s = st(); box(2, 2, W - 4, 30); text(ctx, 'Lv ' + S.lv, 8, 7, C.gold); bar(40, 8, 78, 5, S.hp / s.max, C.red); text(ctx, S.hp + '/' + s.max, 124, 7); bar(8, 21, 28, 3, S.xp / xpFor(S.lv), C.gold, '#3a3020'); pips(40, 18, S.mp, s.mpMax);
@@ -194,11 +202,12 @@ function drawCamp() {
   const bn = S.bounty, by = y0 + 22 + 5 * (rh + 1) + 27;
   // Guild jobs share one row: [full label, short label, action, greyed out, highlighted]
   const jobs = [];
+  jobs.push(['', 'Pals', () => { scene = 'pals'; }, false, Object.keys(PALS).some(i => S.pages[i]?.done && !S.pals[i] && S.gold >= treat(MON[i].area))]);
   jobs.push(['', 'Charms', () => { scene = 'charms'; }]);
 
   jobs.push([bn ? `Bounty: ${MON[bn.mon].name}, ${bn.gold} gold` : 'Bounties: beat a beast first', 'Bounty', () => ask('Guild bounty', [{ t: `Beat ${MON[bn.mon].name} ${RULES[bn.rule].t}.` }, { icon: 'coin', t: `${bn.gold} gold and bonus XP` }, { t: `Found in ${AREAS[MON[bn.mon].area]}. Claimed so far: ${S.bounties || 0}`, col: C.dim }], [['I will do it', null, { gold: 1 }], ['Offer me another', () => { S.bounty = newBounty(S.pages, bn.mon) || bn; save(); }]], { mon: bn.mon }), !bn]);
 
-  const dr = S.daily = dailyRecord(S.daily, S.open); jobs.push(['', dr.won ? `Daily done` : 'Daily hunt', dailyIntro, !allKills(), !dr.won && allKills()]);
+  const dr = S.daily = dailyRecord(S.daily, S.open); jobs.push(['', 'Daily', dailyIntro, !allKills(), !dr.won && allKills()]);
 
   const jw = (W - 16 - (jobs.length - 1) * 3) / jobs.length; jobs.forEach(([long, short, fn, off, gold], i) => button(8 + i * (jw + 3), by, jw | 0, 24, jobs.length > 1 ? short : long, fn, { off, gold }));
   const y = y0 + 22 + 5 * (rh + 1), w = (W - 20) / 2 | 0; button(8, y, w, 24, 'Travel', () => ask('Travel', ['Where to?'], [...AREAS.slice(0, S.open + 1).map((n, i) => [n + (i === a ? ' (here)' : ''), () => enterArea(i)]), ['The Guild Arena' + (S.arenaBest ? `  (best ${S.arenaBest})` : ''), arenaIntro, { gold: 1 }], ...(S.won ? [['Nightmare: ' + (S.nightmare ? 'on' : 'off'), nightmareIntro]] : []), ['Cancel']]), { off: !S.open }); button(12 + w, y, w, 24, 'Back to the hunt', () => { scene = 'map'; save(); }, { gold: 1 });
@@ -224,6 +233,21 @@ function drawFeats() {
   });
   button(4, H - 28, W - 8, 25, 'Back', () => { scene = 'map'; }, { gold: 1 });
 }
+
+// ---------- pals ----------
+function drawPals() {
+  ctx.fillStyle = C.ink; ctx.fillRect(0, 0, W, H); const ids = Object.keys(PALS), rh = Math.min(52, (H - 62) / ids.length | 0), f = (time * 5 | 0) % 4;
+  text(ctx, 'Pals', 8, 7, C.gold); text(ctx, `${S.gold} gold`, W - 8, 7, C.gold, { align: 'r' }); text(ctx, 'Call your pal when Instinct is full.', 8, 19, C.dim);
+  ids.forEach((id, i) => {
+    const y = 32 + i * rh, d = MON[id], got = S.pals[id], on = S.pal === id, done = S.pages[id]?.done, c = PALS[id], cost = treat(d.area); box(2, y, W - 4, rh - 2, on ? '#4a3418' : C.panel, on ? C.gold : got ? '#6a9a4a' : C.line);
+    ctx.save(); ctx.beginPath(); ctx.rect(4, y + 2, 50, rh - 6); ctx.clip(); ctx.drawImage(monster(id, 'idle', f, d.init || {}, S.pages[id] ? 's' : 'sd'), 4, y + rh - 50 - (on ? Math.abs(Math.sin(time * 5)) * 3 | 0 : 0)); ctx.restore();
+    text(ctx, got ? c.n : S.pages[id] ? d.name : '? ? ?', 58, y + 6, on ? C.gold : got || done ? C.txt : C.dim); text(ctx, on ? 'with you' : got ? 'at camp' : done ? `${cost} gold` : '', W - 8, y + 6, on || (done && !got && S.gold >= cost) ? C.gold : C.dim, { align: 'r' });
+    const L = wrap(done ? c.t : S.pages[id] ? 'Master it, and it may follow you.' : `Lives in ${AREAS[d.area]}`, W - 66); L.slice(0, rh > 42 ? 2 : 1).forEach((l, n) => text(ctx, l, 58, y + 18 + n * 10, got ? C.green : done ? C.txt : '#7a6e90'));
+    if (got) hot(2, y, W - 4, rh - 2, () => { sfx('learn'); takePal(on ? null : id); }); else if (done) hot(2, y, W - 4, rh - 2, () => { if (S.gold < cost) { sfx('nope'); return; } sfx('tap'); ask(`Befriend ${d.name}?`, [`It wants ${cost} gold of snacks. You will call it ${c.n}.`, { t: c.t, col: C.green }], [['Open the snacks', () => { S.gold -= cost; S.pals[id] = 1; sfx('win'); track('pal', { beast: id }); takePal(id); }, { gold: 1 }], ['Not yet']], { mon: id }); });
+  });
+  button(4, H - 28, W - 8, 25, 'Back to camp', () => { scene = 'camp'; }, { gold: 1 });
+}
+const takePal = id => { S.pal = id; trail = []; save(); };
 
 // ---------- charms ----------
 function drawCharms() {
@@ -315,7 +339,7 @@ function dailyEnd() {
 const nightmare = ent => S.won && S.nightmare && (ent.type === 'mon' || ent.type === 'gate');
 const nightmareIntro = () => ask('Nightmare', ['Every beast in every land is now tougher than the Ember Deep.', { icon: 'coin', t: 'Gold and XP to match, wherever you hunt.' }, { t: `Bosses beaten on Nightmare: ${Object.keys(S.darkBosses || {}).length} of 5`, col: C.gold }], [[S.nightmare ? 'Turn it off' : 'Turn it on', () => { S.nightmare = !S.nightmare; track('nightmare', { on: S.nightmare ? 'yes' : 'no' }); save(); }, { gold: 1 }], ['Back']]);
 function startBattle(id, ent) {
-  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2) } : ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
+  const s = st(), p = { ...s, hp: S.hp, mp: S.mp, potions: S.potions, gold: S.gold, instinct: S.instinct, pal: S.pal, tools: S.tools, perks: S.charm ? [...S.perks, 'c_' + S.charm] : S.perks }, first = !S.pages[id], gold = ent.gold; B = new Battle(p, id, page(id), Math.random, ent.tier || (nightmare(ent) ? { hp: HPS[4] / HPS[MON[id].area] * (ent.gold ? 1.8 : 1.3), atk: ATKS[4] / ATKS[MON[id].area] * (ent.gold ? 1.4 : 1.2) } : ent.gold ? { hp: 1.5, atk: 1.3 } : undefined));
   V = { ent, hp: B.m.hp, php: p.hp, mp: p.mp, ins: p.instinct, pose: B.pose, st: JSON.parse(JSON.stringify(B.m.st)), q: [], cur: null, t: 0, msg: '', col: C.txt, ready: true, hero: 'idle', heroT: 0, shake: 0, flash: 0, hflash: 0, lunge: 0, knock: 0, nums: [], sparks: [], shot: null, intro: 1, result: null };
   if (MON[id].boss) { V.card = 2.2; V.shake = .5; sfx('roar'); }
   scene = 'battle'; sfx('start'); track('fight_start', { beast: id, first_meeting: first ? 'yes' : 'no', level: S.lv }); save();
@@ -336,8 +360,8 @@ function begin(ev) {
   const X = mx(), gy = gyOf();
   const say = (s, col = C.txt) => { V.msg = s; V.col = col; };
   switch (ev.e) {
-    case 'act': { const a = ev.a; V.hero = { blade: 'slash', hammer: 'smash', bow: 'bow', fire: 'cast', frost: 'cast', spark: 'cast', instinct: 'slash', potion: 'drink' }[a] || a; V.heroT = 9; sfx(a === 'dodge' ? 'dodge' : a === 'guard' ? 'block' : a === 'instinct' ? 'instinct' : TOOLS[a] ? a : ''); if (a === 'instinct') V.flare = .5; if (a === 'bow' || TOOLS[a]?.mp) V.shot = { t: 0, k: a }; say(TOOLS[a] ? '' : { guard: 'You raise your shield.', dodge: 'You get ready to roll.', study: 'You watch closely and take notes.', potion: 'You gulp down a potion.', instinct: 'Everything slows down...' }[a]); return a === 'instinct' ? .6 : TOOLS[a] ? .28 : .35; }
-    case 'mhit': { snap(ev.s); V.shot = null; if (HITS[ev.t] && ev.cls > 0) V.fx = { t: 0, k: ev.t, z: ev.cls === 3 ? 1.5 : ev.cls === 2 ? 1 : .6 }; V.flash = ev.cls > 1 ? .16 : .06; V.knock = ev.cls; const y = gy - 60; if (ev.cls === 0) { num(X, y - 10, 'No effect', C.dim, 1); sfx('nope'); } else { num(X, y - 16, ev.n, ev.cls === 3 ? C.gold : ev.cls === 1 ? C.dim : '#ffffff', ev.cls === 3 ? 3 : 2); if (ev.cls === 3) { num(X, y - 34, ev.t === 'instinct' ? 'INSTINCT!' : 'WEAK POINT!', C.gold, 1); V.shake = .35; sfx('weak'); } else sfx(ev.cls === 1 ? 'nope' : 'hit'); if (ev.cls === 1) num(X, y - 28, 'Resisted', C.dim, 1); } burst(X, y, COLS[ev.t] || '#fff', [3, 7, 16, 40][ev.cls]); if (ev.text) { say(ev.text, ev.cls === 3 ? C.gold : C.txt); return read(ev.text); } say(ev.cls === 3 ? 'A crushing blow!' : ev.cls === 1 ? 'It barely notices.' : 'A solid hit.'); return .6; }
+    case 'act': { const a = ev.a; V.hero = { blade: 'slash', hammer: 'smash', bow: 'bow', fire: 'cast', frost: 'cast', spark: 'cast', instinct: 'slash', potion: 'drink' }[a] || a; V.heroT = 9; sfx(a === 'dodge' ? 'dodge' : a === 'guard' ? 'block' : a === 'instinct' ? 'instinct' : TOOLS[a] ? a : ''); if (a === 'instinct') { V.flare = .5; if (S.pal) { V.hero = 'study'; V.pal = .6; } } if (a === 'bow' || TOOLS[a]?.mp) V.shot = { t: 0, k: a }; say(TOOLS[a] ? '' : { guard: 'You raise your shield.', dodge: 'You get ready to roll.', study: 'You watch closely and take notes.', potion: 'You gulp down a potion.', instinct: S.pal ? `"${PALS[S.pal].n}, now!"` : 'Everything slows down...' }[a]); return a === 'instinct' ? .6 : TOOLS[a] ? .28 : .35; }
+    case 'mhit': { snap(ev.s); V.shot = null; if (HITS[ev.t] && ev.cls > 0) V.fx = { t: 0, k: ev.t, z: ev.cls === 3 ? 1.5 : ev.cls === 2 ? 1 : .6 }; V.flash = ev.cls > 1 ? .16 : .06; V.knock = ev.cls; const y = gy - 60; if (ev.cls === 0) { num(X, y - 10, 'No effect', C.dim, 1); sfx('nope'); } else { num(X, y - 16, ev.n, ev.cls === 3 ? C.gold : ev.cls === 1 ? C.dim : '#ffffff', ev.cls === 3 ? 3 : 2); if (ev.cls === 3) { num(X, y - 34, ev.t === 'instinct' ? S.pal ? PALS[S.pal].n + '!' : 'INSTINCT!' : 'WEAK POINT!', C.gold, 1); V.shake = .35; sfx('weak'); } else sfx(ev.cls === 1 ? 'nope' : 'hit'); if (ev.cls === 1) num(X, y - 28, 'Resisted', C.dim, 1); } burst(X, y, COLS[ev.t] || '#fff', [3, 7, 16, 40][ev.cls]); if (ev.text) { say(ev.text, ev.cls === 3 ? C.gold : C.txt); return read(ev.text); } say(ev.cls === 3 ? 'A crushing blow!' : ev.cls === 1 ? 'It barely notices.' : 'A solid hit.'); return .6; }
     case 'swing': V.shot = null; return .1;
     case 'phit': snap(ev.s); V.heroT = 0; V.hero = B.act_ === 'stone' ? 'idle' : ev.s.php <= 0 ? 'down' : 'hurt'; V.heroT = ev.s.php <= 0 ? 99 : .4; V.hflash = .15; V.shake = ev.n > B.p.max * .2 ? .4 : .18; num(44, gy - 50, ev.n, ev.t === 'poison' ? C.green : C.red); burst(44, gy - 24, ev.t === 'poison' ? C.green : C.red, 12); sfx('ouch'); if (ev.t === 'poison') { say('Poison burns in your veins.', C.green); } if (S.buzz !== false) navigator.vibrate?.(ev.n > B.p.max * .2 ? 60 : 25); return .55;
     case 'pheal': snap(ev.s); num(44, gy - 50, '+' + ev.n, C.green); burst(44, gy - 30, C.green, 16); sfx('heal'); return .6;
@@ -357,7 +381,7 @@ function begin(ev) {
 const DIE = .9;
 function updateBattle(dt) {
   if (!V || dialog) return;
-  V.t -= dt; for (const k of ['shake', 'flash', 'hflash', 'lunge', 'flare', 'pip']) V[k] = Math.max(0, (V[k] || 0) - dt); if (V.heroT > 0 && V.heroT < 9) { V.heroT -= dt; if (V.heroT <= 0) V.hero = 'idle'; }
+  V.t -= dt; for (const k of ['shake', 'flash', 'hflash', 'lunge', 'flare', 'pip', 'pal']) V[k] = Math.max(0, (V[k] || 0) - dt); if (V.heroT > 0 && V.heroT < 9) { V.heroT -= dt; if (V.heroT <= 0) V.hero = 'idle'; }
   if (V.shot) V.shot.t += dt;
   if (V.fx && (V.fx.t += dt) > .34) V.fx = null;
   if (V.die) { V.die = Math.max(.001, V.die - dt); if (Math.random() < .8) V.sparks.push({ x: mx() + (Math.random() - .5) * 90, y: gyOf() - Math.random() * 100, vx: (Math.random() - .5) * 20, vy: -70, t: .6, col: themeFx(MON[B.id].area), s: 2 }); }
@@ -381,6 +405,7 @@ function endBattle() {
     if (firstM) track('mastered', { beast: id, total: allMastered() });
     if (firstM) lines.push({ icon: 'seal', t: `${d.name} mastered! Bonus XP.`, col: C.green }); else if (!pg.done) lines.push({ icon: 'study', t: 'You won, but its secret is still unproven. Check your journal.', col: C.gold });
     if (CHARMS[id] && earned(S.pages, id) && !S.charmSeen?.[id]) { (S.charmSeen ||= {})[id] = 1; lines.push({ icon: 'seal', t: `Charm earned: ${CHARMS[id].n}. Wear it from camp.`, col: C.green }); track('charm_earned', { beast: id }); }
+    if (PALS[id] && pg.done && !S.pals[id] && !S.palSeen?.[id]) { (S.palSeen ||= {})[id] = 1; lines.push({ icon: 'book', t: `${d.name} seems to like you. Befriend it under Pals at camp.`, col: C.green }); }
     const bn = S.bounty; if (bn && bn.mon === id && RULES[bn.rule].ok({ turns: B.turns, lost: B.lost, max: B.p.max, used: B.used })) { S.gold += bn.gold; S.xp += xp; S.bounties = (S.bounties || 0) + 1; track('bounty', { beast: id, rule: bn.rule }); S.bounty = newBounty(S.pages, id); lines.push({ icon: 'book', t: `Bounty claimed! +${bn.gold} gold`, col: C.gold }); } else if (bn && bn.mon === id) lines.push({ icon: 'book', t: `No bounty: beat it ${RULES[bn.rule].t}.`, col: C.dim });
     while (S.xp >= xpFor(S.lv)) { S.xp -= xpFor(S.lv); S.lv++; track('level_up', { level: S.lv }); const s = st(); S.hp = s.max; S.mp = s.mpMax; lines.push({ icon: 'edge', t: `Level ${S.lv}! Stronger, and fully healed.`, col: C.gold }); }
     if (d.boss && !S.bosses[a]) { S.bosses[a] = 1; track('area_cleared', { area: AREAS[a], level: S.lv }); S.open = Math.max(S.open, Math.min(4, a + 1)); if (a === 0) { S.tools.push('frost'); lines.push({ icon: 'frost', t: 'You learn FROST magic!', col: C.blue }); } if (a === 1) { S.tools.push('spark'); lines.push({ icon: 'spark', t: 'You learn SPARK magic!', col: C.gold }); } if (a === 2) { S.up.vial++; S.mp++; lines.push({ icon: 'vial', t: 'Blood-red vial: +1 max mana', col: C.blue }); } if (a === 3) { S.up.edge++; lines.push({ icon: 'edge', t: 'Mirror steel: you hit harder', col: C.txt }); } if (a < 4) lines.push({ icon: 'book', t: `The way to ${AREAS[a + 1]} is open.` }); }
@@ -408,6 +433,10 @@ function drawBattle() {
       const k = 1 - V.die / DIE; for (let r = 0; r < 132; r += 2) { const q = clamp(k * 2.1 - r / 132 + (hash(r, 5) - .5) * .25, 0, 1); if (q < 1) { ctx.globalAlpha = 1 - q; ctx.drawImage(img, 0, r, 144, 2, Math.round(x + (hash(r, 9) - .5) * q * 46), gy - 122 + r - q * 12 | 0, 144, 2); } } ctx.globalAlpha = 1;
     } else ctx.drawImage(img, Math.round(x), gy - 124 + 2); }
   const hx = -slide + (V.hero === 'slash' || V.hero === 'smash' ? 40 : V.hero === 'dodge' ? -4 : V.hero === 'hurt' ? -5 : 0), hy = gy + 16; ctx.fillStyle = 'rgba(14,6,22,.42)'; ctx.fillRect(hx + 18 | 0, hy - 3, 42, 5);
+  if (S.pal) { // your pal stands by, hops when you win, and leaps at the beast when called
+    const k = V.pal ? Math.sin((1 - V.pal / .6) * PI) : 0, won = V.result && B.over === 'won', px0 = hx * (k ? 0 : 1) + 44 - slide + k * (W - 170), py0 = hy + 6 - 43 - k * 46 - (won ? Math.abs(Math.sin(time * 9)) * 8 : 0);
+    ctx.fillStyle = 'rgba(14,6,22,.42)'; ctx.fillRect(px0 + 12 | 0, hy + 3, 26, 4); ctx.save(); ctx.translate(Math.round(px0) + 50, Math.round(py0)); ctx.scale(-1, 1); ctx.drawImage(monster(S.pal, 'idle', f, MON[S.pal].init || {}, 's'), 0, 0); ctx.restore();
+  }
   if (!(V.hflash && (V.hflash * 30 | 0) % 2)) ctx.drawImage(heroSpr(V.hero, f, V.stoned), Math.round(hx), hy - 74);
   if (V.shot) { const t = Math.min(1, V.shot.t / .26), k = V.shot.k, X = 66 + (mx() - 66) * t, Y = hy - 46 + (gy - 60 - hy + 46) * t - Math.sin(t * PI) * 10; if (k === 'bow') { ctx.fillStyle = '#f0e0b0'; ctx.fillRect(X - 14 | 0, Y | 0, 14, 2); ctx.fillStyle = '#c8d8e8'; ctx.fillRect(X | 0, Y - 1 | 0, 4, 4); } else if (k === 'spark') { let yy = Y; for (let i = 0; i < X - 66; i += 4) { const n = hy - 46 + (gy - 60 - hy + 46) * (i / (mx() - 66)) + (Math.random() - .5) * 14; ctx.fillStyle = i & 4 ? '#ffffff' : '#fff06a'; ctx.fillRect(66 + i, Math.min(yy, n) | 0, 3, Math.abs(yy - n) + 2 | 0); yy = n; } } else ctx.drawImage(icons[k], X - 12 | 0, Y - 12 | 0); if (Math.random() < .7) V.sparks.push({ x: X, y: Y, vx: -20, vy: -10, t: .3, col: COLS[k], s: 2 }); }
   if (V.fx) { const z = Math.round(80 * V.fx.z); ctx.drawImage(memo(props, 'hit' + V.fx.k + (V.fx.t / .085 | 0), () => hitCanvas(V.fx.k, Math.min(3, V.fx.t / .085 | 0))), Math.round(mx() - z / 2), Math.round(gy - 58 - z / 2), z, z); }
@@ -437,7 +466,7 @@ function drawBattle() {
 }
 /** Three gems above the panel. When all are lit they become the button that spends them. */
 function drawInstinct(top) {
-  if (V.ready && B.can('instinct')) { const k = .5 + .5 * Math.sin(time * 7); button(4, top - 27, 92, 25, 'INSTINCT!', () => doAct('instinct'), { gold: 1, col: k > .4 ? '#fff4b0' : C.gold }); if (Math.random() < .25) V.sparks.push({ x: 6 + Math.random() * 88, y: top - 24, vx: 0, vy: -50, t: .5, col: C.gold, s: 1 }); return; }
+  if (V.ready && B.can('instinct')) { const k = .5 + .5 * Math.sin(time * 7); button(4, top - 27, 92, 25, S.pal ? `Call ${PALS[S.pal].n}!` : 'INSTINCT!', () => doAct('instinct'), { gold: 1, col: k > .4 ? '#fff4b0' : C.gold }); if (Math.random() < .25) V.sparks.push({ x: 6 + Math.random() * 88, y: top - 24, vx: 0, vy: -50, t: .5, col: C.gold, s: 1 }); return; }
   for (let i = 0; i < INSTINCT; i++) { const on = i < V.ins, z = on && i === V.ins - 1 && V.pip > 0 ? 2 : 0, x = 10 + i * 12, y = top - 9; for (const [r, col] of [[5 + z, C.ink], [4 + z, on ? C.gold : '#3a2e4c'], [1, on ? '#fff4b0' : '#3a2e4c']]) { ctx.fillStyle = col; for (let q = -r; q <= r; q++) { const w = r - Math.abs(q); ctx.fillRect(x - w, y + q, w * 2 + 1, 1); } } }
 }
 function flee() {
@@ -482,19 +511,19 @@ function frame(now) {
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0);
   music(document.hidden ? null : V && !V.result && (scene === 'battle' || J?.lock && scene === 'journal') ? { area: MON[B.id].area, fight: MON[B.id].boss ? 2 : 1 } : { area: scene === 'title' ? 4 : scene === 'ending' ? 0 : S.area, fight: 0 });
   if (scene === 'map') updateMap(dt); if (scene === 'battle') updateBattle(dt);
-  ui = []; ({ title: drawTitle, map: drawMap, camp: drawCamp, charms: drawCharms, feats: drawFeats, journal: drawJournal, battle: drawBattle, ending: drawEnding })[scene](); drawBanner(dt); drawToast(dt); drawFade(dt); if (dialog) drawDialog();
+  ui = []; ({ title: drawTitle, map: drawMap, camp: drawCamp, charms: drawCharms, pals: drawPals, feats: drawFeats, journal: drawJournal, battle: drawBattle, ending: drawEnding })[scene](); drawBanner(dt); drawToast(dt); drawFade(dt); if (dialog) drawDialog();
   requestAnimationFrame(frame);
 }
 const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
 const hit = p => { for (let i = ui.length - 1; i >= 0; i--) { const u = ui[i]; if (p.x >= u.x && p.x < u.x + u.w && p.y >= u.y && p.y < u.y + u.h) return u; } };
-cv.addEventListener('pointerdown', e => { wake(); cv.setPointerCapture?.(e.pointerId); const p = at(e), u = hit(p); press = { ...p, u, t0: time, map: scene === 'map' && !dialog && u && !u.fn }; if (press.map) { const c = cam(); sfx('tap'); walkTo(Math.floor((p.x + c.x) / T), Math.floor((p.y + c.y) / T)); } });
+cv.addEventListener('pointerdown', e => { wake(); cv.setPointerCapture?.(e.pointerId); const p = at(e), u = hit(p); press = { ...p, u, t0: time, map: scene === 'map' && !dialog && u && !u.fn }; if (press.map) { const c = cam(), q = palAt(); if (q && Math.abs((p.x + c.x) / T - q.x - .5) < .6 && Math.abs((p.y + c.y) / T - q.y) < .9 && Math.hypot(q.x - me.x, q.y - me.y) > .4) { press.map = false; pet(); return; } sfx('tap'); walkTo(Math.floor((p.x + c.x) / T), Math.floor((p.y + c.y) / T)); } });
 cv.addEventListener('pointermove', e => { if (press) Object.assign(press, at(e)); });
 cv.addEventListener('pointerup', e => { if (!press) return; const p = at(e), a = press.u, u = hit(p); press = null; if (u && u.fn && a && a.x === u.x && a.y === u.y) u.fn(); });
 cv.addEventListener('pointercancel', () => { press = null; });
 addEventListener('keydown', e => {
   wake(); keys[e.key] = 1; if (e.repeat) return;
   if (dialog) { if (e.key === 'Enter' || e.key === ' ') { const b = dialog.btns[0]; if (dialog.title.startsWith('Choose')) return; dialog = null; b[1] && b[1](); e.preventDefault(); } return; }
-  if (scene === 'battle') { const i = '1234567890'.indexOf(e.key); if (i >= 0) doAct(['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'][i]); if (e.key === 'i') doAct('instinct'); if (e.key === ' ' || e.key === 'Enter') V.t = 0; } else if (e.key === 'j' && scene === 'map') openJournal(); else if (e.key === 'Escape' && ['journal', 'camp', 'charms', 'feats'].includes(scene)) scene = scene === 'camp' || scene === 'feats' ? 'map' : scene === 'charms' ? 'camp' : J.back;
+  if (scene === 'battle') { const i = '1234567890'.indexOf(e.key); if (i >= 0) doAct(['blade', 'hammer', 'bow', 'fire', 'frost', 'spark', 'guard', 'dodge', 'study', 'potion'][i]); if (e.key === 'i') doAct('instinct'); if (e.key === ' ' || e.key === 'Enter') V.t = 0; } else if (e.key === 'j' && scene === 'map') openJournal(); else if (e.key === 'Escape' && ['journal', 'camp', 'charms', 'pals', 'feats'].includes(scene)) scene = scene === 'camp' || scene === 'feats' ? 'map' : scene === 'charms' || scene === 'pals' ? 'camp' : J.back;
 });
 addEventListener('keyup', e => { keys[e.key] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; press = null; });
