@@ -32,7 +32,7 @@ const chibiSpr = (d, f, flip) => memo(sprites, `chibi|${d}|${f}|${flip}`, () => 
 const prop = (n, v = 0) => memo(props, n + v, () => propCanvas(n, v));
 
 // ---------- saved state ----------
-const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, muted: false, won: false, started: false });
+const fresh = () => ({ lv: 1, xp: 0, hp: 71, mp: 4, gold: 20, potions: 3, up: { edge: 0, mail: 0, vial: 0 }, tools: ['blade', 'hammer', 'bow', 'fire'], area: 0, open: 0, pages: {}, chests: {}, killed: {}, bosses: {}, pos: null, tips: {}, read: {}, muted: false, won: false, started: false });
 let S = fresh();
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.lv) S = { ...fresh(), ...j }; } catch { /* no save, or storage blocked */ }
 setMuted(S.muted);
@@ -205,7 +205,8 @@ const mx = () => W - 150 + 66, gyOf = () => Math.round((H - 122) * .84);
 const num = (x, y, s, col, z = 2) => V.nums.push({ x, y, s: String(s), col, t: 0, z });
 const burst = (x, y, col, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2, v = 20 + Math.random() * 90; V.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, t: .3 + Math.random() * .5, col: Math.random() < .25 ? '#ffffff' : col, s: 1 + (Math.random() * 2.4 | 0) }); } };
 function snap(s) { Object.assign(V, { hp: s.hp, php: s.php, mp: s.mp, pose: s.pose, st: s.st }); }
-const read = s => .75 + s.length * .021;
+// Text you have read before flashes by; new text stays up long enough to read.
+const read = s => { const k = s.replace(/\d+/g, '#'); if (S.read[k]) return .5; S.read[k] = 1; return .75 + s.length * .021; };
 /** Start one battle event; returns how long to show it. */
 function begin(ev) {
   const X = mx(), gy = gyOf();
