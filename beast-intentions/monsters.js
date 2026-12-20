@@ -629,6 +629,7 @@ export const MON = {
       claw: { k: 'heavy', d: 1.9, tell: 'She lifts one great claw.', means: 'Claw slam. Dodge, and it sticks.' },
       breathR: { k: 'own', tell: 'Her chest glows ORANGE as she inhales.', means: 'Fire breath. Choke it with frost!' },
       breathB: { k: 'own', tell: 'Her chest glows BLUE as she inhales.', means: 'Ice breath. Choke it with fire!' },
+      breathX: { k: 'own', low: 1, tell: 'Fire AND ice swirl PURPLE in her chest!', means: 'Unstable breath. Set it off with spark!' },
       fly: { k: 'own', tell: 'She beats her wings and takes off.', means: 'Dive bomb. Shoot her down!' },
     },
     facts: [
@@ -638,13 +639,18 @@ export const MON = {
     ],
     hit(b, c) {
       const m = b.m.move;
-      if (b.m.hp < b.m.max / 2) b.m.st.low = 1;
-      if ((m === 'breathR' && c.t === 'frost') || (m === 'breathB' && c.t === 'fire')) { c.mult = 1.8; c.msg = 'She chokes! The breath backfires!'; b.expose(2.2, 2); b.learn('choke'); } else if (m === 'fly') { if (c.t === 'bow') { c.mult = 1.6; c.msg = 'The arrow tears her wing. She crashes!'; b.expose(2.2, 2); b.learn('wing'); } else if (c.melee) { c.mult = 0; c.msg = 'She is far above your reach.'; } } else c.msg = 'Scales like castle walls.';
+      if ((m === 'breathR' && c.t === 'frost') || (m === 'breathB' && c.t === 'fire') || (m === 'breathX' && c.t === 'spark')) { c.mult = 1.8; c.msg = m === 'breathX' ? 'The spark sets it off inside her! KABOOM!' : 'She chokes! The breath backfires!'; b.expose(2.2, 2); b.learn('choke'); } else if (m === 'fly') { if (c.t === 'bow') { c.mult = 1.6; c.msg = 'The arrow tears her wing. She crashes!'; b.expose(2.2, 2); b.learn('wing'); } else if (c.melee) { c.mult = 0; c.msg = 'She is far above your reach.'; } } else c.msg = 'Scales like castle walls.';
     },
     dodged(b, m) { if (m === 'claw') { b.expose(2, 1, 'Her claw sinks into the rock and sticks!'); b.learn('stuck'); } },
     run(b, m) {
       const g = b.act_ === 'guard', d = b.act_ === 'dodge';
-      if (m === 'fly') { b.say('She drops on you like a falling tower!'); b.hurt(b.m.atk * 2.2 * (d ? .4 : g ? .8 : 1)); } else { b.say(m === 'breathR' ? 'A river of fire!' : 'A storm of ice!'); b.hurt(b.m.atk * 2.3 * (g ? .5 : d ? .6 : 1)); }
+      if (m === 'fly') { b.say('She drops on you like a falling tower!'); b.hurt(b.m.atk * 2.2 * (d ? .4 : g ? .8 : 1)); } else { b.say({ breathR: 'A river of fire!', breathB: 'A storm of ice!', breathX: 'Fire and ice at once! The cave shakes!' }[m]); b.hurt(b.m.atk * (m === 'breathX' ? 2.7 : 2.3) * (g ? .5 : d ? .6 : 1)); }
+    },
+    end(b) { const s = b.m.st; if (!s.low && b.m.hp < b.m.max / 2) { s.low = 1; b.say('Vyrmaxia ROARS! Her scales crack and glow!'); b.wake(); } },
+    next(b, r) {
+      const s = b.m.st, ks = s.low ? ['breathX', 'breathX', 'breathR', 'breathB', 'fly', 'claw', 'tail'] : ['breathR', 'breathB', 'fly', 'claw', 'tail'], o = ks.filter(k => k !== b.m.move);
+      if (s.low === 1) { s.low = 2; return 'breathX'; }
+      return o[r * o.length | 0];
     },
   },
 };

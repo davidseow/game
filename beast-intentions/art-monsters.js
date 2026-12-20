@@ -659,7 +659,7 @@ export const ART = {
   },
 
   dragon(g, { pose, f, b, st }) {
-    const S = ramp('#a82c34'), U = ramp('#e0b060'), W = ramp('#6a2248'), T = tex.scales(6, .2), fly = pose === 'fly', down = pose === 'stun', red = pose === 'breathR', blue = pose === 'breathB', breath = red || blue, tail = pose === 'tail', claw = pose === 'claw';
+    const S = ramp('#a82c34'), U = ramp('#e0b060'), W = ramp('#6a2248'), T = tex.scales(6, .2), fly = pose === 'fly', down = pose === 'stun', red = pose === 'breathR', blue = pose === 'breathB', mixed = pose === 'breathX', breath = red || blue || mixed, tail = pose === 'tail', claw = pose === 'claw';
     const y = fly ? -14 + b * 3 : b, fl = fly ? [-16, 0, 16, 0][f] : down ? 18 : 0;
     const wing = (x, yy, s, M) => { g.p([[x, yy], [x + 10 * s, yy - 34 + fl], [x + 44 * s, yy - 46 + fl], [x + 50 * s, yy - 14 + fl * .6], [x + 38 * s, yy - 22 + fl * .6], [x + 34 * s, yy + 2 + fl * .4], [x + 22 * s, yy - 10 + fl * .4], [x + 14 * s, yy + 8]], M, { t: tex.fold(.8 * s, .4, .16), bev: 1 }); g.l([[x, yy, 4.6], [x + 10 * s, yy - 34 + fl, 3.4], [x + 44 * s, yy - 46 + fl, 1.4]], S).l([[x + 10 * s, yy - 34 + fl, 2], [x + 38 * s, yy - 22 + fl * .6, .8]], S).l([[x + 10 * s, yy - 34 + fl, 2], [x + 22 * s, yy - 10 + fl * .4, .8]], S).k(x + 10 * s, yy - 35 + fl, -1.7, 8, 2.4, CLAW); };
     wing(58, 50 + y, -.8, ramp('#4a1a3c'));
@@ -668,8 +668,8 @@ export const ART = {
     const ly = fly ? -2 : 0;
     g.l([[92, 82 + y, 13], [98, 94 + y + ly, 8], [90, 101 + y + ly, 6]], S, { t: T }); claws(g, 80, 102 + y + ly, PI * .9, 3, 6, CLAW, 4);
     g.e(74, 70 + y, 31, 24, S, { t: T }).l([[50, 60 + y, 12], [56, 80 + y, 14], [78, 88 + y, 9]], U, { t: tex.bands(4.6, .34, -.2) });
-    if (breath) g.glow(52, 64 + y, 20 + f, red ? '#ff7a20' : '#40c0ff', 1, 1);
-    if (st.heat === undefined && st.low) g.dots(70, 60, 60, 40, 8, f, ['#ff8a5a']);
+    if (breath) g.glow(52, 64 + y, 20 + f, red ? '#ff7a20' : mixed ? '#b040ff' : '#40c0ff', 1, 1);
+    if (st.low) for (let i = 0; i < 7; i++) { const x = 58 + (i * 19) % 42, q = 56 + (i * 13) % 30 + y; g.ln(x, q, x + 4, q + 5, '#ffb040').ln(x + 4, q + 5, x + 3, q + 9, '#ff6a20'); }
     g.l([[58, 82 + y, 9], [50, 94 + y + ly, 7], [46, 101 + y + ly, 6]], S, { t: T }); claws(g, 36, 102 + y + ly, PI * .9, 3, 6, CLAW, 4);
     wing(80, 48 + y, .82, W);
     const hx = down ? 22 : breath ? 34 : 26, hy = down ? 84 : (breath ? 14 : 24) + y * .7;
@@ -678,7 +678,7 @@ export const ART = {
     g.l(neck, S, { t: T }); if (!down) g.l([[48, 60 + y, 8], [50, 42 + y, 6], [40, 28 + y, 4.6]], U, { t: tex.bands(4, .34, 0) });
     const o = breath ? 8 : claw || fly ? 4 : 2;
     g.l([[hx + 6, hy + 8 + o * .3, 6], [hx - 18, hy + 9 + o, 3.2]], S, { t: T }).e(hx - 5, hy + 6 + o * .5, 14, o, MOUTH, { deco: 1 });
-    if (breath) g.glow(hx - 8, hy + 8, 13, red ? '#ffd040' : '#a0f0ff', 1.6, 1);
+    if (breath) g.glow(hx - 8, hy + 8, 13, red ? '#ffd040' : mixed ? '#f0a0ff' : '#a0f0ff', 1.6, 1);
     g.e(hx + 5, hy, 13, 11, S, { t: T }).l([[hx, hy + 1, 8.4], [hx - 20, hy + 3, 5.4]], S, { t: T }).teeth(hx - 24, hy + 7, hx, hy + 7, 6, 5.4).e(hx - 22, hy - 1, 3, 2.4, S).d(hx - 23, hy - 1, '#2a0a14', 2, 1);
     g.l([[hx + 10, hy - 7, 4], [hx + 22, hy - 14, 3], [hx + 34, hy - 13, .6]], BONE, { t: tex.bands(3, .25, 1) }).l([[hx + 6, hy - 9, 3.4], [hx + 14, hy - 20, 2.4], [hx + 25, hy - 24, .5]], BONE, { t: tex.bands(3, .25, 1) });
     g.k(hx + 13, hy + 5, .4, 12, 3.4, W).k(hx - 18, hy - 2, -1.5, 5, 2, BONE).l([[hx - 10, hy - 6, 2.4], [hx + 6, hy - 9, 3]], S);
