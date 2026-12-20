@@ -11,6 +11,19 @@ export const PALS = {
   volt: { n: 'Sparky', says: ['Bzzt!', 'Touch my shell. Go on.', 'I feel a storm. It is me.', 'Your hair looks great.'], t: 'A jolt, and full mana.', go(b) { b.strike(1.6, 'Sparky zaps it, then zaps you. Mana full!'); b.p.mp = b.p.mpMax; b.cancel(1); } },
   grudge: { n: 'Mildred', says: ['I remember that tree.', 'He looked at you funny.', 'I am fine. FINE.', 'I keep a list. You are not on it.'], t: 'Hits back for all your pain.', go(b) { b.strike(Math.max(1.6, b.lost * 1.3 / b.p.pow), 'Mildred remembers every single hit.'); b.cancel(1); } },
 };
+/** Out walking, a pal finds things. find(S, area, stats) changes the save and returns [what it says, icon]. */
+export const FORAGE = 55; // tiles walked between finds, roughly
+export const FINDS = {
+  gloop: S => { S.potions++; return ['A potion. Still warm.', 'potion']; },
+  burrow: (S, a) => { const g = 10 + a * 12; S.gold += g; return [`${g} gold, dug up!`, 'coin']; },
+  mudling: (S, a, s) => { S.hp = Math.min(s.max, S.hp + Math.round(s.max * .3)); return ['A mud bath: +30% health', 'potion']; },
+  crab: S => { S.instinct = Math.min(3, (S.instinct || 0) + 1); return ['A lucky stone: +1 gem', 'seal']; },
+  gargoyle: (S, a, s, clue) => clue ? [`A clue about ${clue}`, 'study'] : ['Just a pigeon. Sorry.', 'study'],
+  snatchkin: (S, a) => { const g = 18 + a * 16; S.gold += g; return [`${g} gold. Do not ask.`, 'coin']; },
+  volt: (S, a, s) => { S.mp = s.mpMax; return ['A jolt: mana full!', 'vial']; },
+  grudge: (S, a) => { (S.larder ||= [0, 0, 0, 0, 0])[a]++; return ['A fish for your pot.', 'pot']; },
+  copycat: S => { S.potions++; return ['A potion, like Pudding.', 'potion']; },
+};
 /** What a beast wants before it will follow you. */
 export const treat = area => 50 + area * 60;
 /** Wins together grow the bond. Each heart makes the pal hit harder. */

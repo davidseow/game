@@ -13,7 +13,7 @@ import { GRADES, GRADE_COL, grade, gradeTip } from './grades.js';
 import { VISITORS, EVERY, nextVisitor, quiz, bagPrice, openBag } from './visitors.js';
 import { newRival } from './rival.js';
 import { TRAITS, randomTrait } from './traits.js';
-import { PALS, BONDS, heartsOf, treat } from './pals.js';
+import { PALS, BONDS, heartsOf, treat, FORAGE, FINDS } from './pals.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
 import { FISH, fishCanvas, fishIcon, fishSpots, cast, step as fishStep, price } from './fishing.js';
 import { pack, unpack, askCode } from './backup.js';
@@ -232,6 +232,12 @@ const chat = () => { const L = PALS[S.pal].says; let s; do s = L[Math.random() *
 const heart = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x - 2, y, 2, 2); ctx.fillRect(x + 1, y, 2, 2); ctx.fillRect(x - 2, y + 1, 5, 2); ctx.fillRect(x - 1, y + 3, 3, 1); ctx.fillRect(x, y + 4, 1, 1); };
 const palAt = () => S.pal && trail.length ? trail[0] : null;
 function follow() { const e = trail[trail.length - 1]; if (!S.pal) return; if (!e || Math.hypot(e.x - me.x, e.y - me.y) > 3) trail = [{ x: me.x, y: me.y }]; else if (Math.hypot(e.x - me.x, e.y - me.y) > .1) { trail.push({ x: me.x, y: me.y }); if (trail.length > 9) trail.shift(); } }
+/** The pal at your heels turns something up. */
+function forage() {
+  S.walked = -Math.random() * 25; const a = S.area, id = areaMons(a, 1).find(i => !page(i).facts[MON[i].facts[0][0]]); if (S.pal === 'gargoyle' && id) page(id).facts[MON[id].facts[0][0]] = 1;
+  const [t, icon] = FINDS[S.pal](S, a, st(), S.pal === 'gargoyle' && id && MON[id].name); bubble = { s: 'Look!', t: 1.6 }; sfx('chest'); const p = palAt(); if (p) puff(p.x, p.y - .5, C.gold, 16);
+  toast = { card: { n: PALS[S.pal].n + ' found something', t, icon }, t: 3.6 }; track('forage', { beast: S.pal }); save();
+}
 function pet() { const p = palAt(); petT = .8; sfx('purr'); chat(); for (let i = 0; i < 6; i++) parts.push({ x: p.x * T + 12 + (Math.random() - .5) * 20, y: p.y * T - 12 - Math.random() * 8, vx: (Math.random() - .5) * 30, vy: -50 - Math.random() * 40, t: .7 + Math.random() * .3, col: '#ff6a8a', heart: 1 }); }
 function updateMap(dt) {
   follow(); petT = Math.max(0, petT - dt); if (bubble && (bubble.t -= dt) < 0) bubble = null; if (palAt() && !dialog && (chatT -= dt) < 0) chat();
@@ -244,6 +250,7 @@ function updateMap(dt) {
       const [x, y] = me.path[0], e = entAt(x, y);
       if (e) { face(x - me.x, y - me.y); touch(e); return; }
       const dx = x - me.x, dy = y - me.y, d = Math.hypot(dx, dy), v = 5.6 * dt; face(dx, dy); const w0 = me.walk; me.walk += dt * 9; if ((w0 / 2 | 0) !== (me.walk / 2 | 0)) sfx('step');
+      if (S.pal && FINDS[S.pal] && (S.walked = (S.walked || 0) + Math.min(d, v)) > FORAGE) forage();
       if (d <= v) { me.x = x; me.y = y; me.path.shift(); if (me.goal && (me.goal.type === 'mon' || me.goal.kind === 'beetle') && !me.goal.gone) walkTo(Math.round(me.goal.x), Math.round(me.goal.y)); } else { me.x += dx / d * v; me.y += dy / d * v; }
     } else { me.walk = 0; const g = me.goal; if (g?.type === 'fish' && !g.gone && Math.hypot(g.x - me.x, g.y - me.y) < 1.6) { face(g.x - me.x, g.y - me.y); touch(g); return; } }
     if ((S.wins || 0) >= EVERY && !toast && banner <= 0 && !map.ents.some(e => e.type === 'visitor' && !e.gone)) callVisitor();
