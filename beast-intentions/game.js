@@ -11,6 +11,7 @@ import { track } from './analytics.js';
 import { FEATS, nextFeat } from './feats.js';
 import { GRADES, GRADE_COL, grade, gradeTip } from './grades.js';
 import { VISITORS, EVERY, nextVisitor, quiz, bagPrice, openBag } from './visitors.js';
+import { newRival } from './rival.js';
 import { TRAITS, randomTrait } from './traits.js';
 import { PALS, BONDS, heartsOf, treat } from './pals.js';
 import { CHARMS, CHARM_KILLS, earned } from './charms.js';
@@ -409,8 +410,11 @@ function startBattle(id, ent) {
   if (MON[id].boss) { V.card = 2.2; V.shake = .5; sfx('roar'); }
   scene = 'battle'; sfx('start'); track('fight_start', { beast: id, first_meeting: first ? 'yes' : 'no', level: S.lv }); save();
   if (!S.tips.fight) { S.tips.fight = 1; ask('How to hunt', [{ icon: 'study', t: 'Every beast shows what it will do next. Read its pose and the text.' }, { icon: 'guard', t: 'Guard against quick moves. It also restores mana.' }, { icon: 'dodge', t: 'Dodge slow, heavy moves, then strike back.' }, { icon: 'seal', t: 'Each beast has a secret weakness. Experiment, or Study it for clues.' }], [['Got it']]); } else if (gold) { const R = TRAITS[ent.trait]; V.msg = `A gilded beast, worth triple gold!${R ? ` ${R.n}: ${R.t}` : ''}`; V.col = C.gold; } else if (first) { V.msg = MON[id].look; V.col = C.dim; }
+  if (isRival()) { V.msg = `${rivalName(id)} again! ${S.rival.gold} gold for your revenge.`; V.col = C.red; }
   if (S.bounty?.mon === id && !V.msg && ent.type !== 'arena' && ent.type !== 'daily') { V.msg = `Bounty: win ${RULES[S.bounty.rule].t}.`; V.col = C.gold; }
 }
+const isRival = () => S.rival?.id === B.id && ['mon', 'gate'].includes(V.ent.type);
+const rivalName = id => `${MON[id].name} ${S.rival.title}`;
 // One event per finished fight: which beast, how it went, and whether its secret was known.
 const trackFight = result => track('fight_end', { beast: B.id, result, kind: ['arena', 'daily'].includes(V.ent.type) ? V.ent.type : V.ent.gold ? 'gilded' : B.def.boss ? 'boss' : 'wild', rounds: B.turns, hp_left: Math.round(100 * B.p.hp / B.p.max), secret: page(B.id).facts[B.def.facts[0][0]] === 2 ? 'proven' : 'unknown', level: S.lv });
 const COLS = { instinct: '#ffd85a', blade: '#e8f4ff', hammer: '#e0c090', bow: '#f0e0b0', fire: '#ff8a2c', frost: '#9ae0ff', spark: '#fff06a', poison: '#a8e04a' };
@@ -475,6 +479,7 @@ function endBattle() {
     const pg = page(id), firstM = pg.done && !pg.paid, dark = nightmare(V.ent), pay = dark ? 4 : a, base = Math.round(11 * Math.pow([1, 3.4, 6, 8.6, 11.4][pay], 1.35)), over = Math.max(0, S.lv - (dark ? 99 : [3, 6, 8, 11, 14][a])), xp = Math.round(base * Math.pow(.45, over) * (d.boss ? 3 : 1) * (firstM ? 1.8 : 1) * (V.ent.gold ? 2 : 1) * (dark ? 1.3 : 1) * (moon() ? MOON_XP : 1)), gold = Math.round((dark ? 1.5 : 1) * (V.ent.gold ? 3 : 1) * (9 + pay * 7) * (d.rich || 1) * (d.boss ? S.bosses[a] ? 2 : 5 : 1) * (S.charm === 'mimic' ? 1.5 : 1)); if (firstM) pg.paid = 1; // past an area's level, its beasts teach less, so later areas keep their bite
     S.xp += xp; S.gold += gold; S.mp = Math.min(st().mpMax, S.mp + 2); lines.unshift({ icon: 'coin', t: `+${gold} gold   +${xp} XP` }); if (over > 1 && !firstM && a < S.open) lines.push({ icon: 'study', t: 'These beasts have little left to teach you. Try a new land.', col: C.dim });
     const run = { lost: B.lost, max: B.p.max, turns: B.turns, boss: d.boss }, gr = grade(run), best = gr > (pg.best ?? -1), sPay = gr === 3 && !pg.sPaid ? 25 + a * 20 : 0; if (best) pg.best = gr; if (sPay) { pg.sPaid = 1; S.gold += sPay; track('grade_s', { beast: id }); }
+    if (isRival()) { S.gold += S.rival.gold; lines.push({ icon: 'blade', t: `Revenge on ${rivalName(id)}! +${S.rival.gold} gold`, col: '#ff8a8a' }); track('revenge', { beast: id, losses: S.rival.n }); S.rival = null; }
     if (sPay) lines.push({ icon: 'coin', t: `First S on this beast: +${sPay} gold!`, col: C.gold }); else if (gr < 3 && pg.best < 3 && pg.done) lines.push({ t: gradeTip(run), col: C.dim });
     if (firstM) track('mastered', { beast: id, total: allMastered() });
     if (firstM) lines.push({ icon: 'seal', t: `${d.name} mastered! Bonus XP.`, col: C.green }); else if (!pg.done) lines.push({ icon: 'study', t: 'You won, but its secret is still unproven. Check your journal.', col: C.gold });
@@ -490,7 +495,7 @@ function endBattle() {
     const g = Math.round(S.gold * .25), s = st(); S.gold -= g; S.hp = s.max; S.mp = s.mpMax; sfx('lose'); V.result = 1; const go = () => { me.x = CAMP[0]; me.y = CAMP[1]; me.path = []; scene = 'map'; save(); };
     // Losing always teaches something: the next clue you have not seen.
     const pg = page(id), hint = d.facts.find(q => !pg.facts[q[0]]); if (hint) pg.facts[hint[0]] = 1;
-    ask('You were beaten', [`You wake up at camp, ${g} gold lighter.`, hint ? { icon: 'study', t: `Nursing your bruises, you wonder: "${hint[1]}"`, col: C.gold } : { t: 'But you keep everything you learned.', col: C.green }], [['Try again', () => { go(); track('retry', { beast: id, level: S.lv }); startBattle(id, V.ent); }, { gold: 1 }], ['Back to camp', go], ['Read its page', () => { go(); openJournal(id); }]]);
+    S.rival = newRival(S.rival, id, a); ask('You were beaten', [`You wake up at camp, ${g} gold lighter.`, { icon: 'blade', t: `They call it ${rivalName(id)} now. Beat it for ${S.rival.gold} gold.`, col: '#ff8a8a' }, hint ? { icon: 'study', t: `Nursing your bruises, you wonder: "${hint[1]}"`, col: C.gold } : { t: 'But you keep everything you learned.', col: C.green }], [['Try again', () => { go(); track('retry', { beast: id, level: S.lv }); startBattle(id, V.ent); }, { gold: 1 }], ['Back to camp', go], ['Read its page', () => { go(); openJournal(id); }]]);
   } else { V.result = 1; if (B.over === 'fled') { if (V.ent.type === 'mon') { S.killed[a + '.' + V.ent.id] = 1; V.ent.gone = 1; } ask('It got away', ['Along with whatever it took. Next time, do not let it run.'], [['Continue', () => { scene = 'map'; save(); }]]); } }
   save();
 }
@@ -523,7 +528,7 @@ function drawBattle() {
   // boss entrance: a name card sweeps across the middle
   if (V.card > 0) { const t = 2.2 - V.card, k = clamp(Math.min(t * 4, V.card * 4), 0, 1), y = sh * .3 | 0, hh = Math.round(23 * k), dx = (1 - clamp(t * 3, 0, 1)) * W; ctx.fillStyle = 'rgba(20,6,16,.86)'; ctx.fillRect(0, y - hh, W, hh * 2); ctx.fillStyle = C.red; ctx.fillRect(0, y - hh, W, 2); ctx.fillRect(0, y + hh - 2, W, 2); if (k > .9) { text(ctx, d.name, W / 2 + dx, y - 14, C.gold, { align: 'c', z: textWidth(d.name, 2) < W - 8 ? 2 : 1 }); text(ctx, `Ruler of ${AREAS[a]}`, W / 2 - dx, y + 8, C.txt, { align: 'c' }); } }
   // monster plate
-  box(2, 2, W - 60, 24); text(ctx, (V.ent.gold ? 'Gilded ' : '') + d.name, 8, 6, V.ent.gold ? C.gold : C.txt); bar(8, 17, W - 74, 4, V.hp / B.m.max, V.hp / B.m.max < .3 ? C.red : C.green, '#2a1a2c'); if (page(B.id).done && !V.ent.gold) text(ctx, 'mastered', W - 66, 6, C.green, { align: 'r' });
+  box(2, 2, W - 60, 24); text(ctx, isRival() && textWidth(rivalName(B.id)) < W - 76 ? rivalName(B.id) : (V.ent.gold ? 'Gilded ' : '') + d.name, 8, 6, isRival() ? '#ff8a8a' : V.ent.gold ? C.gold : C.txt); bar(8, 17, W - 74, 4, V.hp / B.m.max, V.hp / B.m.max < .3 ? C.red : C.green, '#2a1a2c'); if (page(B.id).done && !V.ent.gold && !isRival()) text(ctx, 'mastered', W - 66, 6, C.green, { align: 'r' });
   if (TRAITS[V.ent.trait]) { const R = TRAITS[V.ent.trait], w = textWidth(R.n) + 10; box(2, 27, w, 13, C.panel, R.col); text(ctx, R.n, 7, 30, R.col); hot(2, 27, w + 10, 18, () => { if (V.ready) { V.msg = `${R.n}: ${R.t}`; V.col = R.col; } }); }
   button(W - 56, 2, 26, 26, '', () => { if (V.ready) openJournal(B.id, 1); }, { icon: 'book' }); button(W - 29, 2, 27, 26, 'Run', () => { if (!V.ready) return; if (V.ent.type === 'arena') { ask('No running here', ['The arena gates are shut until the fight is over.']); return; } if (V.ent.type === 'daily') { ask('Leave the hunt?', ['You can try again any time today.'], [['Leave', () => { trackFight('ran'); Object.assign(S, dailyKit); dailyLeave(); }], ['Stay and fight']]); return; } ask('Run away?', ['It will get one free hit in.'], [['Run', flee], ['Stay and fight']]); }, {});
   // message panel
