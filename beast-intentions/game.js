@@ -242,7 +242,7 @@ function drawCharms() {
 
 // ---------- journal ----------
 let J = null;
-function openJournal(id, inBattle) { J = { tab: id ? MON[id].area : S.area, id: id || null, sub: 0, back: scene, lock: inBattle }; scene = 'journal'; }
+function openJournal(id, inBattle) { J = { tab: id ? MON[id].area : S.area, id: id || null, sub: 0, back: scene === 'journal' ? J.back : scene, lock: inBattle }; scene = 'journal'; }
 const secretState = id => S.pages[id]?.facts[MON[id].facts[0][0]] || 0;
 function drawJournal() {
   ctx.fillStyle = C.ink; ctx.fillRect(0, 0, W, H); const f = (time * 5 | 0) % 4;
