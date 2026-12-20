@@ -88,7 +88,7 @@ function drawDialog() {
     if (t > .25) { if (!d.hit && k === 1) { d.hit = 1; sfx('stamp'); if (S.buzz !== false && d.stamp === 3) navigator.vibrate?.(40); } ctx.globalAlpha = .35 + .65 * k; for (const [a, b] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2], [-2, 2]]) text(ctx, g, sx + a, sy - z * 3.5 + b, C.ink, { align: 'c', z, sh: null }); text(ctx, g, sx, sy - z * 3.5, GRADE_COL[d.stamp], { align: 'c', z, sh: null }); ctx.globalAlpha = 1;
       if (d.stamp === 3 && k === 1) for (let i = 0; i < 7; i++) { const a = time * 1.4 + i * .9, r = 17 + Math.sin(time * 5 + i * 2) * 4; ctx.fillStyle = i % 2 ? '#fff4b0' : C.gold; ctx.fillRect(sx + Math.cos(a) * r | 0, sy + Math.sin(a) * r | 0, 2, 2); } }
   }
-  d.btns.forEach(([l, fn, o], i) => button(x + 12, yy + 2 + i * 28, w - 24, 24, l, () => { dialog = null; fn && fn(); }, o));
+  d.btns.forEach(([l, fn, o], i) => button(x + 12, yy + 2 + i * 28, w - 24, 24, l, () => { if (dialog !== d) return; dialog = null; fn && fn(); }, o));
 }
 
 // ---------- full moon ----------
