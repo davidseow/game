@@ -210,28 +210,33 @@ const MAKE = {
   ride: { secs: .9, hi: 8, make(d, sr) { cymbal(d, sr, .09); } }, // four takes, numbered 0, 3, 6 and 9, so no two hits in a row sound the same
   clap: { secs: .3, make(d, sr) { for (const at of [0, .011, .021]) puff(d, sr, 800, 2600, .7, .004, at); puff(d, sr, 800, 2600, .9, .035, .03); } },
 };
+const RATE = 44100, takes = {}, todo = []; // the recordings, and what is still to be recorded
+for (const [name, m] of Object.entries(MAKE)) for (let n = m.lo || 0; n <= (m.hi || 0) + 1; n += 3) todo.push([name, n]);
+/** Record a few instruments each time it is called, so the game never stalls. True once they are all done. Needs no sound permission, so it can start before the first tap. */
+export function rehearse() {
+  for (const end = performance.now() + 12; todo.length && performance.now() < end;) {
+    const [name, n] = todo.shift(), m = MAKE[name], b = new AudioBuffer({ length: Math.floor(m.secs * RATE), sampleRate: RATE }), d = b.getChannelData(0); m.make(d, RATE, hz(n));
+    let top = 0; for (const x of d) top = Math.max(top, Math.abs(x)); const fade = Math.floor(RATE * .02);
+    for (let i = 0; i < d.length; i++) d[i] *= Math.min(1, (d.length - i) / fade) / top; // same peak for all, and no click at the end
+    (takes[name] ||= []).push([n, b]);
+  }
+  return !todo.length;
+}
 let kit;
-/** Build a little of the band each time it is called, so the game never stalls. Gives the kit once everyone is ready. */
+/** Set up the room and the mixing desk. Gives them once everyone is ready. */
 export function tuneUp(ctx, out) {
   if (kit?.ctx !== ctx) {
     const mix = ctx.createDynamicsCompressor(), room = ctx.createConvolver(), send = ctx.createGain(), level = ctx.createGain(), sr = ctx.sampleRate, ir = ctx.createBuffer(2, Math.floor(sr * 1.1), sr);
     for (const side of [0, 1]) puff(ir.getChannelData(side), sr, 250, 4200, 1, .13, .012 + side * .004);
     mix.threshold.value = -14; mix.ratio.value = 3; mix.attack.value = .008; mix.release.value = .18;
     room.buffer = ir; level.gain.value = .7; send.connect(room).connect(mix).connect(level).connect(out);
-    kit = { ctx, mix, send, bufs: {}, todo: [] };
-    for (const [name, m] of Object.entries(MAKE)) for (let n = m.lo || 0; n <= (m.hi || 0) + 1; n += 3) kit.todo.push([name, n]);
+    kit = { ctx, mix, send };
   }
-  for (const end = performance.now() + 12; kit.todo.length && performance.now() < end;) {
-    const [name, n] = kit.todo.shift(), m = MAKE[name], sr = ctx.sampleRate, b = ctx.createBuffer(1, Math.floor(m.secs * sr), sr), d = b.getChannelData(0); m.make(d, sr, hz(n));
-    let top = 0; for (const x of d) top = Math.max(top, Math.abs(x)); const fade = Math.floor(sr * .02);
-    for (let i = 0; i < d.length; i++) d[i] *= Math.min(1, (d.length - i) / fade) / top; // same peak for all, and no click at the end
-    (kit.bufs[name] ||= []).push([n, b]);
-  }
-  return kit.todo.length ? null : kit;
+  return rehearse() ? kit : null;
 }
 /** Play one note. len: seconds held. pan: -1 left to 1 right. wet: how much room. */
 function hit(ctx, name, midi, t, len, vol, pan, wet) {
-  const [base, buf] = kit.bufs[name].reduce((a, b) => Math.abs(b[0] - midi) < Math.abs(a[0] - midi) ? b : a), s = ctx.createBufferSource(), v = ctx.createGain(), p = ctx.createStereoPanner(), w = ctx.createGain(), reed = name === 'reed';
+  const [base, buf] = takes[name].reduce((a, b) => Math.abs(b[0] - midi) < Math.abs(a[0] - midi) ? b : a), s = ctx.createBufferSource(), v = ctx.createGain(), p = ctx.createStereoPanner(), w = ctx.createGain(), reed = name === 'reed';
   t = Math.max(ctx.currentTime, t + Math.random() * .008); vol *= .9 + Math.random() * .2; len = Math.max(.04, len); // nobody live is perfectly on time
   s.buffer = buf; s.playbackRate.value = 2 ** ((midi - base) / 12); p.pan.value = pan; w.gain.value = wet;
   v.gain.setValueAtTime(reed ? 0 : vol, t); if (reed) v.gain.linearRampToValueAtTime(vol, t + .035);
@@ -277,7 +282,7 @@ export function play(id, ready) {
 }
 /** A win: ta-ta-ta TAAA, in the key of whatever is playing. at: seconds from now. */
 export function fanfare(ctx, at) {
-  if (!kit || kit.ctx !== ctx || kit.todo.length || !TUNES[playing]) return;
+  if (!kit || kit.ctx !== ctx || todo.length || !TUNES[playing]) return;
   const key = TUNES[playing].chords[0][0][0], five = [7, 11, 14].map(x => (key + x) % 12), home = [0, 4, 7].map(x => (key + x) % 12);
   for (const [when, chord, len] of [[0, five, .1], [.15, five, .1], [.3, five, .1], [.52, home, 1.3]]) {
     const go = (name, midi, vol, pan) => hit(ctx, name, midi, ctx.currentTime + at + when, len, vol, pan, .35), long = len > 1;
@@ -287,7 +292,7 @@ export function fanfare(ctx, at) {
 }
 /** A new line learned: a quick run up on piano and strings. False if the band isn't there to play it. */
 export function chime(ctx) {
-  if (!kit || kit.ctx !== ctx || kit.todo.length) return false;
+  if (!kit || kit.ctx !== ctx || todo.length) return false;
   const key = TUNES[playing] ? TUNES[playing].chords[0][0][0] : 0;
   [0, 4, 7, 12].forEach((x, n) => { for (const [name, vol] of [['piano', .5], ['pluck', .4]]) hit(ctx, name, above(67, key) + x, ctx.currentTime + n * .075, n < 3 ? .15 : .7, vol, n * .15 - .2, .4); });
   return true;

@@ -1,5 +1,5 @@
 // Every sound is made here with Web Audio: no files to download. Nothing plays until the first tap, as phones insist.
-import { play, hush, fanfare, chime, setMood, cymbal } from './music.js';
+import { play, hush, fanfare, chime, rehearse, setMood, cymbal } from './music.js';
 const FAST = new URLSearchParams(location.search).has('fast'), KEY = 'pun-is-mightier.sound';
 let ctx, out, band, mode = 0; // 0: everything, 1: no music, 2: silence
 try { mode = +localStorage.getItem(KEY) || 0; } catch { /* no storage: sound on */ }
@@ -8,6 +8,7 @@ addEventListener('pointerdown', () => {
   if (ctx.state !== 'running') ctx.resume();
 }, true);
 const levels = () => { if (out) { out.gain.value = mode === 2 ? 0 : .5; band.gain.value = mode ? 0 : .3; } };
+if (!mode && !FAST) { const warm = () => { if (!rehearse()) setTimeout(warm, 40); }; setTimeout(warm, 500); } // while the title screen is up
 /** Dip the band while somebody talks, so the jokes come first. It creeps back slowly, so it doesn't bob up between lines. */
 export const duck = on => { if (band && !mode) band.gain.setTargetAtTime(on ? .17 : .3, ctx.currentTime, on ? .06 : .5); };
 export const soundMode = () => ['everything', 'no music', 'off'][mode];
