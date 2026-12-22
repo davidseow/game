@@ -86,7 +86,7 @@ async function duel(id) {
   const foe = FOES[id], parried = new Set(G.parried[id]), before = G.book.jabs.size + G.book.backs.size, first = !G.beaten.includes(id);
   G.tries[id] = (G.tries[id] || 0) + 1; const began = performance.now();
   track('duel_start', { foe: id, area: AREAS[at].id, attempt: G.tries[id], rematch: first ? 'no' : 'yes' });
-  const won = await fight(id, foe, AREAS[at].id, G.book, parried, G.perks, skills());
+  const won = await fight(id, foe, AREAS[at].id, G.book, parried, G.perks, skills(), G.beaten.length === 0);
   if (won && first) G.beaten.push(id);
   G.parried[id] = [...parried]; save();
   track('duel_end', { foe: id, area: AREAS[at].id, attempt: G.tries[id], result: won ? 'won' : won === null ? 'ran' : 'lost', secs: Math.round((performance.now() - began) / 1000), learned: G.book.jabs.size + G.book.backs.size - before });

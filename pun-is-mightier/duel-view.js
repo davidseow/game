@@ -44,9 +44,9 @@ export async function note(text, ms = 1300) {
   const n = document.createElement('div'); n.className = 'note'; n.textContent = text; $('.stage').append(n); await wait(ms); n.remove();
 }
 /** Show buttons and wait for one. options: [{ text, small, value, main }]. secs: give up with undefined after this long. */
-export function choose(ask, options, secs) {
+export function choose(ask, options, secs, tip) {
   return new Promise(finish => {
-    let clock; const done = x => { clearTimeout(clock); finish(x); };
+    let fuse; const done = x => { fuse?.stop(); finish(x); };
     const box = $('.choices'); box.innerHTML = ''; box.scrollTop = 0;
     if (ask) { const h = document.createElement('p'); h.className = 'ask'; h.textContent = ask; box.append(h); }
     for (const o of options) {
@@ -54,17 +54,26 @@ export function choose(ask, options, secs) {
       if (o.small) { const s = document.createElement('small'); s.textContent = o.small; b.append(s); }
       b.onclick = () => { sfx.tick(); box.innerHTML = ''; done(o.value); }; box.append(b);
     }
-    if (secs) { box.prepend(fuse(secs)); clock = setTimeout(() => { box.innerHTML = ''; done(undefined); }, secs * 1000); }
+    if (tip) { const t = document.createElement('p'); t.className = 'tip'; t.textContent = tip; box.querySelector('.ask').after(t); }
+    if (secs) { fuse = burn(secs, () => { box.innerHTML = ''; done(undefined); }); box.prepend(fuse.el); }
   });
 }
-const fuse = secs => { const f = document.createElement('div'); f.className = 'fuse'; f.style.animationDuration = secs + 's'; return f; };
+/** A burning fuse. It stops while the app is in the background, so a phone call never costs you a puzzle. */
+function burn(secs, done) {
+  const el = document.createElement('div'); el.className = 'fuse'; let left = secs * 1000, last = performance.now();
+  const clock = setInterval(() => {
+    const now = performance.now(); if (!document.hidden) left -= Math.min(now - last, 300); last = now;
+    el.style.transform = `scaleX(${Math.max(0, left / secs / 1000)})`; if (left <= 0) { clearInterval(clock); done(); }
+  }, 100);
+  return { el, stop: () => clearInterval(clock) };
+}
 const SECS = 20;
 /** Tap two bits of word, in order. Gives the welded word, or undefined if time runs out. */
 function weld(ask, bits, secs) {
   return new Promise(finish => {
-    const box = $('.choices'); box.innerHTML = '<p class="ask"></p><p class="welded" aria-live="polite">_ + _</p><div class="chips"></div>'; box.prepend(fuse(secs));
+    const box = $('.choices'); box.innerHTML = '<p class="ask"></p><p class="welded" aria-live="polite">_ + _</p><div class="chips"></div>';
     box.querySelector('.ask').textContent = ask;
-    const got = [], end = x => { clearTimeout(clock); box.innerHTML = ''; finish(x); }, clock = setTimeout(() => end(undefined), secs * 1000);
+    const got = [], end = x => { fuse.stop(); box.innerHTML = ''; finish(x); }, fuse = burn(secs, () => end(undefined)); box.prepend(fuse.el);
     for (const { value } of bits) {
       const b = document.createElement('button'); b.className = 'chip'; b.textContent = value; box.querySelector('.chips').append(b);
       b.onclick = () => {
@@ -94,19 +103,19 @@ function hud(d) {
 
 const SHOWN = 4; // insults on the first page: enough to choose from without scrolling
 /** Your turn: a trick, an insult, null to let them talk, or 'run'. */
-async function pickAttack(d, book, parried) {
+async function pickAttack(d, book, parried, tip) {
   const left = d.shuffle(d.jabsLeft()), worth = j => parried.has(j) ? 2 : book.backs.has(j) ? 1 : 0; // ones that might teach you something go first
   left.sort((a, b) => worth(a) - worth(b));
   const jab = j => ({ value: j, text: LINES[j].jab, small: parried.has(j) ? `${d.foe.name} knows the answer to this` : book.backs.has(j) ? '' : "You don't know the answer to this yet" });
   const tricks = d.tricks().map(k => ({ value: { trick: k }, text: TRICKS[k].name, small: `Uses ${d.cost} ink. Double damage if you get it right`, trick: true }));
   const talk = { value: null, text: 'Let them talk', stay: true, small: 'They attack first. Costs you nothing' }, first = left.filter(j => !parried.has(j)).slice(0, SHOWN);
-  const pick = await choose('Your turn. Say something hurtful:', [...tricks, ...first.map(jab), { value: 'more', text: 'Something else...', small: first.length < left.length ? 'More insults, or run away' : 'Or run away' }, talk]);
+  const pick = await choose('Your turn. Say something hurtful:', [...tricks, ...first.map(jab), { value: 'more', text: 'Something else...', small: first.length < left.length ? 'More insults, or run away' : 'Or run away' }, talk], 0, tip);
   if (pick !== 'more') return pick;
   return choose('Dig deep:', [...left.filter(j => !first.includes(j)).map(jab), { value: 'run', text: 'Leg it!', small: 'Leave the duel. You keep every line you learned' }, talk]);
 }
 
 /** Fight to the end. parried: jabs this foe has answered before. Returns true if you win, null if you run away. */
-export async function fight(id, foe, area, book, parried, perks, skills) {
+export async function fight(id, foe, area, book, parried, perks, skills, tips) {
   const d = new Duel(foe, book, { perks, skills }), secs = SECS + (perks.slow ? 10 : 0); stage(id, area); hud(d);
   if (foe.boss) await bossCard(foe);
   await say('foe', foe.intro);
@@ -114,9 +123,11 @@ export async function fight(id, foe, area, book, parried, perks, skills) {
   // A comeback has landed: sometimes they have something to say about it.
   const sulk = async () => { if (!d.over && Math.random() < .4) await say('foe', d.pick(foe.ow)); };
   const ouch = r => r.blocked ? (sfx.boing(), note('Boing! It bounced off your bumbrella')) : land('you', false, r.line);
+  const tip = { you: 'Tip: throw an insult you have no answer to. If they do, their comeback is yours to keep.', foe: 'Tip: find the comeback that fits. Nothing fits? Say something daft. You will learn soon enough.' };
+  const once = side => { const t = tips && tip[side]; delete tip[side]; return t; };
   while (!d.over) {
     if (d.turn === 'you') {
-      const pick = await pickAttack(d, book, parried);
+      const pick = await pickAttack(d, book, parried, once('you'));
       if (pick === 'run') { await say('you', 'Look! A distraction!'); await legIt(); await say('foe', 'Where? ...Every single time.'); return null; }
       if (!pick) { d.pass(); continue; }
       if (pick.trick) {
@@ -131,7 +142,7 @@ export async function fight(id, foe, area, book, parried, perks, skills) {
       const a = d.attack();
       if (a.item) { await say('foe', a.item.ask); const r = d.trickDone(await solve(a, false, secs)); if (r.hit) { await land('foe', r.roll, a.kind); await sulk(); } else await ouch(r); continue; }
       await say('foe', a.text); if (a.isNew) { sfx.learn(); await note('New jab learned!'); }
-      const pick = await choose(a.text, a.replies.map((x, i) => ({ value: i, text: x.text })));
+      const pick = await choose(a.text, a.replies.map((x, i) => ({ value: i, text: x.text })), 0, once('foe'));
       await say('you', a.replies[pick].text);
       const r = d.reply(a.replies[pick].id); track('reply', { line: a.id, result: r.hit ? 'right' : book.backs.has(a.id) ? 'wrong' : 'not_learned' }); if (!r.hit) await say('foe', a.replies[pick].react || d.pick(WRONG)); if (r.hit) { await land('foe', r.roll, a.id); await sulk(); } else await ouch(r);
     }
