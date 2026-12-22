@@ -5,7 +5,7 @@ import { LINES, FLUBS, WRONG, HECKLES, DEREK } from './lines.js';
 import { puppet } from './puppets.js';
 import { scene, crowd } from './scenes.js';
 import { track } from './analytics.js';
-import { sfx } from './sound.js';
+import { sfx, music } from './sound.js';
 import { hit, knockout, dance, legIt, stroll } from './moves.js';
 
 const FAST = new URLSearchParams(location.search).has('fast'); // for testing: no waiting
@@ -128,7 +128,7 @@ async function pickAttack(d, book, parried, tip) {
 /** Fight to the end. parried: jabs this foe has answered before. special: { title, hp, ink, secs } for a duel with its own rules. Returns { result: 'won', 'lost' or 'ran', hp }. */
 export async function fight(id, foe, area, book, parried, perks, skills, tips, special) {
   const d = new Duel(foe, book, { perks, skills }), secs = (special?.secs || SECS) + (perks.slow ? 10 : 0); if (special?.hp) d.you.hp = Math.min(d.you.max, special.hp); if (special?.ink) d.ink = special.ink;
-  stage(id, area); hud(d);
+  stage(id, area); hud(d); if (foe.boss) music(id, 2); // quiet for the entrance, then their own tune
   if (special) await note(special.title, 1900); else { if (foe.boss) await bossCard(foe); await say('foe', foe.intro); }
   const land = async (side, roll, line) => { if (Math.random() < .45) heckle(d.pick(HECKLES[side === 'foe' ? 'good' : 'bad'])); if (roll) await note("You're on a roll! Double damage"); hud(d); await hit(side, roll, line); if (d.muttered) { d.muttered = false; await say('you', '...and ANOTHER thing.'); await note('The Last Word! You refuse to lie down'); } };
   // A comeback has landed: sometimes they have something to say about it.
@@ -141,7 +141,7 @@ export async function fight(id, foe, area, book, parried, perks, skills, tips, s
     if (visit && !--visit) await derek(d.pick(DEREK));
     if (d.turn === 'you') {
       const pick = await pickAttack(d, book, parried, once('you'));
-      if (pick === 'run') { await say('you', 'Look! A distraction!'); await legIt(); await say('foe', 'Where? ...Every single time.'); return { result: 'ran', hp: d.you.hp }; }
+      if (pick === 'run') { await say('you', 'Look! A distraction!'); await legIt(); await say('foe', 'Where? ...Every single time.'); music(area); return { result: 'ran', hp: d.you.hp }; }
       if (!pick) { d.pass(); continue; }
       if (pick.trick) {
         const q = d.trick(pick.trick); hud(d); const r = d.trickDone(await solve(q, true, secs), true);
@@ -165,5 +165,5 @@ export async function fight(id, foe, area, book, parried, perks, skills, tips, s
   if (won && foe.ending) await foe.ending();
   else if (won) { await say('foe', foe.lose); sfx.rimshot(); dance('you'); await knockout('foe', id); }
   else { sfx.trombone(); await knockout('you', 'paige'); dance('foe'); await say('foe', foe.win); }
-  return { result: won ? 'won' : 'lost', hp: d.you.hp };
+  music(area); return { result: won ? 'won' : 'lost', hp: d.you.hp };
 }

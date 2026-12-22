@@ -27,6 +27,14 @@ const ENGINE = [
   'E5/2 E5/1 E5/2 D5/1 C5/2 D5/1 E5/3', 'G5/3 E5/3 C#5/6', 'D5/2 E5/1 F#5/2 D5/1 B4/2 D5/1 F5/3', 'E5/3 C5/6 r/3'];
 const POMP = ['C5/5 D5/1 D#5/3 C5/3', 'B4/5 C5/1 D5/3 G4/3'];
 
+// Boss tunes. Captain Obvious gets a scale, obviously; Ladle Macbeth stirs; Count Rhymula has found the organ;
+// Loco Motive will not stop; and Lord Literal plays every note exactly on the beat, because that is where notes go.
+const SCALE = ['G4/3 A4/3 B4/3 C5/3', 'D5/3 D5/3 D5/6', 'E5/3 D5/3 C5/3 B4/3', 'A4/3 A4/3 D4/6'];
+const STIR = ['E5/2 F#5/1 G5/2 F#5/1 E5/3 B4/3', 'E5/2 F#5/1 G5/2 F#5/1 E5/3 r/3', 'C5/2 D5/1 E5/2 D5/1 C5/3 A4/3', 'B4/2 C5/1 D#5/2 C5/1 B4/3 r/3', 'F#5/2 G5/1 A5/2 F#5/1 D#5/3 F#5/3', 'E5/3 B4/3 E5/3 r/3'];
+const CRYPT = ['D5/1 C#5/1 D5/1 A4/3 F4/3 D4/3', 'E4/1 D4/1 E4/1 G4/3 C#5/3 E5/3', 'F5/1 E5/1 F5/1 D5/3 A4/3 F4/3', 'E5/3 C#5/3 A4/6', 'A#4/1 A4/1 A#4/1 D5/3 G5/3 A#5/3', 'A5/3 G5/3 E5/3 C#5/3'];
+const PISTON = ['A4/1 A4/1 A4/1 A4/3 C5/3 A4/3', 'A4/1 A4/1 A4/1 A4/3 D5/3 C5/3', 'A4/1 A4/1 A4/1 A4/3 E5/3 D5/3', 'C5/3 B4/3 G#4/3 E4/3'];
+const PLOD = ['C5/3 C5/3 C5/3 C5/3', 'G#5/3 G#5/3 G5/3 G5/3'];
+
 // Each band() is called once a tick. k: tick in the bar. fifth: the bass's second note. note: the tune, if one starts here.
 const TUNES = {
   // A swung shanty. The hook, a minor middle, then the hook with everyone in
@@ -130,6 +138,35 @@ const TUNES = {
     }
   } },
 };
+/** The boss line-up: stamping drums, a bass that never rests, and the whole band on the tune. square: no swing at all. */
+const brawl = square => ({ i, k, bar, chord, fifth, note, play }) => {
+  const middle = bar >= 8 && bar < 12, stop = bar === 11 && k >= 9, swung = k % 3;
+  if (swung && square) return;
+  if (!swung && !stop) play('bass', above(38, k === 6 ? fifth : k === 9 ? chord[2] : chord[0]), 2.4, .6, 0, .05);
+  if (k === 0 || k === 6 || (k === 5 && !middle)) play('kick', 0, 3, k === 5 ? .3 : .5, 0, .08);
+  if (k === 3 || k === 9) { play('brush', 0, 3, .3, .12, .25); play('clap', 0, 3, .22, -.2, .35); }
+  if (!stop && (square ? !swung : [0, 3, 5, 6, 9, 11].includes(k))) play('ride', (i * 7 % 4) * 3, 5, swung ? .07 : .12, -.35, .12);
+  if (!k && bar % 4 === 0) play('ride', 0, 12, .26, .35, .35);
+  if ((square ? k === 3 || k === 9 : k === 5 || k === 11) && !stop) for (const c of chord.slice(0, 3)) { play('piano', above(52, c), 1.5, .16, -.35, .2); play('pluck', above(62, c), 1.5, .12, .45); }
+  if (!k) play('reed', above(55, chord[0]), 11, .1, -.45, .35); // a growl underneath
+  if (note) {
+    play('reed', note.midi, note.len * .85, .22, .15, .3); play('reed', below(note.midi, chord), note.len * .85, .11, -.35, .3);
+    play('piano', note.midi, note.len + 1, middle ? .2 : .36, -.1, .2); play('piano', note.midi - 12, note.len + 1, .24, -.15, .2);
+  }
+};
+const boss = (bpm, tune, chords, square) => ({ bpm, bar: 12, tune, chords, band: brawl(square) });
+Object.assign(TUNES, {
+  obvious: boss(148, [...SCALE, SCALE[0], 'D5/3 E5/3 F#5/3 G5/3', 'F#5/3 D5/3 E5/3 F#5/3', 'G5/3 G5/3 G5/3 r/3', 'E5/6 B4/6', 'C5/6 G4/6', 'A4/3 B4/3 C5/3 A4/3', 'D5/3 D5/3 D5/3 r/3', ...SCALE.slice(0, 2), 'C6/3 B5/3 A5/3 F#5/3', 'G5/3 D5/3 G5/3 r/3'],
+    'G|G|C G|D7|G|G D7|D7|G|Em|C|Am|D7|G|G|Am D7|G'),
+  ladle: boss(152, [...STIR.slice(0, 4), STIR[0], 'G5/2 A5/1 B5/2 A5/1 G5/3 E5/3', ...STIR.slice(4), 'G5/6 D5/6', 'F#5/6 D5/6', 'E5/3 F#5/3 G5/3 A5/3', 'B5/3 A5/3 F#5/3 D#5/3', STIR[0], ...STIR.slice(2, 3), ...STIR.slice(4)],
+    'Em|Em|Am|B7|Em|Em|B7|Em|G|D7|C|B7|Em|Am|B7|Em'),
+  rhymula: boss(140, [...CRYPT.slice(0, 4), CRYPT[0], ...CRYPT.slice(4), 'D5/3 A4/3 D5/3 r/3', 'A#4/3 D5/3 F5/6', 'A4/3 C5/3 F5/6', 'G4/3 A#4/3 D5/6', 'C#5/3 E5/3 A5/3 r/3', CRYPT[0], ...CRYPT.slice(4), 'D5/3 A5/3 D5/3 r/3'],
+    'Dm|A7|Dm|A7|Dm|Gm|A7|Dm|A#|F|Gm|A7|Dm|Gm|A7|Dm'),
+  loco: boss(176, [...PISTON, ...PISTON.slice(0, 2), 'F5/3 E5/3 D5/3 B4/3', 'A4/3 E5/3 A4/3 r/3', 'F5/6 A5/6', 'G5/6 E5/6', 'F5/6 D5/6', 'E5/3 G#5/3 B5/3 r/3', PISTON[0], PISTON[2], 'F5/3 E5/3 D5/3 G#5/3', 'A5/3 E5/3 A5/3 r/3'],
+    'Am|Am|Am|E7|Am|Am|Dm E7|Am|F|C|Dm|E7|Am|Am|Dm E7|Am'),
+  literal: boss(132, [PLOD[0], 'D#5/3 D#5/3 D5/3 D5/3', 'C5/3 C5/3 B4/3 B4/3', 'C5/3 G4/3 G4/3 r/3', 'G5/3 G5/3 G5/3 G5/3', PLOD[1], 'F5/3 D#5/3 D5/3 B4/3', 'C5/3 C5/3 C5/3 r/3', 'D#5/6 G5/6', 'F5/6 A#4/6', 'G#4/3 C5/3 D#5/3 G#5/3', 'G5/3 F5/3 D5/3 B4/3', ...PLOD, 'C6/3 G5/3 D#5/3 D5/3', 'C5/3 C5/3 C5/3 r/3'],
+    'Cm|Cm G7|Cm G7|Cm|Cm|G# Cm|Fm G7|Cm|D#|A#|G#|G7|Cm|G# Cm|Cm G7|Cm', true),
+});
 for (const t of Object.values(TUNES)) {
   t.chords = t.chords.split('|').map(b => b.split(' ').map(tones));
   t.score = t.tune.flatMap(bar => bar.split(' ').flatMap(n => { const [name, len] = n.split('/'), m = name.match(/^(.+)(\d)$/); return [m ? { midi: NAMES[m[1]] + 12 * (+m[2] + 1), len: +len } : null, ...Array(len - 1).fill(null)]; }));
@@ -209,17 +246,20 @@ export function step(ctx, out, tune, i, t) {
     play: (name, midi, ticks, vol, pan = 0, wet = .15) => hit(ctx, name, midi, t, ticks * tick, vol, pan, wet) });
   return tick;
 }
-let clock, soon, playing;
+let clock, soon, playing, i = 0, next = 0, quiet = 0;
 /** Play an area's tune, or stop with no id. ready: gives { ctx, out } once sound is unlocked. */
 export function play(id, ready) {
   if (id === playing) return; clearInterval(clock); clearTimeout(soon); playing = id; if (!id) return;
-  let i = 0, next = 0;
+  i = next = 0;
   const tick = () => {
     const a = ready(); if (!a || document.hidden) { next = 0; return; }
     if (!tuneUp(a.ctx, a.out)) { clearTimeout(soon); soon = setTimeout(tick, 16); return; } // still building the instruments
+    if (a.ctx.currentTime < quiet) return;
     if (next < a.ctx.currentTime) next = a.ctx.currentTime + .05;
     while (next < a.ctx.currentTime + .35) next += step(a.ctx, a.out, TUNES[id], i++, next);
   };
   clock = setInterval(tick, 100);
 }
+/** Stop for some seconds, then take the tune from the top. */
+export function hush(ctx, secs) { quiet = ctx.currentTime + secs; i = next = 0; }
 export { TUNES };

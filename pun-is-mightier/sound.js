@@ -1,5 +1,5 @@
 // Every sound is made here with Web Audio: no files to download. Nothing plays until the first tap, as phones insist.
-import { play, cymbal } from './music.js';
+import { play, hush, cymbal } from './music.js';
 const FAST = new URLSearchParams(location.search).has('fast'), KEY = 'pun-is-mightier.sound';
 let ctx, out, band, mode = 0; // 0: everything, 1: no music, 2: silence
 try { mode = +localStorage.getItem(KEY) || 0; } catch { /* no storage: sound on */ }
@@ -10,7 +10,9 @@ addEventListener('pointerdown', () => {
 const levels = () => { if (out) { out.gain.value = mode === 2 ? 0 : .5; band.gain.value = mode ? 0 : .3; } };
 export const soundMode = () => ['everything', 'no music', 'off'][mode];
 export function nextSoundMode() { mode = (mode + 1) % 3; levels(); try { localStorage.setItem(KEY, mode); } catch { /* fine */ } return soundMode(); }
-export const music = id => play(id, () => ctx && !mode && !FAST && ctx.state === 'running' ? { ctx, out: band } : null);
+const ready = () => ctx && !mode && !FAST && ctx.state === 'running' ? { ctx, out: band } : null;
+/** Play an area's or a boss's tune. pause: seconds of silence first. */
+export const music = (id, pause) => { play(id, ready); if (pause && ctx) hush(ctx, pause); };
 
 /** One note that can slide from f to g. at: seconds from now. */
 function tone(f, g, len, { type = 'triangle', vol = .25, at = 0 } = {}) {
