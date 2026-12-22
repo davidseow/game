@@ -36,6 +36,12 @@ const THINGS = {
   armpits: { fly: r(-14, -14, 28, 46, '#8fb7c9', 6) + r(-10, -34, 20, 20, '#fffaf0', 8) + txt(0, 14, 11, 'PONG'), splat: '' },
   organ: { fly: [-24, -12, 0, 12, 24].map((x, i) => r(x - 5, -20 - 16 * (2 - Math.abs(i - 2)), 10, 40 + 16 * (2 - Math.abs(i - 2)), '#eeb02c', 2)).join('') + r(-34, 18, 68, 16, '#7a3f24'), splat: '' },
   rhyme: { fly: r(-28, -34, 56, 68, '#8a2030', 5) + p('M-18 -34 V34') + txt(5, 0, 12, 'RHYMES') + txt(5, 14, 12, 'ETC'), splat: '' },
+  bags: { fly: r(-34, -18, 68, 46, '#7a3f24', 6) + p('M-12 -18 V-30 H12 V-18 M-34 2 H34'), splat: '' },
+  puff: { fly: r(-12, -30, 24, 44, '#8fb7c9', 8) + p('M-12 14 H12 V26 H34 V38 H-12Z', '#d1403a'), splat: '' },
+  delayed: { fly: e(0, 0, 34, 34, '#fffaf0') + p('M0 0 V-22 M0 0 L14 12 M0 -34 V-42 M-24 -24 L-32 -32 M24 -24 L32 -32'), splat: '' },
+  smelt: { fly: p('M-30 14 Q-46 -6 -24 -14 Q-18 -36 4 -26 Q30 -34 30 -10 Q46 4 28 18 Q0 34 -30 14Z', '#9dbb4a'), splat: p('M-44 18 Q-60 -10 -34 -20 Q-24 -50 6 -36 Q44 -44 42 -12 Q62 8 38 26 Q0 46 -44 18Z', '#9dbb4a') },
+  gap: { fly: e(0, 0, 38, 14, INK) + txt(0, -20, 14, 'GAP'), splat: '' },
+  weld: { fly: r(-32, -14, 32, 34, '#20766e', 4) + r(0, -14, 32, 34, '#d1403a', 4) + p('M-14 -14 V-28 H14 V-14 M-6 -4 L6 10 M6 -4 L-6 10'), splat: '' },
   roll: { fly: e(0, 0, 36, 22, '#c79a55') + p('M-18 -12 L-8 4 M-2 -16 L8 4 M14 -14 L22 0'), splat: '' },
 };
 THINGS.bottom = THINGS.boot; // straight up it
@@ -149,6 +155,31 @@ const KO = {
     await go(sun, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 900, { stay: true });
     await go(act, [...Array(10).keys()].map(i => ({ transform: `scale(${1 - i * .08}) rotate(${i * 80}deg)` })), 800, { stay: true });
     await go(act, [{ transform: 'scale(.28)' }, { transform: 'translate(-60%, -60%) scale(.28, .14)' }, { transform: 'translate(10%, -90%) scale(.28)' }, { transform: 'translate(30%, -100%) scale(.12, .34)' }, { transform: 'translate(-40%, -80%) scale(.28, .12) rotate(180deg)' }, { transform: 'translate(-60%, 60%) scale(.28) rotate(180deg)', opacity: 1 }, { transform: 'translate(-60%, 70%) scale(.28) rotate(180deg)', opacity: 0 }], 2100, { stay: true });
+  },
+  // Runs for it, misses it, runs back, runs for it again.
+  async miss() {
+    const act = part('foe', '.act'); for (const [q, a] of [['.p-legl', 45], ['.p-legr', -45]]) go(part('foe', q), [{ transform: `rotate(${a}deg)` }, { transform: `rotate(${-a}deg)` }], 110, { iterations: FAST ? 1 : 22, direction: 'alternate' });
+    await go(act, [{ transform: 'none' }, { transform: 'translateX(-90%) rotate(12deg)' }, { transform: 'translateX(-90%) scaleX(-1)' }, { transform: 'translateX(20%) scaleX(-1) rotate(12deg)' }, { transform: 'translateX(10%)' }, { transform: 'translateX(-330%) rotate(20deg)' }], 2300, { stay: true });
+  },
+  // Folds himself away: legs in, head in, lid shut, off on the carousel.
+  async justin() {
+    const act = part('foe', '.act'); go(part('foe', '.p-legl'), [{ transform: 'none' }, { transform: 'translateY(-70px) scaleY(.2)' }], 400, { stay: true }); await go(part('foe', '.p-legr'), [{ transform: 'none' }, { transform: 'translateY(-70px) scaleY(.2)' }], 400, { stay: true });
+    for (const q of ['.p-front', '.p-back']) go(part('foe', q), [{ transform: 'none' }, { transform: 'scale(.1)' }], 400, { stay: true });
+    await go(part('foe', '.p-head'), [{ transform: 'none' }, { transform: 'translateY(-14px)' }, { transform: 'translateY(70px) scale(0)' }], 600, { stay: true });
+    await go(act, [{ transform: 'none' }, { transform: 'translateY(20%)' }, { transform: 'translateY(16%)' }, { transform: 'translateY(20%)' }], 450, { stay: true }); await go(act, [{ transform: 'translateY(20%)' }, { transform: 'translate(-300%, 20%)' }], 1500, { easing: 'linear', stay: true });
+  },
+  // Aah... aaah... CHOO. It all comes down.
+  async carrie() {
+    const act = feet('foe'), head = part('foe', '.p-head'); await go(head, [{ transform: 'none' }, { transform: 'rotate(-14deg)' }, { transform: 'rotate(-10deg)' }, { transform: 'rotate(-26deg)' }, { transform: 'rotate(-26deg)' }, { transform: 'rotate(24deg)' }], 1300);
+    const hat = part('foe', '.p-hat'); go(hat, [{ transform: 'none' }, { transform: 'translateY(-50px) rotate(8deg)' }, { transform: 'translateY(150px) scale(1.7) rotate(-8deg)' }], 600, { stay: true });
+    await go(act, [{ transform: 'none' }, { transform: 'none', offset: .8 }, { transform: 'scale(1.35, .3)' }], 640, { stay: true }); await go(act, [{ transform: 'scale(1.35, .3)' }, { transform: 'scale(1.3, .36)' }, { transform: 'scale(1.35, .3)' }], 500, { stay: true });
+  },
+  // Boiler pressure: rising. Boiler: gone.
+  async loco() {
+    const act = part('foe', '.act'); await go(act, [...Array(16).keys()].map(i => ({ transform: `translateX(${i % 2 ? 2 + i / 2 : -2 - i / 2}px) scale(${1 + i * .022})` })), 1600, { stay: true });
+    stage().animate([{ transform: 'none' }, { transform: 'translate(8px, -6px)' }, { transform: 'translate(-8px, 5px)' }, { transform: 'translate(5px, 3px)' }, { transform: 'none' }], FAST ? 1 : 450);
+    for (const [q, x, y] of [['.p-hat', 20, -420], ['.p-front', -260, -160], ['.p-back', 260, -140], ['.p-head', -30, -330], ['.p-legl', -120, 200], ['.p-legr', 140, 200]]) go(part('foe', q), [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) rotate(${x * 4}deg)` }], 1000, { easing: 'ease-out', stay: true });
+    await go(part('foe', '.p-body'), [{ transform: 'none' }, { transform: 'scale(1.2) rotate(5deg)' }, { transform: 'translateY(40px) rotate(-7deg)' }], 1000, { stay: true });
   },
   // Goes stiff, tips over, one leg twitches.
   async paige() {

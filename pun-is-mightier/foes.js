@@ -24,6 +24,14 @@ export const FOES = {
     intro: "Baby, baby, oh baby. Baby. ERROR. BABY NOT FOUND.", win: "You just got dropped. Like a beat. Beep.", lose: "My fans will catch me! They always catch me! Won't you? ...Girls?" },
   rhymula: { name: 'Count Rhymula', job: 'Vampire poet. Sucks at both', boss: true, poise: 12, jabs: ['mother', 'village', 'soap', 'armpits', 'organ', 'toilet', 'onion'], knows: ['mother', 'soap', 'organ', 'crack', 'burnt', 'trousers', 'bottom'], tricks: ['rhyme', 'spoon'],
     intro: "I am the Count, I rule the dark! I also count. One bat! Two bat! ...Bark?", win: "Your neck looks nice, your blood is rich! Now lie down in that handy ditch!", lose: "Is that the sun? Oh dear. Oh bat. I really should have brought a h-" },
+  miss: { name: 'Miss Connection', job: 'Late for this fight', poise: 8, jabs: ['delayed', 'puff', 'village'], knows: ['delayed', 'puff', 'mother', 'toilet', 'sea', 'burnt', 'crabs'], tricks: ['weld', 'rhyme'],
+    intro: "Can't stop! Well, I can. I have. Eleven minutes ago, that's the PROBLEM.", win: "I've WON! I've never been on time for that before!", lose: "Is that my train? That's my train! THAT'S MY TRAIN!" },
+  justin: { name: 'Justin Case', job: 'Packed for every occasion', poise: 9, jabs: ['bags', 'gap', 'trousers'], knows: ['bags', 'gap', 'trousers', 'soap', 'crumbs', 'escape', 'organ'], tricks: ['weld', 'spoon'],
+    intro: "I've got a spare hat, a spare sock and a spare badger. Just in case.", win: "I packed a victory speech. It's under the badger.", lose: "I packed for everything but THIS! Close the lid! CLOSE THE LID!" },
+  carrie: { name: 'Carrie Onn', job: 'Two bags maximum. Technically', poise: 9, jabs: ['smelt', 'bags', 'armpits'], knows: ['smelt', 'armpits', 'crack', 'poop', 'two', 'onion', 'village'], tricks: ['weld'],
+    intro: "Ooh, matron! It'll fit in the overhead, love. Just give it a good SHOVE.", win: "You've got a lot of emotional baggage, dear. That'll be forty quid.", lose: "Nobody sneeze. Nobody even... ah... aah..." },
+  loco: { name: 'Loco Motive', job: 'A train, and a reason', boss: true, poise: 14, jabs: ['bags', 'puff', 'delayed', 'smelt', 'gap', 'organ', 'village'], knows: ['bags', 'delayed', 'gap', 'soap', 'crumbs', 'sea', 'crabs', 'crack'], tricks: ['weld', 'rhyme', 'spoon'],
+    intro: "WOO WOO! Why am I like this? Nobody asked! That's my MOTIVE!", win: "You've reached your final destination. Please take all your belongings, and your teeth.", lose: "I've lost my train of thought! I've got TOO MUCH STEAM! I'm going to BL-" },
 };
 // Beat the boss and you win a skill (see tricks.js) and the road to the next area. talk: the prize-giving.
 export const AREAS = [
@@ -33,5 +41,8 @@ export const AREAS = [
   { id: 'kitchen', name: 'Cutlery Row', foes: ['al', 'barbie', 'sue', 'ladle'], skill: 'rhyme', talk: [
     ['foe', "Glub. You have bested me. Take my rhyming dictionary. It is only slightly soup."], ['you', "What rhymes with 'soup'?"], ['foe', "Poop."], ['you', "I'll take it."],
     ['foe', "Then climb Mount Rhymemore, and finish their verses before they finish YOU!"]] },
-  { id: 'mountain', name: 'Mount Rhymemore', foes: ['barry', 'viola', 'otto', 'rhymula'] },
+  { id: 'mountain', name: 'Mount Rhymemore', foes: ['barry', 'viola', 'otto', 'rhymula'], skill: 'weld', talk: [
+    ['foe', "You win! I'm beat! My rhymes are done! Now shut the blinds, I hate the sun!"], ['you', "You're still doing it."], ['foe', "I can't switch off! It's quite a curse! My wife has left! She's living... with a dentist."],
+    ['foe', "Take this suitcase. It's a portmanteau: it holds two words squashed into one. The train to Lord Literal goes from the Junction."]] },
+  { id: 'station', name: 'Portmanteau Junction', foes: ['miss', 'justin', 'carrie', 'loco'] },
 ];

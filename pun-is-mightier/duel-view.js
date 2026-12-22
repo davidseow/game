@@ -47,11 +47,28 @@ export function choose(ask, options, secs) {
 }
 const fuse = secs => { const f = document.createElement('div'); f.className = 'fuse'; f.style.animationDuration = secs + 's'; return f; };
 const SECS = 20;
+/** Tap two bits of word, in order. Gives the welded word, or undefined if time runs out. */
+function weld(ask, bits, secs) {
+  return new Promise(finish => {
+    const box = $('.choices'); box.innerHTML = '<p class="ask"></p><p class="welded" aria-live="polite">_ + _</p><div class="chips"></div>'; box.prepend(fuse(secs));
+    box.querySelector('.ask').textContent = ask;
+    const got = [], end = x => { clearTimeout(clock); box.innerHTML = ''; finish(x); }, clock = setTimeout(() => end(undefined), secs * 1000);
+    for (const { value } of bits) {
+      const b = document.createElement('button'); b.className = 'chip'; b.textContent = value; box.querySelector('.chips').append(b);
+      b.onclick = () => {
+        const i = got.indexOf(value); if (i >= 0) got.splice(i, 1); else got.push(value); // tap again to take it back
+        b.classList.toggle('on', i < 0); box.querySelector('.welded').textContent = `${got[0] || '_'} + _`;
+        if (got.length === 2) end(got.join(''));
+      };
+    }
+  });
+}
 /** Put a wordplay puzzle to the player. True if they solve it in time. */
 async function solve({ kind, item, choices }, yours) {
-  const t = TRICKS[kind], pick = await choose(yours ? `${t.verb} "${item.ask}"` : `"${item.ask}" ${t.foeVerb}`, choices.map(c => ({ text: c, value: c })), SECS);
-  if (pick === item.right) { await say('you', item.say || (yours ? `${item.ask.replace('...', ',')} ${pick[0].toLowerCase()}${pick.slice(1)}` : pick)); return true; }
-  await say('you', pick ? `${pick[0].toUpperCase() + pick.slice(1).replace(/!$/, '')}!` : 'Um. Er. Hang on. Um.');
+  const t = TRICKS[kind], right = item.weld ? item.weld.join('') : item.right;
+  const pick = await (item.weld ? weld : choose)(yours ? `${t.verb} "${item.ask}"` : `"${item.ask}" ${t.foeVerb}`, choices.map(c => ({ text: c, value: c })), SECS);
+  if (pick === right) { await say('you', item.say || (yours ? `${item.ask.replace('...', ',')} ${pick[0].toLowerCase()}${pick.slice(1)}` : pick)); return true; }
+  await say('you', pick ? item.weld ? `A... ${pick.toLowerCase()}!` : `${pick[0].toUpperCase() + pick.slice(1).replace(/!$/, '')}!` : 'Um. Er. Hang on. Um.');
   await say('foe', pick ? 'What? No. What?' : "Take your time. I'll just stand here and win.");
   return false;
 }

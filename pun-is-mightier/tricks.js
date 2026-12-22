@@ -40,4 +40,23 @@ export const TRICKS = {
       { ask: "I'm known for passion, heat and flair!", right: 'That smell is burning underwear!', wrong: ['I think your pants are on fire!', "I'm known for sandwiches!"] },
     ],
   },
+  weld: {
+    name: 'Portmanteau', verb: 'Weld two bits together, in order. Mix', foeVerb: 'What are they? Tap two bits, in order:',
+    atk: [
+      { weld: ['BANAN', 'AGER'], key: 'BANANA + MANAGER', ask: "BANANA + MANAGER", decoys: ['MANA', 'NANA', 'GERBIL'], say: "You're a bananager! You slip up, and somebody else falls over!" },
+      { weld: ['FART', 'IST'], key: 'FART + ARTIST', ask: "FART + ARTIST", decoys: ['ARSE', 'TRUMP', 'ARTY'], say: "You're a fartist! Nobody likes your work, and it lingers!" },
+      { weld: ['BUM', 'BRELLA'], key: 'BUM + UMBRELLA', ask: "BUM + UMBRELLA", decoys: ['UMBER', 'BUMBLE', 'ELLA'], say: "You're a bumbrella! Big, floppy and useless in the wind!" },
+      { weld: ['TRAG', 'ICIAN'], key: 'TRAGIC + MAGICIAN', ask: "TRAGIC + MAGICIAN", decoys: ['MAGIC', 'TRAGMA', 'RABBIT'], say: "You're a tragician! For your next trick, make yourself disappear!" },
+      { weld: ['SNOB', 'STACLE'], key: 'SNOB + OBSTACLE', ask: "SNOB + OBSTACLE", decoys: ['NOBS', 'TACKLE', 'ACLE'], say: "You're a snobstacle! Nose in the air, bum in the way!" },
+      { weld: ['PANIC', 'NIC'], key: 'PANIC + PICNIC', ask: "PANIC + PICNIC", decoys: ['PICKLE', 'PAN', 'WASP'], say: "You're a panicnic! Running in circles, covered in jam!" },
+    ],
+    def: [
+      { weld: ['KNIGHT', 'MAYOR'], key: 'KNIGHT, half MAYOR', ask: "I'm half KNIGHT, half MAYOR!", decoys: ['MARE', 'NIGHTIE', 'MAYO'], say: "A knightmayor! Wake me up when the meeting's over!" },
+      { weld: ['WO', 'FFLE'], key: 'WOLF, half WAFFLE', ask: "I'm half WOLF, half WAFFLE!", decoys: ['WAF', 'WOOF', 'SYRUP'], say: "A woffle! All bark and no batter!" },
+      { weld: ['GHO', 'ASTER'], key: 'GHOST, half TOASTER', ask: "I'm half GHOST, half TOASTER!", decoys: ['TOAST', 'BOO', 'CRUST'], say: "A ghoaster! No wonder you keep popping up!" },
+      { weld: ['TROLL', 'ERCOASTER'], key: 'TROLL, half ROLLERCOASTER', ask: "I'm half TROLL, half ROLLERCOASTER!", decoys: ['ROLLO', 'BRIDGE', 'COSTA'], say: "A trollercoaster! One look at you and I feel sick!" },
+      { weld: ['V', 'UMPIRE'], key: 'VAMPIRE, half UMPIRE', ask: "I'm half VAMPIRE, half UMPIRE!", decoys: ['VAMP', 'IRE', 'BAT'], say: "A vumpire! One bite and you're OUT!" },
+      { weld: ['UNDER', 'WEREWOLF'], key: 'UNDERWEAR, half WEREWOLF', ask: "I'm half UNDERWEAR, half WEREWOLF!", decoys: ['WOOF', 'PANTS', 'WHERE'], say: "An underwerewolf! Once a month, you change your pants!" },
+    ],
+  },
 };

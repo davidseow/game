@@ -45,7 +45,7 @@ export class Duel {
   puzzle(kind, way) {
     let left = TRICKS[kind][way].filter(x => !this.done.has(x)); if (!left.length) { left = TRICKS[kind][way]; left.forEach(x => this.done.delete(x)); }
     const item = this.pick(left); this.done.add(item);
-    return { kind, item, choices: this.shuffle([item.right, ...item.wrong]) };
+    return { kind, item, choices: this.shuffle(item.weld ? [...item.weld, ...item.decoys] : [item.right, ...item.wrong]) };
   }
   tricks() { return this.ink >= TRICK_COST ? this.skills : []; }
   /** Your special: spend the ink, solve the puzzle, then call trickDone. */
