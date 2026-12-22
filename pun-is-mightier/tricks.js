@@ -11,6 +11,8 @@ export const TRICKS = {
       { ask: 'a pack of lies', right: 'a lack of pies', wrong: ['a pie of lacks', 'a pack of flies'], say: "I know what's wrong with you. It's a lack of pies!" },
       { ask: 'fighting a liar', right: 'lighting a fire', wrong: ['biting a tyre', 'fighting a lawyer'], say: "I'm not fighting a liar. I'm lighting a fire! Mind your trousers!" },
       { ask: 'a smart fella', right: 'a fart smella', wrong: ['a smelly fart', 'a small fart, Stella'], say: "They told me you were a smart fella. I must have misheard!" },
+      { ask: 'a half-warmed fish', right: 'a half-formed wish', wrong: ['a wharf-hammed fish', 'a warm half-dish'], say: "Your whole career's been a half-formed wish. And it smells of fish!" },
+      { ask: 'a bunch of grapes', right: 'a grunch of bapes', wrong: ['a grape of bunches', 'a brunch of apes'], say: "You look like a grunch of bapes that somebody sat on!" },
     ],
     def: [
       { ask: "I'll deal you a blushing crow!", right: 'a crushing blow', wrong: ['a brushing cow', 'a rushing bow'], say: "A crushing blow? No wonder the crow's blushing. It's seen you in the bath!" },
@@ -19,6 +21,8 @@ export const TRICKS = {
       { ask: "I'll break your bunny phone!", right: 'funny bone', wrong: ['phoney bun', 'bony fun'], say: "My funny bone? Yours went missing years ago!" },
       { ask: 'You stink! Go and shake a tower!', right: 'take a shower', wrong: ['shake a flower', 'bake a trowel'], say: "Take a shower? After you. I'll fetch the hose!" },
       { ask: 'Taste my chilled grease!', right: 'grilled cheese', wrong: ['greased child', 'chilled geese'], say: "Grilled cheese? I thought that was your feet!" },
+      { ask: 'Get out of my hitchen, you kog!', right: 'kitchen, you hog', wrong: ['chicken, you dog', 'itchy clog'], say: "Out of your kitchen? Gladly. Something in there just waved at me!" },
+      { ask: 'I have a mountain of foney, you know!', right: 'fountain of money', wrong: ['mountain of honey', 'phoney fountain'], say: "A fountain of money? Then buy some better insults!" },
     ],
   },
   rhyme: {
@@ -30,6 +34,10 @@ export const TRICKS = {
       { ask: "I'd call you handsome, call you wise...", right: 'But Mother said to tell no lies!', wrong: ['But Mother said be honest!', "But I'd be talking to somebody else!"] },
       { ask: 'Your trousers split, the whole crowd cheered...', right: 'The moon had never looked so weird!', wrong: ['It was the worst bottom they had ever seen!', 'A kind lady threw a blanket!'] },
       { ask: "You've got a brain, I've heard them tell...", right: "It's in a jar, and not too well!", wrong: ["It's in a jar in someone's shed!", "It's roughly the size of a pea!"] },
+      { ask: 'Your face is like a work of art...', right: 'I had to stand ten feet apart!', wrong: ['It should be hung up on a wall!', 'Somebody drew it with a potato!'] },
+      { ask: 'They say you bathe just once a year...', right: 'That must be why the fish live here!', wrong: ['And it was not a good year!', 'You can tell from the seagulls!'] },
+      { ask: 'Your mother says you have a gift...', right: 'She meant the smell. It makes flies drift!', wrong: ['She would like the receipt!', 'She was talking about your brother!'] },
+      { ask: "There's something hanging from your nose...", right: "It's green, and look, it grows and grows!", wrong: ["It's green, and it's looking at me!", "Don't sneeze, whatever you do!"] },
     ],
     def: [
       { ask: 'I am the terror of the night, and all men fear my dreadful bite!', right: "Then brush your teeth. They're brown, not white!", wrong: ['Then go and see a dentist!', "Is that spinach? It's spinach, isn't it?"] },
@@ -38,6 +46,10 @@ export const TRICKS = {
       { ask: "I'll grind your bones to make my bread!", right: 'Use flour, you great puddinghead!', wrong: ['Have you thought of using flour?', "That's not how sandwiches work!"] },
       { ask: 'No living soul can match my rhyme!', right: "They could. They didn't have the time!", wrong: ['They could. They were all at lunch!', 'Orange!'] },
       { ask: "I'm known for passion, heat and flair!", right: 'That smell is burning underwear!', wrong: ['I think your pants are on fire!', "I'm known for sandwiches!"] },
+      { ask: "I've fought with giants, wrestled bears!", right: 'And then you tripped and fell downstairs!', wrong: ['The bears say it was a cuddle!', 'I heard they let you win!'] },
+      { ask: "I'm rich as any king could be!", right: 'You stole that crown from lost property!', wrong: ['You still owe me for the bus!', 'Then buy yourself some trousers!'] },
+      { ask: 'My muscles make the ladies swoon!', right: "You've got the build of a dessert spoon!", wrong: ["You've got the build of a wet sock!", 'They were asleep already!'] },
+      { ask: "I've never lost! I never will!", right: "You're losing now. You're going downhill!", wrong: ["You're losing at the moment!", "There's a first time for everything!"] },
     ],
   },
   weld: {
@@ -49,6 +61,9 @@ export const TRICKS = {
       { weld: ['TRAG', 'ICIAN'], key: 'TRAGIC + MAGICIAN', ask: "TRAGIC + MAGICIAN", decoys: ['MAGIC', 'TRAGMA', 'RABBIT'], say: "You're a tragician! For your next trick, make yourself disappear!" },
       { weld: ['SNOB', 'STACLE'], key: 'SNOB + OBSTACLE', ask: "SNOB + OBSTACLE", decoys: ['NOBS', 'TACKLE', 'ACLE'], say: "You're a snobstacle! Nose in the air, bum in the way!" },
       { weld: ['PANIC', 'NIC'], key: 'PANIC + PICNIC', ask: "PANIC + PICNIC", decoys: ['PICKLE', 'PAN', 'WASP'], say: "You're a panicnic! Running in circles, covered in jam!" },
+      { weld: ['MOAN', 'ARCH'], key: 'MOAN + MONARCH', ask: "MOAN + MONARCH", decoys: ['MONA', 'KING', 'GROAN'], say: "You're a moanarch! Long may you whinge!" },
+      { weld: ['SNOT', 'TER'], key: 'SNOT + OTTER', ask: "SNOT + OTTER", decoys: ['NOSE', 'OTT', 'SNEEZE'], say: "You're a snotter! Sleek, slippery, and always near a nose!" },
+      { weld: ['TURNIP', 'PER'], key: 'TURNIP + NIPPER', ask: "TURNIP + NIPPER", decoys: ['TURN', 'PARSNIP', 'NAPPY'], say: "You're a turnipper! Small, round, and nobody asks for seconds!" },
     ],
     def: [
       { weld: ['KNIGHT', 'MAYOR'], key: 'KNIGHT, half MAYOR', ask: "I'm half KNIGHT, half MAYOR!", decoys: ['MARE', 'NIGHTIE', 'MAYO'], say: "A knightmayor! Wake me up when the meeting's over!" },
@@ -57,6 +72,8 @@ export const TRICKS = {
       { weld: ['TROLL', 'ERCOASTER'], key: 'TROLL, half ROLLERCOASTER', ask: "I'm half TROLL, half ROLLERCOASTER!", decoys: ['ROLLO', 'BRIDGE', 'COSTA'], say: "A trollercoaster! One look at you and I feel sick!" },
       { weld: ['V', 'UMPIRE'], key: 'VAMPIRE, half UMPIRE', ask: "I'm half VAMPIRE, half UMPIRE!", decoys: ['VAMP', 'IRE', 'BAT'], say: "A vumpire! One bite and you're OUT!" },
       { weld: ['UNDER', 'WEREWOLF'], key: 'UNDERWEAR, half WEREWOLF', ask: "I'm half UNDERWEAR, half WEREWOLF!", decoys: ['WOOF', 'PANTS', 'WHERE'], say: "An underwerewolf! Once a month, you change your pants!" },
+      { weld: ['PI', 'RATATOUILLE'], key: 'PIRATE, half RATATOUILLE', ask: "I'm half PIRATE, half RATATOUILLE!", decoys: ['PARROT', 'STEW', 'ARRR'], say: "A piratatouille! All the vegetables, and none of them washed!" },
+      { weld: ['CEN', 'TORTOISE'], key: 'CENTAUR, half TORTOISE', ask: "I'm half CENTAUR, half TORTOISE!", decoys: ['HORSE', 'TAUR', 'SHELL'], say: "A centortoise! You gallop into battle, and arrive on Thursday!" },
     ],
   },
 };

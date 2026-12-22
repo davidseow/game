@@ -95,3 +95,5 @@ h1, h2, p { margin: 0; }
 .doom { animation: doom .5s infinite alternate; } @keyframes doom { from { filter: none; } to { filter: invert(1) hue-rotate(180deg); } }
 .foot { display: flex; gap: 10px; padding: 10px 16px max(14px, env(safe-area-inset-bottom)); border-top: 3px solid var(--ink); } .foot button { flex: 1; }
 .quip { background: var(--page); border: 3px solid var(--ink); border-radius: 12px; padding: 10px 14px; } .quip .back { color: var(--teal); font-weight: bold; margin-top: 4px; } .quip .gone { color: #6a4a1c; margin-top: 4px; font-size: 15px; }
+.heckle { position: absolute; z-index: 5; bottom: 14%; max-width: 56%; background: var(--ink); color: var(--paper); border-radius: 10px; padding: 5px 10px; font-size: 15px; animation: pop .2s; } .heckle::after { content: ''; position: absolute; left: 22px; bottom: -7px; border: 7px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
+@keyframes pop { from { transform: scale(.4) translateY(20px); } }

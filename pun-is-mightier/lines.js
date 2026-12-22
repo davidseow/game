@@ -38,9 +38,17 @@ export const LAME = [
   ["I once ate a candle.", "And you're still not very bright."], ["Can I ask a friend?", "Have you got one?"],
   ["Moo.", "...Bless you."], ["You've got lovely eyes.", "Oh! That's so kind. Now I feel awful about this."],
   ["No, YOU'RE a pen.", "You're HOLDING the pen."], ["Do you smell toast?", "That's you, thinking."],
+  ["My tummy hurts.", "That's the guilt."], ["Your hat's on fire.", "It is NOT. ...Is it?"], ["I'm telling Miss.", "Miss is on MY side."], ["Knock knock.", "No. Absolutely not."],
+  ["I've forgotten my line.", "It's 'Ow'. Say 'Ow'."], ["You look like a... a... chair.", "Thank you. I've been working out."], ["Is it lunchtime?", "It's bedtime, for you."], ["What's the Wi-Fi here?", "The what? The WHY-fye?"],
+  ["I've got a big brother.", "I know. We go bowling."], ["Pull my finger.", "I fell for that at my own wedding."], ["This is my first day.", "It shows. It's also your last."], ["Parp.", "...Was that a word, or an event?"],
   ["I know you are, but what am I?", "Losing."], ["Look! A distraction!", "Where? ...Oh, very good. No."],
 ].map(([text, react]) => ({ text, react }));
 /** What a foe says when you use a real comeback on the wrong insult. */
-export const WRONG = ["That's a good line. Shame about the question.", "Was that meant for somebody else?", "You just read that off your hand.", "I don't think you were listening. Were you listening?"];
+export const WRONG = ["That's a good line. Shame about the question.", "Was that meant for somebody else?", "You just read that off your hand.", "I don't think you were listening. Were you listening?", "Wrong pocket, love. Try the other joke.", "I'll wait while you read the instructions.", "That would have been brilliant. Yesterday. To someone else.", "Swing, and a miss. And a small trip."];
 /** What a foe says when your jab has no answer. */
-export const FLUBS = ["I'm not crying. I'm leaking.", "I had a comeback. I think I've sat on it.", "Right, I'm telling my mum. And she BITES.", "Ow. Right in the feelings.", "You can't say that! There are gulls present!", "I'll think of something in the bath tonight, and you'll be SORRY."];
+export const FLUBS = ["I'm not crying. I'm leaking.", "I had a comeback. I think I've sat on it.", "Right, I'm telling my mum. And she BITES.", "Ow. Right in the feelings.", "You can't say that! There are gulls present!", "I'll think of something in the bath tonight, and you'll be SORRY.", "That's not even... who TOLD you that?", "My therapist is going to need a bigger notepad.", "I'd be furious if I weren't so impressed.", "Hey! That was private!", "Do you kiss your quill with that mouth?"];
+/** Shouted from the front row. good: when Paige lands one. bad: when she doesn't. */
+export const HECKLES = {
+  good: ["OOOOH!", "That'll sting in the morning!", "Put THAT on a mug!", "I came for the opera, but this is better!", "Somebody fetch some cream for that burn!", "BRAVO! Also, UGH!", "My nan told that one!", "I just spat out my pie!", "Write that down, Derek!", "Terrible! MORE!"],
+  bad: ["Get off!", "I want my turnip back!", "My DOG'S funnier!", "Boo! Do the one about the crabs!", "I've had funnier rashes!", "Is it the interval yet?", "Derek, get your coat!", "Has she started yet?", "I paid a whole goat for this!"],
+};

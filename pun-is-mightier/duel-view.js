@@ -1,7 +1,7 @@
 // Plays one duel on screen: puppets, speech bubbles and the lines you can choose.
 import { Duel, TRICK_COST, MAX_INK } from './duel.js';
 import { TRICKS } from './tricks.js';
-import { LINES, FLUBS, WRONG } from './lines.js';
+import { LINES, FLUBS, WRONG, HECKLES } from './lines.js';
 import { puppet } from './puppets.js';
 import { scene, crowd } from './scenes.js';
 import { sfx } from './sound.js';
@@ -28,6 +28,10 @@ export async function say(side, text) {
   const seen = taps, until = performance.now() + (FAST ? 0 : 900 + text.length * 32);
   while (performance.now() < until && taps === seen) await wait(40);
   app.removeEventListener('pointerdown', tap); box.remove();
+}
+/** Somebody in the front row has an opinion. Nobody waits for them. */
+function heckle(text) {
+  const h = document.createElement('div'); h.className = 'heckle'; h.textContent = text; h.style.left = `${8 + Math.random() * 34}%`; $('.stage').append(h); setTimeout(() => h.remove(), FAST ? 1 : 2300);
 }
 /** A stamped notice in the middle of the stage. */
 export async function note(text, ms = 1300) {
@@ -98,7 +102,7 @@ async function pickAttack(d, book, parried) {
 export async function fight(id, foe, area, book, parried, perks, skills) {
   const d = new Duel(foe, book, { perks, skills }); stage(id, area); hud(d);
   await say('foe', foe.intro);
-  const land = async (side, roll, line) => { if (roll) await note("You're on a roll! Double damage"); hud(d); await hit(side, roll, line); };
+  const land = async (side, roll, line) => { if (Math.random() < .45) heckle(d.pick(HECKLES[side === 'foe' ? 'good' : 'bad'])); if (roll) await note("You're on a roll! Double damage"); hud(d); await hit(side, roll, line); };
   const ouch = r => r.blocked ? (sfx.boing(), note('Boing! It bounced off your bumbrella')) : land('you', false, r.line);
   while (!d.over) {
     if (d.turn === 'you') {
