@@ -22,7 +22,7 @@ export const LINES = {
   armpits:  { jab: "My fans faint when I take off my shirt!", boss: "My victims swoon when I lift my cape!", back: "That'll be the armpits." },
   organ:    { jab: "Everybody's talking about my enormous organ!", boss: "I keep a gigantic organ in my crypt!", back: "And nobody wants to hear you play with it." },
   // Portmanteau Junction
-  bags:     { jab: "I'll send you packing!", boss: "ALL luggage must go in the proper compartment!", back: "I'll use the bags under your eyes." },
+  bags:     { jab: "I'll send you packing!", boss: "You CAN'T board without LUGGAGE!", back: "I'll use the bags under your eyes." },
   puff:     { jab: "I'm the fastest thing on this platform!", boss: "I think I can! I think I can!", back: "You're out of breath just saying it." },
   delayed:  { jab: "My big moment is coming!", boss: "VICTORY is now approaching platform two!", back: "Let me guess. It's delayed." },
   smelt:    { jab: "People leave the carriage when I sit down!", boss: "I let off steam at EVERY station!", back: "I know. We all smelt it." },

@@ -34,7 +34,7 @@ export async function say(side, text) {
   app.removeEventListener('pointerdown', tap); box.remove();
 }
 /** Derek crosses the stage while everyone politely waits. */
-async function derek(text) {
+export async function derek(text) {
   const el = document.createElement('div'); el.className = 'derek'; el.innerHTML = `<p></p>${puppet('derek')}`; el.firstChild.textContent = text; $('.stage').append(el);
   await stroll(el); el.remove();
 }
