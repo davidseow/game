@@ -5,6 +5,7 @@ import { FOES, AREAS } from './foes.js';
 import { LINES } from './lines.js';
 import { PERKS, rank, owed } from './perks.js';
 import { finale, ENDING } from './finale.js';
+import { isMuted, setMuted } from './sound.js';
 import { dance } from './moves.js';
 import { fight, stage, say, choose, actor } from './duel-view.js';
 
@@ -47,7 +48,8 @@ let at = openAreas() - 1; // the area on show
 function map() {
   const area = AREAS[at], crew = area.foes.filter(f => !FOES[f].boss), ready = crew.every(f => G.beaten.includes(f));
   const total = Object.keys(LINES).length * 2, known = G.book.jabs.size + G.book.backs.size;
-  app.innerHTML = `<header class="top"><div class="nav"><button id="prev" aria-label="Previous area"${at ? '' : ' disabled'}>‹</button><h2>${area.name}</h2><button id="next" aria-label="Next area"${at < openAreas() - 1 ? '' : ' disabled'}>›</button></div><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div>`;
+  app.innerHTML = `<header class="top"><div class="nav"><button id="prev" aria-label="Previous area"${at ? '' : ' disabled'}>‹</button><h2>${area.name}</h2><button id="next" aria-label="Next area"${at < openAreas() - 1 ? '' : ' disabled'}>›</button></div><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div><footer class="foot"><button id="mute">Sound: ${isMuted() ? 'off' : 'on'}</button></footer>`;
+  app.querySelector('#mute').onclick = ev => { setMuted(!isMuted()); ev.target.textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; };
   app.querySelector('#prev').onclick = () => { at--; map(); }; app.querySelector('#next').onclick = () => { at++; map(); };
   for (const id of area.foes) {
     const f = FOES[id], locked = f.boss && !ready, b = document.createElement('button');

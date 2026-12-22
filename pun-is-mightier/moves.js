@@ -1,6 +1,7 @@
 // The slapstick: things thrown when a line lands, and a different way to fall apart for each loser.
 // Uses the Web Animations API on the shared puppet skeleton, so every gag works on every puppet.
 import { INK, p, e, r, txt } from './puppets.js';
+import { sfx } from './sound.js';
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches, FAST = new URLSearchParams(location.search).has('fast');
 const stage = () => document.querySelector('.stage');
 const part = (side, q) => stage().querySelector(`.actor.${side} ${q}`);
@@ -52,8 +53,9 @@ THINGS.bottom = THINGS.boot; // straight up it
 async function hurl(side, kind) {
   const t = THINGS[kind], area = stage().getBoundingClientRect(), f = part(side, '.p-eyes').getBoundingClientRect();
   const x = f.left + f.width / 2 - area.left - 48, y = f.top + f.height / 2 - area.top - 48, from = side === 'foe' ? -80 : area.width + 20;
-  const el = document.createElement('div'); el.className = 'thing'; el.innerHTML = svg(t.fly, 96); stage().append(el);
+  const el = document.createElement('div'); el.className = 'thing'; el.innerHTML = svg(t.fly, 96); stage().append(el); sfx.whoosh();
   await go(el, [{ transform: `translate(${from}px, ${area.height}px) rotate(0)` }, { transform: `translate(${(from + x) / 2}px, ${y - 60}px) rotate(400deg)`, easing: 'ease-in' }, { transform: `translate(${x}px, ${y}px) rotate(720deg)` }], 520, { easing: 'linear', stay: true });
+  if (['wind', 'smelt', 'smell', 'toilet', 'poop'].includes(kind)) sfx.parp(); else if (t.splat) sfx.splat(); else sfx.bonk();
   if (t.splat) { el.innerHTML = svg(t.splat, 116); go(el, [{ transform: `translate(${x - 10}px, ${y - 10}px) scale(.4)` }, { transform: `translate(${x - 10}px, ${y - 10}px) scale(1.15)`, offset: .12 }, { transform: `translate(${x - 10}px, ${y}px)`, offset: .5 }, { transform: `translate(${x - 10}px, ${y + 150}px) scale(.7, 1.3)`, opacity: 0 }], 1500, { stay: true }).then(() => el.remove()); }
   else go(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: `translate(${x + (from > 0 ? 60 : -60)}px, ${y - 80}px) rotate(-200deg)` }, { transform: `translate(${x + (from > 0 ? 120 : -120)}px, ${area.height}px) rotate(-420deg)` }], 700, { stay: true }).then(() => el.remove());
 }
@@ -70,7 +72,7 @@ const REACTIONS = [
   side => go(part(side, '.act'), [{ transform: 'none' }, { transform: 'scale(1.6, .25)' }, { transform: 'scale(.7, 1.35)' }, { transform: 'scale(1.15, .85)' }, { transform: 'none' }], 750),
 ];
 const any = list => list[Math.floor(Math.random() * list.length)];
-export function cheer() { stage().querySelectorAll('.crowd svg').forEach((s, i) => go(s, [{ transform: 'none' }, { transform: 'translateY(-16px) rotate(6deg)' }, { transform: 'none' }, { transform: 'translateY(-10px) rotate(-6deg)' }, { transform: 'none' }], 700, { delay: FAST ? 0 : i * 45 })); }
+export function cheer() { sfx.crowd(); stage().querySelectorAll('.crowd svg').forEach((s, i) => go(s, [{ transform: 'none' }, { transform: 'translateY(-16px) rotate(6deg)' }, { transform: 'none' }, { transform: 'translateY(-10px) rotate(-6deg)' }, { transform: 'none' }], 700, { delay: FAST ? 0 : i * 45 })); }
 /** line: the comeback that landed, if there was one, so the right thing gets thrown. */
 export async function hit(side, roll, line) {
   if (CALM) return;
@@ -209,7 +211,7 @@ const KO = {
   },
 };
 export async function knockout(side, id) {
-  stage().querySelector('.actor.' + side).classList.remove('idle'); face(side, true); if (!CALM) { cheer(); await KO[id](); }
+  stage().querySelector('.actor.' + side).classList.remove('idle'); face(side, true); if (!CALM) { cheer(); if (side === 'foe') sfx.fall(); await KO[id](); }
 }
 /** The winner celebrates, without dignity. */
 export function dance(side) {
@@ -227,10 +229,12 @@ const LITERAL = {
     await go(part('foe', '.p-head'), [{ transform: 'none' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(8deg)' }, { transform: 'none' }], 500); go(el, [{ opacity: 1 }, { opacity: 1, offset: .9 }, { opacity: 0 }], 4200, { stay: true }).then(() => el.remove());
   },
   async roof() {
+    sfx.boing();
     const act = part('foe', '.act'); await go(act, [{ transform: 'none' }, { transform: 'scale(1.2, .5)' }, { transform: 'translateY(-150%) scale(.9, 1.2)' }], 700, { stay: true }); stage().animate([{ transform: 'none' }, { transform: 'translateY(12px)' }, { transform: 'translateY(-7px)' }, { transform: 'none' }], FAST ? 1 : 350);
     await go(act, [{ transform: 'translateY(-150%) scale(1.3, .5)' }, { transform: 'translateY(-150%) scale(1.3, .5)' }], 700, { stay: true }); await go(act, [{ transform: 'translateY(-150%) rotate(0)', easing: 'ease-in' }, { transform: 'translateY(6%) scale(1.4, .4)' }, { transform: 'none' }], 900, { stay: true });
   },
   async marbles() {
+    for (let i = 0; i < 12; i++) setTimeout(sfx.tick, 600 + i * 90);
     const s = stage(), area = s.getBoundingClientRect(), f = part('foe', '.p-eyes').getBoundingClientRect(), all = [];
     for (let i = 0; i < 18; i++) { const el = document.createElement('div'), x = f.left - area.left; el.className = 'thing'; el.innerHTML = svg(e(0, 0, 40, 40, ['#d1403a', '#eeb02c', '#20766e', '#8fb7c9'][i % 4]) + p('M-14 -14 q12 -12 22 -4', 'none'), 18); s.append(el);
       all.push(go(el, [{ transform: `translate(${x}px, ${f.top - area.top}px)` }, { transform: `translate(${x + (i % 5 - 2) * 24}px, ${area.height * .86}px)`, easing: 'ease-out' }, { transform: `translate(${x + (i % 5 - 2) * 50}px, ${area.height * .72}px)` }, { transform: `translate(${(i * 53) % area.width}px, ${area.height * .87}px)` }], 1500, { delay: FAST ? 0 : i * 60, stay: true })); }

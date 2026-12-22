@@ -93,3 +93,4 @@ h1, h2, p { margin: 0; }
 .welded { text-align: center; font-size: 24px; font-weight: bold; }
 .express { animation: express 14s infinite linear; } @keyframes express { 0%, 20% { transform: translateX(-420px); } 60%, 100% { transform: translateX(560px); } }
 .doom { animation: doom .5s infinite alternate; } @keyframes doom { from { filter: none; } to { filter: invert(1) hue-rotate(180deg); } }
+.foot { display: flex; gap: 10px; padding: 10px 16px max(14px, env(safe-area-inset-bottom)); border-top: 3px solid var(--ink); } .foot button { flex: 1; }
