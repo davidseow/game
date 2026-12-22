@@ -109,6 +109,8 @@ export async function fight(id, foe, area, book, parried, perks, skills) {
   if (foe.boss) await bossCard(foe);
   await say('foe', foe.intro);
   const land = async (side, roll, line) => { if (Math.random() < .45) heckle(d.pick(HECKLES[side === 'foe' ? 'good' : 'bad'])); if (roll) await note("You're on a roll! Double damage"); hud(d); await hit(side, roll, line); if (d.muttered) { d.muttered = false; await say('you', '...and ANOTHER thing.'); await note('The Last Word! You refuse to lie down'); } };
+  // A comeback has landed: sometimes they have something to say about it.
+  const sulk = async () => { if (!d.over && Math.random() < .4) await say('foe', d.pick(foe.ow)); };
   const ouch = r => r.blocked ? (sfx.boing(), note('Boing! It bounced off your bumbrella')) : land('you', false, r.line);
   while (!d.over) {
     if (d.turn === 'you') {
@@ -121,15 +123,15 @@ export async function fight(id, foe, area, book, parried, perks, skills) {
       }
       await say('you', LINES[pick].jab);
       const r = d.jab(pick);
-      if (r.hit) { await say('foe', d.pick(FLUBS)); await land('foe', r.roll); }
+      if (r.hit) { await say('foe', d.pick([...FLUBS, ...foe.ow, ...foe.ow])); await land('foe', r.roll); }
       else { parried.add(pick); await say('foe', LINES[pick].back); if (r.learned) { sfx.learn(); await note("Ooh, that's good. You write it down. New comeback!", 1900); } else await ouch({ ...r, line: pick }); }
     } else {
       const a = d.attack();
-      if (a.item) { await say('foe', a.item.ask); const r = d.trickDone(await solve(a, false, secs)); if (r.hit) await land('foe', r.roll, a.kind); else await ouch(r); continue; }
+      if (a.item) { await say('foe', a.item.ask); const r = d.trickDone(await solve(a, false, secs)); if (r.hit) { await land('foe', r.roll, a.kind); await sulk(); } else await ouch(r); continue; }
       await say('foe', a.text); if (a.isNew) { sfx.learn(); await note('New jab learned!'); }
       const pick = await choose(a.text, a.replies.map((x, i) => ({ value: i, text: x.text })));
       await say('you', a.replies[pick].text);
-      const r = d.reply(a.replies[pick].id); if (!r.hit) await say('foe', a.replies[pick].react || d.pick(WRONG)); if (r.hit) await land('foe', r.roll, a.id); else await ouch(r);
+      const r = d.reply(a.replies[pick].id); if (!r.hit) await say('foe', a.replies[pick].react || d.pick(WRONG)); if (r.hit) { await land('foe', r.roll, a.id); await sulk(); } else await ouch(r);
     }
   }
   const won = d.over === 'you';
