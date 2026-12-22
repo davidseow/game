@@ -21,8 +21,11 @@ const $ = q => app.querySelector(q);
 
 /** Speak a line. A tap finishes the typing, and a second tap moves on. */
 export async function say(side, text) {
-  const box = document.createElement('div'), who = $('.actor.' + side); box.className = 'bubble ' + side + (text.length > 70 ? ' low' : ''); // long lines go below the stage, clear of the faces
-  app.append(box); who.classList.add('talk');
+  const box = document.createElement('div'), who = $('.actor.' + side); box.className = 'bubble ' + side; box.textContent = text; app.append(box);
+  // It goes above the heads if the whole line fits there, and otherwise below the stage, clear of the faces.
+  const eyes = Math.min(...[...app.querySelectorAll('.actor .p-eyes')].map(x => x.getBoundingClientRect().top).filter(y => y > 0));
+  if (box.getBoundingClientRect().bottom > eyes - 4) box.classList.add('low');
+  who.classList.add('talk');
   let taps = 0; const tap = () => { taps++; }; app.addEventListener('pointerdown', tap);
   for (let i = 1; i <= text.length && !taps && !FAST; i++) { box.textContent = text.slice(0, i); if (i % 3 === 1 && text[i - 1] !== ' ') sfx.babble(side === 'you' ? 'paige' : speaker, text[i - 1]); await wait(24); }
   box.textContent = text; who.classList.remove('talk');
