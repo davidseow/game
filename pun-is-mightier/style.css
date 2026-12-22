@@ -35,6 +35,17 @@ h1, h2, p { margin: 0; }
 .crowd { position: absolute; left: 0; right: 0; bottom: -4px; height: 13%; z-index: 4; display: flex; justify-content: space-around; align-items: flex-end; pointer-events: none; }
 .crowd svg { width: 13%; overflow: visible; }
 
+.pupil { transform-box: fill-box; transform-origin: 20% 40%; } .idle .pupil { animation: googly 3.7s infinite; } .idle .pupil + * + .pupil { animation-duration: 2.9s; }
+.txt { transform-box: fill-box; transform-origin: center; } .actor.foe .txt { transform: scaleX(-1); }
+.p-pet { transform-origin: 100px 60px; } .p-front .p-pet { transform-origin: 154px 170px; } .idle .p-pet { animation: pet 2.3s infinite; }
+.p-tache { transform-origin: 114px 88px; } .talk .p-tache { animation: tache .2s infinite alternate; }
+.bob { animation: bob 2.6s infinite; } .shark { animation: shark 11s infinite linear; }
+@keyframes googly { 0%, 40% { transform: none; } 48% { transform: translate(-45%, 30%) rotate(200deg); } 56%, 80% { transform: translate(5%, 35%); } 86% { transform: translate(-30%, -40%); } }
+@keyframes pet { 0%, 70%, 100% { transform: none; } 76%, 88% { transform: rotate(-7deg); } 82%, 94% { transform: rotate(7deg); } }
+@keyframes tache { from { transform: rotate(-7deg); } to { transform: rotate(7deg) scaleX(1.08); } }
+@keyframes bob { 0%, 80%, 100% { transform: none; } 90% { transform: translateY(-9px); } }
+@keyframes shark { from { transform: translateX(-160px); } to { transform: translateX(340px); } }
+
 /* Title */
 .title { position: absolute; top: max(24px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; z-index: 5; padding: 0 16px; }
 .title h1 { font-size: clamp(34px, 11vw, 52px); line-height: .98; text-wrap: balance; }
