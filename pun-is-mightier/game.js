@@ -48,7 +48,8 @@ let at = openAreas() - 1; // the area on show
 function map() {
   const area = AREAS[at], crew = area.foes.filter(f => !FOES[f].boss), ready = crew.every(f => G.beaten.includes(f));
   const total = Object.keys(LINES).length * 2, known = G.book.jabs.size + G.book.backs.size;
-  app.innerHTML = `<header class="top"><div class="nav"><button id="prev" aria-label="Previous area"${at ? '' : ' disabled'}>‹</button><h2>${area.name}</h2><button id="next" aria-label="Next area"${at < openAreas() - 1 ? '' : ' disabled'}>›</button></div><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div><footer class="foot"><button id="mute">Sound: ${isMuted() ? 'off' : 'on'}</button></footer>`;
+  app.innerHTML = `<header class="top"><div class="nav"><button id="prev" aria-label="Previous area"${at ? '' : ' disabled'}>‹</button><h2>${area.name}</h2><button id="next" aria-label="Next area"${at < openAreas() - 1 ? '' : ' disabled'}>›</button></div><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div><footer class="foot"><button id="quips">Quip book</button><button id="mute">Sound: ${isMuted() ? 'off' : 'on'}</button></footer>`;
+  app.querySelector('#quips').onclick = quips;
   app.querySelector('#mute').onclick = ev => { setMuted(!isMuted()); ev.target.textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; };
   app.querySelector('#prev').onclick = () => { at--; map(); }; app.querySelector('#next').onclick = () => { at++; map(); };
   for (const id of area.foes) {
@@ -58,6 +59,21 @@ function map() {
     b.innerHTML = `<span class="face">${puppet(id)}</span><span><b>${f.name}</b>${locked ? 'Beat the other three first' : f.job}<br><em>${G.beaten.includes(id) ? 'Beaten. ' : ''}${locked || !lessons ? '' : `Can teach you ${lessons} line${lessons > 1 ? 's' : ''}`}</em></span>`;
     b.onclick = () => duel(id); app.querySelector('.foes').append(b);
   }
+}
+
+/** Every line you have heard. A missing half says who to go and argue with. */
+function quips() {
+  const { jabs, backs } = G.book, ids = Object.keys(LINES), known = ids.filter(id => jabs.has(id) || backs.has(id));
+  const reachable = AREAS.slice(0, openAreas()).flatMap(a => a.foes);
+  app.innerHTML = `<header class="top"><h2>Quip book</h2><p>${known.filter(id => jabs.has(id) && backs.has(id)).length} of ${ids.length} complete. Bosses twist the insult, but the comeback still fits.</p></header><div class="foes"></div><footer class="foot"><button class="main">Shut the book</button></footer>`;
+  for (const id of known) {
+    const div = document.createElement('div'), a = document.createElement('p'), b = document.createElement('p'); div.className = 'quip';
+    const teacher = reachable.find(f => FOES[f].knows.includes(id)), talker = reachable.find(f => !FOES[f].boss && FOES[f].jabs.includes(id));
+    a.textContent = jabs.has(id) ? `"${LINES[id].jab}"` : `Not heard yet.${talker ? ` Let ${FOES[talker].name} talk.` : ''}`; if (!jabs.has(id)) a.className = 'gone';
+    b.textContent = backs.has(id) ? `"${LINES[id].back}"` : `No comeback yet.${teacher ? ` Say it to ${FOES[teacher].name} and listen.` : ''}`; b.className = backs.has(id) ? 'back' : 'gone';
+    div.append(a, b); app.querySelector('.foes').append(div);
+  }
+  app.querySelector('.foot button').onclick = map;
 }
 
 async function duel(id) {

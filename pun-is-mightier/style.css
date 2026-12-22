@@ -94,3 +94,4 @@ h1, h2, p { margin: 0; }
 .express { animation: express 14s infinite linear; } @keyframes express { 0%, 20% { transform: translateX(-420px); } 60%, 100% { transform: translateX(560px); } }
 .doom { animation: doom .5s infinite alternate; } @keyframes doom { from { filter: none; } to { filter: invert(1) hue-rotate(180deg); } }
 .foot { display: flex; gap: 10px; padding: 10px 16px max(14px, env(safe-area-inset-bottom)); border-top: 3px solid var(--ink); } .foot button { flex: 1; }
+.quip { background: var(--page); border: 3px solid var(--ink); border-radius: 12px; padding: 10px 14px; } .quip .back { color: var(--teal); font-weight: bold; margin-top: 4px; } .quip .gone { color: #6a4a1c; margin-top: 4px; font-size: 15px; }
