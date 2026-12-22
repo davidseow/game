@@ -59,6 +59,7 @@ export class Duel {
   attack() {
     if (this.foe.tricks && this.rnd() < .45) return this.puzzle(this.pick(this.foe.tricks), 'def');
     let left = this.foe.jabs.filter(id => !this.said.has(id));
+    if (!left.length) left = [...this.book.backs].filter(id => !this.said.has(id)); // out of their own material: they steal old insults you can already answer
     if (!left.length) { this.said.clear(); left = this.foe.jabs; }
     const id = this.pick(left); this.said.add(id);
     const isNew = !this.foe.boss && !this.book.jabs.has(id); if (isNew) this.book.jabs.add(id);
