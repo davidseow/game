@@ -27,9 +27,9 @@ Each game picks its own stack. Ask before you choose one for a new game, then re
   - Analytics: `analytics.js` sends GA4 events, all starting `bi_`, to the same property as Gator Grab Auto. Only the published copy sends (or any copy with `?debug`). Bump `VERSION` there with each release.
   - Undo one feature: `node revert.mjs <commit>` from the game folder. It merges word by word, because plain `git revert` often conflicts on the long lines.
   - Balance check after changing a monster: `node sim.mjs` (a player who knows the tricks should win, a random one should struggle).
-- **The Pun Is Mightier** (`pun-is-mightier/`): an insult-duelling RPG. Plain HTML, CSS and JS modules, no build step, no dependencies. Puppets are SVG drawn in code (`puppets.js`), slapstick is in `moves.js`, jokes in `lines.js`, foes in `foes.js`. Rules are in `duel.js`, with no drawing. Storage key: `pun-is-mightier.save`.
+- **The Pun Is Mightier** (`pun-is-mightier/`): an insult-duelling RPG. Plain HTML, CSS and JS modules, no build step, no dependencies. Puppets are SVG drawn in code (`puppets.js`), slapstick is in `moves.js`, insults and comebacks in `lines.js`, wordplay puzzles in `tricks.js`, foes and areas in `foes.js`, the last boss in `finale.js`. Rules are in `duel.js`, with no drawing. Each comeback must answer both its everyday jab and its boss line. New files must also be added to the offline list in `sw.js`. Raise `V` in `game.js` if line ids change. Storage key: `pun-is-mightier.save`.
   - Run: `cd pun-is-mightier && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone. Add `?fast` to skip the waiting when testing.
-  - Balance check after changing a foe or a line: `node sim.mjs` (a careful player should need one to three tries per foe, a guesser should struggle).
+  - Balance check after changing a foe or a line: `node sim.mjs` (it plays all 20 foes: a careful player should need one to three tries each, a guesser should struggle).
 
 Requirements in the README that affect design:
 - Daily Word Ladder must work offline, with the word list bundled in the app and a seeded puzzle each day.
