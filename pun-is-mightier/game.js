@@ -119,7 +119,7 @@ async function duel(id) {
 
   if (won && foe.boss && first) track(id === 'literal' ? 'game_done' : 'area_done', { area: AREAS[at].id, lines: G.book.jabs.size + G.book.backs.size, duels: Object.values(G.tries).reduce((a, b) => a + b, 0) });
   if (won && foe.boss && first && AREAS[at].talk) { stage(id, AREAS[at].id); for (const [who, text] of AREAS[at].talk) await say(who, text); }
-  if (won && id === 'literal') { stage('quill', 'harbour'); for (const [who, text] of ENDING) await say(who, text); await derek('FOUND IT!'); await newHats(); return theEnd(); }
+  if (won && id === 'literal') { stage('quill', 'harbour'); music('harbour'); for (const [who, text] of ENDING) await say(who, text); await derek('FOUND IT!'); await newHats(); return theEnd(); }
   const got = G.book.jabs.size + G.book.backs.size - before, learned = got ? `You learned ${got} new line${got > 1 ? 's' : ''}.` : '';
   const go = await choose(won ? `${foe.name} is lost for words! ${learned}` : `You've been out-witted. ${learned || 'Listen for the comeback that fits.'}`,
     [...(won ? [] : [{ text: 'Go again', value: 'again', main: true }]), { text: won && foe.boss && first && AREAS[at + 1] ? `On to ${AREAS[at + 1].name}` : `Back to ${AREAS[at].name}`, value: 'back', main: won }]);

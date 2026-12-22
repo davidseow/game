@@ -5,7 +5,7 @@ import { LINES, FLUBS, WRONG, HECKLES, DEREK } from './lines.js';
 import { puppet } from './puppets.js';
 import { scene, crowd } from './scenes.js';
 import { track } from './analytics.js';
-import { sfx, music, mood, ending } from './sound.js';
+import { sfx, music, mood, ending, duck } from './sound.js';
 import { hit, knockout, dance, legIt, stroll } from './moves.js';
 
 const FAST = new URLSearchParams(location.search).has('fast'); // for testing: no waiting
@@ -25,10 +25,10 @@ export async function say(side, text) {
   // It goes above the heads if the whole line fits there, and otherwise below the stage, clear of the faces.
   const eyes = Math.min(...[...app.querySelectorAll('.actor .p-eyes')].map(x => x.getBoundingClientRect().top).filter(y => y > 0));
   if (box.getBoundingClientRect().bottom > eyes - 4) box.classList.add('low');
-  who.classList.add('talk');
+  who.classList.add('talk'); duck(true);
   let taps = 0; const tap = () => { taps++; }; app.addEventListener('pointerdown', tap);
   for (let i = 1; i <= text.length && !taps && !FAST; i++) { box.textContent = text.slice(0, i); if (i % 3 === 1 && text[i - 1] !== ' ') sfx.babble(side === 'you' ? 'paige' : speaker, text[i - 1]); await wait(24); }
-  box.textContent = text; who.classList.remove('talk');
+  box.textContent = text; who.classList.remove('talk'); duck(false);
   const seen = taps, until = performance.now() + (FAST ? 0 : 900 + text.length * 32);
   while (performance.now() < until && taps === seen) await wait(40);
   app.removeEventListener('pointerdown', tap); box.remove();

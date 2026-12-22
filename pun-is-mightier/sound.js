@@ -8,6 +8,8 @@ addEventListener('pointerdown', () => {
   if (ctx.state !== 'running') ctx.resume();
 }, true);
 const levels = () => { if (out) { out.gain.value = mode === 2 ? 0 : .5; band.gain.value = mode ? 0 : .3; } };
+/** Dip the band while somebody talks, so the jokes come first. It creeps back slowly, so it doesn't bob up between lines. */
+export const duck = on => { if (band && !mode) band.gain.setTargetAtTime(on ? .17 : .3, ctx.currentTime, on ? .06 : .5); };
 export const soundMode = () => ['everything', 'no music', 'off'][mode];
 export function nextSoundMode() { mode = (mode + 1) % 3; levels(); try { localStorage.setItem(KEY, mode); } catch { /* fine */ } return soundMode(); }
 const ready = () => ctx && !mode && !FAST && ctx.state === 'running' ? { ctx, out: band } : null;
