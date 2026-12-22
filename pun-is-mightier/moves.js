@@ -1,6 +1,6 @@
 // The slapstick: things thrown when a line lands, and a different way to fall apart for each loser.
 // Uses the Web Animations API on the shared puppet skeleton, so every gag works on every puppet.
-import { INK, p, e } from './puppets.js';
+import { INK, p, e, r, txt } from './puppets.js';
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches, FAST = new URLSearchParams(location.search).has('fast');
 const stage = () => document.querySelector('.stage');
 const part = (side, q) => stage().querySelector(`.actor.${side} ${q}`);
@@ -14,15 +14,24 @@ const THINGS = {
   pie: { fly: p('M-34 0 H34 L24 16 H-24Z', '#c79a55') + p('M-32 0 Q-30 -20 -14 -14 Q0 -34 14 -14 Q30 -20 32 0Z', '#fffaf0'), splat: p('M-36 -4 Q-46 -30 -18 -30 Q0 -48 18 -30 Q46 -32 36 -2 Q42 28 14 26 Q8 48 -2 28 Q-34 34 -36 -4Z', '#fffaf0') },
   boot: { fly: p('M-16 -34 H12 V6 Q38 6 38 26 H-16Z', '#7a3f24') + p('M-16 26 H38'), splat: '' },
   fish: { fly: p('M-36 0 Q-6 -30 24 0 L42 -16 V16 L24 0 Q-6 30 -36 0Z', '#8fb7c9') + e(-20, -4, 4, 4, INK), splat: '' },
+  // one for each comeback in lines.js, thrown when that comeback lands
+  crabs: { fly: p('M-26 4 L-42 -14 M26 4 L42 -14 M-22 14 L-40 24 M22 14 L40 24 M-8 -12 V-24 M8 -12 V-24') + e(-42, -20, 10, 8, '#d1403a') + e(42, -20, 10, 8, '#d1403a') + e(0, 4, 28, 18, '#d1403a') + e(-8, -26, 6, 6, '#fff') + e(8, -26, 6, 6, '#fff') + p('M-8 8 Q0 14 8 8'), splat: '' },
+  trousers: { fly: p('M-24 -36 H24 L30 38 H6 L0 -6 L-6 38 H-30Z', '#8a4b6b') + p('M-24 -26 H24') + e(-14, 6, 4, 4, '#eeb02c') + e(15, 16, 4, 4, '#eeb02c'), splat: '' },
+  poop: { fly: r(-22, -26, 44, 44, '#fffaf0', 8) + e(0, -26, 22, 9, '#fffaf0') + e(0, -26, 8, 4, '#a9714b') + p('M22 0 Q36 14 24 36 L10 30 L12 18'), splat: '' },
+  wind: { fly: p('M-30 14 Q-46 -6 -24 -14 Q-18 -36 4 -26 Q30 -34 30 -10 Q46 4 28 18 Q0 34 -30 14Z', '#9dbb4a'), splat: p('M-44 18 Q-60 -10 -34 -20 Q-24 -50 6 -36 Q44 -44 42 -12 Q62 8 38 26 Q0 46 -44 18Z', '#9dbb4a') + p('M-22 -4 q8 -10 16 0 t16 0 M-10 12 q8 -10 16 0') },
+  sea: { fly: r(-26, -34, 52, 68, '#fffaf0', 3) + p('M-16 18 H16 M-16 26 H8') + txt(0, 6, 40, 'D', '#d1403a'), splat: '' },
+  two: { fly: r(-30, -36, 60, 72, '#20766e', 5) + p('M-20 -36 V36') + txt(5, -4, 13, 'BIG') + txt(5, 12, 13, 'WORDS'), splat: '' },
+  escape: { fly: `<circle r="28" fill="none" stroke="${INK}" stroke-width="24"/><circle r="28" fill="none" stroke="#fffaf0" stroke-width="16"/><circle r="28" fill="none" stroke="#d1403a" stroke-width="16" stroke-dasharray="22 22"/>`, splat: '' },
   roll: { fly: e(0, 0, 36, 22, '#c79a55') + p('M-18 -12 L-8 4 M-2 -16 L8 4 M14 -14 L22 0'), splat: '' },
 };
+THINGS.bottom = THINGS.boot; // straight up it
 /** Throw something at a side's face. It sticks, slides off, or bounces. */
 async function hurl(side, kind) {
   const t = THINGS[kind], area = stage().getBoundingClientRect(), f = part(side, '.p-eyes').getBoundingClientRect();
-  const x = f.left + f.width / 2 - area.left - 32, y = f.top + f.height / 2 - area.top - 32, from = side === 'foe' ? -80 : area.width + 20;
-  const el = document.createElement('div'); el.className = 'thing'; el.innerHTML = svg(t.fly, 64); stage().append(el);
+  const x = f.left + f.width / 2 - area.left - 48, y = f.top + f.height / 2 - area.top - 48, from = side === 'foe' ? -80 : area.width + 20;
+  const el = document.createElement('div'); el.className = 'thing'; el.innerHTML = svg(t.fly, 96); stage().append(el);
   await go(el, [{ transform: `translate(${from}px, ${area.height}px) rotate(0)` }, { transform: `translate(${(from + x) / 2}px, ${y - 60}px) rotate(400deg)`, easing: 'ease-in' }, { transform: `translate(${x}px, ${y}px) rotate(720deg)` }], 520, { easing: 'linear', stay: true });
-  if (t.splat) { el.innerHTML = svg(t.splat, 84); go(el, [{ transform: `translate(${x - 10}px, ${y - 10}px) scale(.4)` }, { transform: `translate(${x - 10}px, ${y - 10}px) scale(1.15)`, offset: .12 }, { transform: `translate(${x - 10}px, ${y}px)`, offset: .5 }, { transform: `translate(${x - 10}px, ${y + 150}px) scale(.7, 1.3)`, opacity: 0 }], 1500, { stay: true }).then(() => el.remove()); }
+  if (t.splat) { el.innerHTML = svg(t.splat, 116); go(el, [{ transform: `translate(${x - 10}px, ${y - 10}px) scale(.4)` }, { transform: `translate(${x - 10}px, ${y - 10}px) scale(1.15)`, offset: .12 }, { transform: `translate(${x - 10}px, ${y}px)`, offset: .5 }, { transform: `translate(${x - 10}px, ${y + 150}px) scale(.7, 1.3)`, opacity: 0 }], 1500, { stay: true }).then(() => el.remove()); }
   else go(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: `translate(${x + (from > 0 ? 60 : -60)}px, ${y - 80}px) rotate(-200deg)` }, { transform: `translate(${x + (from > 0 ? 120 : -120)}px, ${area.height}px) rotate(-420deg)` }], 700, { stay: true }).then(() => el.remove());
 }
 
@@ -39,9 +48,10 @@ const REACTIONS = [
 ];
 const any = list => list[Math.floor(Math.random() * list.length)];
 export function cheer() { stage().querySelectorAll('.crowd svg').forEach((s, i) => go(s, [{ transform: 'none' }, { transform: 'translateY(-16px) rotate(6deg)' }, { transform: 'none' }, { transform: 'translateY(-10px) rotate(-6deg)' }, { transform: 'none' }], 700, { delay: FAST ? 0 : i * 45 })); }
-export async function hit(side, roll) {
+/** line: the comeback that landed, if there was one, so the right thing gets thrown. */
+export async function hit(side, roll, line) {
   if (CALM) return;
-  await hurl(side, roll ? 'roll' : side === 'you' ? any(['tomato', 'boot']) : any(['tomato', 'pie', 'fish', 'boot']));
+  await hurl(side, roll ? 'roll' : THINGS[line] ? line : side === 'you' ? any(['tomato', 'boot']) : any(['tomato', 'pie', 'fish', 'boot']));
   face(side, true); cheer(); await any(REACTIONS)(side); face(side, false);
 }
 
