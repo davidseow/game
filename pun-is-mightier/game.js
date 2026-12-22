@@ -6,6 +6,7 @@ import { LINES } from './lines.js';
 import { PERKS, rank, owed } from './perks.js';
 import { finale, ENDING } from './finale.js';
 import { isMuted, setMuted } from './sound.js';
+import { HATS, wear, wonHats } from './hats.js';
 import { track } from './analytics.js';
 import { dance } from './moves.js';
 import { fight, stage, say, choose, actor } from './duel-view.js';
@@ -13,10 +14,11 @@ import { fight, stage, say, choose, actor } from './duel-view.js';
 FOES.literal.ending = finale;
 const app = document.getElementById('app'), KEY = 'pun-is-mightier.save', V = 2; // raise V when the ids in lines.js change: older saves then start afresh
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; if (saved.v !== V) saved = {}; } catch { /* a broken save starts afresh */ }
-const G = { met: !!saved.met, beaten: saved.beaten || [], parried: saved.parried || {}, perks: saved.perks || {}, tries: saved.tries || {},
+const G = { met: !!saved.met, beaten: saved.beaten || [], parried: saved.parried || {}, perks: saved.perks || {}, tries: saved.tries || {}, losses: saved.losses || 0, hat: saved.hat || 'feather', hats: saved.hats || ['feather'], mic: saved.mic || 0,
   book: { jabs: new Set(saved.jabs || ['crabs', 'trousers']), backs: new Set(saved.backs || ['crabs']) } };
+wear(G.hat);
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: V, met: G.met, beaten: G.beaten, parried: G.parried, perks: G.perks, tries: G.tries, jabs: [...G.book.jabs], backs: [...G.book.backs] })); } catch { /* private browsing: play on without saving */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ v: V, met: G.met, beaten: G.beaten, parried: G.parried, perks: G.perks, tries: G.tries, losses: G.losses, hat: G.hat, hats: G.hats, mic: G.mic, jabs: [...G.book.jabs], backs: [...G.book.backs] })); } catch { /* private browsing: play on without saving */ }
 }
 
 // Lines are learned mid-duel, so save if the app is closed or switched away from.
@@ -46,15 +48,16 @@ async function opening() {
   G.met = true; save(); track('intro_done'); map();
 }
 
+const TOTAL = Object.keys(LINES).length * 2;
 const openAreas = () => AREAS.filter((a, i) => !i || AREAS[i - 1].foes.every(f => G.beaten.includes(f))).length;
 const skills = () => AREAS.filter(a => a.skill && a.foes.every(f => G.beaten.includes(f))).map(a => a.skill);
 let at = openAreas() - 1; // the area on show
 
 function map() {
   const area = AREAS[at], crew = area.foes.filter(f => !FOES[f].boss), ready = crew.every(f => G.beaten.includes(f));
-  const total = Object.keys(LINES).length * 2, known = G.book.jabs.size + G.book.backs.size;
-  app.innerHTML = `<header class="top"><div class="nav"><button id="prev" aria-label="Previous area"${at ? '' : ' disabled'}>‹</button><h2>${area.name}</h2><button id="next" aria-label="Next area"${at < openAreas() - 1 ? '' : ' disabled'}>›</button></div><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div><footer class="foot"><button id="quips">Quip book</button><button id="mute">Sound: ${isMuted() ? 'off' : 'on'}</button></footer>`;
-  app.querySelector('#quips').onclick = quips;
+  const total = TOTAL, known = G.book.jabs.size + G.book.backs.size;
+  app.innerHTML = `<header class="top"><div class="nav"><button id="prev" aria-label="Previous area"${at ? '' : ' disabled'}>‹</button><h2>${area.name}</h2><button id="next" aria-label="Next area"${at < openAreas() - 1 ? '' : ' disabled'}>›</button></div><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div><footer class="foot"><button id="quips">Quips</button><button id="hats">Hats</button><button id="mute">Sound: ${isMuted() ? 'off' : 'on'}</button></footer>`;
+  app.querySelector('#quips').onclick = quips; app.querySelector('#hats').onclick = hats;
   app.querySelector('#mute').onclick = ev => { setMuted(!isMuted()); track('sound', { on: isMuted() ? 'no' : 'yes' }); ev.target.textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; };
   app.querySelector('#prev').onclick = () => { at--; map(); }; app.querySelector('#next').onclick = () => { at++; map(); };
   for (const id of area.foes) {
@@ -63,6 +66,9 @@ function map() {
     b.className = 'card' + (locked ? ' locked' : '') + (f.boss ? ' boss' : ''); b.disabled = locked;
     b.innerHTML = `<span class="face">${puppet(id)}</span><span><b>${f.name}</b>${locked ? 'Beat the other three first' : f.job}<br><em>${G.beaten.includes(id) ? 'Beaten. ' : ''}${locked || !lessons ? '' : `Can teach you ${lessons} line${lessons > 1 ? 's' : ''}`}</em></span>`;
     b.onclick = () => duel(id); app.querySelector('.foes').append(b);
+  }
+  if (openAreas() > 2) {
+    const b = document.createElement('button'); b.className = 'mic'; b.innerHTML = `<b>Open Mic Night</b><br>Everyone you've beaten, one after another. ${G.mic ? `Best: ${G.mic}` : 'How long can you last?'}`; b.onclick = openMic; app.querySelector('.foes').append(b);
   }
 }
 
@@ -86,17 +92,19 @@ async function duel(id) {
   const foe = FOES[id], parried = new Set(G.parried[id]), before = G.book.jabs.size + G.book.backs.size, first = !G.beaten.includes(id);
   G.tries[id] = (G.tries[id] || 0) + 1; const began = performance.now();
   track('duel_start', { foe: id, area: AREAS[at].id, attempt: G.tries[id], rematch: first ? 'no' : 'yes' });
-  const won = await fight(id, foe, AREAS[at].id, G.book, parried, G.perks, skills(), G.beaten.length === 0);
+  const { result } = await fight(id, foe, AREAS[at].id, G.book, parried, G.perks, skills(), G.beaten.length === 0), won = result === 'won';
   if (won && first) G.beaten.push(id);
   G.parried[id] = [...parried]; save();
-  track('duel_end', { foe: id, area: AREAS[at].id, attempt: G.tries[id], result: won ? 'won' : won === null ? 'ran' : 'lost', secs: Math.round((performance.now() - began) / 1000), learned: G.book.jabs.size + G.book.backs.size - before });
-  if (won === null) return map();
+  track('duel_end', { foe: id, area: AREAS[at].id, attempt: G.tries[id], result, secs: Math.round((performance.now() - began) / 1000), learned: G.book.jabs.size + G.book.backs.size - before });
+  if (result === 'ran') return map();
+  if (!won) G.losses++;
   if (won && foe.boss && first) track(id === 'literal' ? 'game_done' : 'area_done', { area: AREAS[at].id, lines: G.book.jabs.size + G.book.backs.size, duels: Object.values(G.tries).reduce((a, b) => a + b, 0) });
   if (won && foe.boss && first && AREAS[at].talk) { stage(id, AREAS[at].id); for (const [who, text] of AREAS[at].talk) await say(who, text); }
-  if (won && id === 'literal') { stage('quill', 'harbour'); for (const [who, text] of ENDING) await say(who, text); return theEnd(); }
+  if (won && id === 'literal') { stage('quill', 'harbour'); for (const [who, text] of ENDING) await say(who, text); await newHats(); return theEnd(); }
   const got = G.book.jabs.size + G.book.backs.size - before, learned = got ? `You learned ${got} new line${got > 1 ? 's' : ''}.` : '';
   const go = await choose(won ? `${foe.name} is lost for words! ${learned}` : `You've been out-witted. ${learned || 'Listen for the comeback that fits.'}`,
     [...(won ? [] : [{ text: 'Go again', value: 'again', main: true }]), { text: won && foe.boss && first && AREAS[at + 1] ? `On to ${AREAS[at + 1].name}` : `Back to ${AREAS[at].name}`, value: 'back', main: won }]);
+  await newHats();
   while (owed(G.beaten.length, G.perks) > 0) await rankUp();
   if (won && foe.boss && first && AREAS[at + 1]) at++;
   go === 'again' ? duel(id) : map();
@@ -107,6 +115,40 @@ function theEnd() {
   app.innerHTML = `<section class="stage">${scene('harbour')}<div class="title"><h1>The End</h1><p>of Lord Literal. He's hiking. You finished as <b>${rank(G.beaten.length)}</b>, with ${n} rude lines to your name.</p></div>${actor('you', 'paige')}${actor('foe', 'anne')}${crowd()}</section>
     <section class="panel"><button class="main" id="go">Go and annoy everyone again</button></section>`;
   app.querySelector('#go').onclick = map; dance('you'); dance('foe');
+}
+
+/** Hand over any hat just earned. */
+async function newHats() {
+  for (const k of wonHats(G, TOTAL).filter(k => !G.hats.includes(k))) {
+    G.hats.push(k); save();
+    if (await choose(`New hat: ${HATS[k].name}!`, [{ text: 'Put it on', value: true, main: true }, { text: 'Not with these shoes', value: false }])) { G.hat = k; wear(k); save(); track('hat', { hat: k }); }
+  }
+}
+function hats() {
+  app.innerHTML = `<header class="top"><h2>Hats</h2><p>You own ${G.hats.length} of ${Object.keys(HATS).length}. Only one head, though.</p></header><div class="foes"></div><footer class="foot"><button class="main">Back to the arguing</button></footer>`;
+  for (const [k, h] of Object.entries(HATS)) {
+    const has = G.hats.includes(k), b = document.createElement('button'); wear(k); b.className = 'card hat' + (has ? '' : ' locked'); b.disabled = !has;
+    b.innerHTML = `<span class="face">${puppet('paige')}</span><span><b>${has ? h.name : '???'}</b>${h.how}<br><em>${G.hat === k ? 'Wearing it' : ''}</em></span>`;
+    b.onclick = () => { G.hat = k; save(); track('hat', { hat: k }); hats(); }; app.querySelector('.foes').append(b);
+  }
+  wear(G.hat); app.querySelector('.foot button').onclick = map;
+}
+
+/** Endless: beaten opponents in a random order, with your poise carried from one to the next. */
+async function openMic() {
+  const pool = G.beaten.filter(f => !FOES[f].boss), most = 3 + (G.perks.skin || 0); let hp = most, round = 0, last;
+  track('mic_start', { pool: pool.length });
+  for (;;) {
+    round++; const id = pool.filter(f => f !== last)[Math.floor(Math.random() * (pool.length - 1))]; last = id;
+    const area = AREAS.find(a => a.foes.includes(id)).id, foe = { ...FOES[id], poise: Math.min(9, 3 + Math.floor(round / 2)) };
+    const out = await fight(id, foe, area, G.book, new Set(G.parried[id]), G.perks, skills(), false, { hp, round }); save();
+    if (out.result !== 'won') { round--; break; }
+    hp = Math.min(most, out.hp + 1); if (round > G.mic) { G.mic = round; save(); }
+    if (!await choose(`${round} down! You catch your breath: ${hp} of ${most} poise.`, [{ text: "Who's next?", value: true, main: true }, { text: 'Quit while you are ahead', value: false }])) break;
+  }
+  track('mic_end', { rounds: round, best: G.mic });
+  await choose(`${round} opponent${round === 1 ? '' : 's'} silenced. Best ever: ${G.mic}.${round && round === G.mic ? ' The crowd has nearly finished its turnips!' : ''}`, [{ text: 'Take a bow', value: 1, main: true }]);
+  await newHats(); map();
 }
 
 async function rankUp() {

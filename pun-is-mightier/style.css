@@ -100,3 +100,5 @@ h1, h2, p { margin: 0; }
 @keyframes pop { from { transform: scale(.4) translateY(20px); } }
 .boss-card { position: absolute; z-index: 8; left: -4%; right: -4%; top: 34%; padding: 14px 10%; background: var(--red); color: var(--page); border: solid var(--ink); border-width: 5px 0; text-align: center; animation: slam .35s cubic-bezier(.2, 1.6, .5, 1); transform: rotate(-3deg); }
 .boss-card b { display: block; font-size: 34px; line-height: 1.05; } .boss-card small { font-size: 15px; } .boss-card span { font-size: 16px; } @keyframes slam { from { transform: translateX(-110%) rotate(-3deg); } }
+.mic { flex: none; background: var(--gold); text-align: left; } .foot button { padding: 10px 6px; }
+.card.hat .face { height: 116px; } .card.hat .puppet { width: 92px; margin: 40px 0 0 -7px; }
