@@ -1,22 +1,26 @@
 // Every sound is made here with Web Audio: no files to download. Nothing plays until the first tap, as phones insist.
-const FAST = new URLSearchParams(location.search).has('fast'), KEY = 'pun-is-mightier.mute';
-let ctx, out, muted = false; try { muted = localStorage.getItem(KEY) === '1'; } catch { /* no storage: sound on */ }
+import { play } from './music.js';
+const FAST = new URLSearchParams(location.search).has('fast'), KEY = 'pun-is-mightier.sound';
+let ctx, out, band, mode = 0; // 0: everything, 1: no music, 2: silence
+try { mode = +localStorage.getItem(KEY) || 0; } catch { /* no storage: sound on */ }
 addEventListener('pointerdown', () => {
-  if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); out = ctx.createGain(); out.gain.value = muted ? 0 : .5; out.connect(ctx.destination); }
+  if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); out = ctx.createGain(); out.connect(ctx.destination); band = ctx.createGain(); band.connect(out); levels(); }
   if (ctx.state !== 'running') ctx.resume();
 }, true);
-export const isMuted = () => muted;
-export function setMuted(on) { muted = on; if (out) out.gain.value = on ? 0 : .5; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* fine */ } }
+const levels = () => { if (out) { out.gain.value = mode === 2 ? 0 : .5; band.gain.value = mode ? 0 : .3; } };
+export const soundMode = () => ['everything', 'no music', 'off'][mode];
+export function nextSoundMode() { mode = (mode + 1) % 3; levels(); try { localStorage.setItem(KEY, mode); } catch { /* fine */ } return soundMode(); }
+export const music = id => play(id, () => ctx && !mode && !FAST && ctx.state === 'running' ? { ctx, out: band } : null);
 
 /** One note that can slide from f to g. at: seconds from now. */
 function tone(f, g, len, { type = 'triangle', vol = .25, at = 0 } = {}) {
-  if (!ctx || muted || FAST) return;
+  if (!ctx || mode === 2 || FAST) return;
   const t = ctx.currentTime + at, o = ctx.createOscillator(), v = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, g), t + len);
   v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + .012); v.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(v).connect(out); o.start(t); o.stop(t + len + .03);
 }
 let hiss;
 function noise(len, { freq = 1500, vol = .25, at = 0, q = 1, type = 'bandpass' } = {}) {
-  if (!ctx || muted || FAST) return;
+  if (!ctx || mode === 2 || FAST) return;
   if (!hiss) { hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   const t = ctx.currentTime + at, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), v = ctx.createGain(); s.buffer = hiss; s.loop = true; b.type = type; b.frequency.value = freq; b.Q.value = q;
   v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(b).connect(v).connect(out); s.start(t); s.stop(t + len);

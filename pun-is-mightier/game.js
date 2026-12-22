@@ -5,7 +5,7 @@ import { FOES, AREAS } from './foes.js';
 import { LINES } from './lines.js';
 import { PERKS, rank, owed } from './perks.js';
 import { finale, ENDING } from './finale.js';
-import { isMuted, setMuted } from './sound.js';
+import { soundMode, nextSoundMode, music } from './sound.js';
 import { HATS, wear, wonHats } from './hats.js';
 import { track } from './analytics.js';
 import { dance } from './moves.js';
@@ -34,6 +34,7 @@ function title() {
 }
 
 async function opening() {
+  music('harbour');
   stage('quill', 'harbour');
   for (const [who, text] of [
     ['foe', "Paige! It's a disaster. Lord Literal has banned puns."],
@@ -53,12 +54,14 @@ const openAreas = () => AREAS.filter((a, i) => !i || AREAS[i - 1].foes.every(f =
 const skills = () => AREAS.filter(a => a.skill && a.foes.every(f => G.beaten.includes(f))).map(a => a.skill);
 let at = openAreas() - 1; // the area on show
 
+const soundLabel = () => ({ everything: 'Sound: on', 'no music': 'No music', off: 'Silent' })[soundMode()];
 function map() {
+  music(AREAS[at].id);
   const area = AREAS[at], crew = area.foes.filter(f => !FOES[f].boss), ready = crew.every(f => G.beaten.includes(f));
   const total = TOTAL, known = G.book.jabs.size + G.book.backs.size;
-  app.innerHTML = `<header class="top"><div class="nav"><button id="prev" aria-label="Previous area"${at ? '' : ' disabled'}>‹</button><h2>${area.name}</h2><button id="next" aria-label="Next area"${at < openAreas() - 1 ? '' : ' disabled'}>›</button></div><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div><footer class="foot"><button id="quips">Quips</button><button id="hats">Hats</button><button id="mute">Sound: ${isMuted() ? 'off' : 'on'}</button></footer>`;
+  app.innerHTML = `<header class="top"><div class="nav"><button id="prev" aria-label="Previous area"${at ? '' : ' disabled'}>‹</button><h2>${area.name}</h2><button id="next" aria-label="Next area"${at < openAreas() - 1 ? '' : ' disabled'}>›</button></div><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div><footer class="foot"><button id="quips">Quips</button><button id="hats">Hats</button><button id="mute">${soundLabel()}</button></footer>`;
   app.querySelector('#quips').onclick = quips; app.querySelector('#hats').onclick = hats;
-  app.querySelector('#mute').onclick = ev => { setMuted(!isMuted()); track('sound', { on: isMuted() ? 'no' : 'yes' }); ev.target.textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; };
+  app.querySelector('#mute').onclick = ev => { track('sound', { mode: nextSoundMode() }); ev.target.textContent = soundLabel(); };
   app.querySelector('#prev').onclick = () => { at--; map(); }; app.querySelector('#next').onclick = () => { at++; map(); };
   for (const id of area.foes) {
     const f = FOES[id], locked = f.boss && !ready, b = document.createElement('button');
@@ -111,6 +114,7 @@ async function duel(id) {
 }
 
 function theEnd() {
+  music('harbour');
   const n = G.book.jabs.size + G.book.backs.size;
   app.innerHTML = `<section class="stage">${scene('harbour')}<div class="title"><h1>The End</h1><p>of Lord Literal. He's hiking. You finished as <b>${rank(G.beaten.length)}</b>, with ${n} rude lines to your name.</p></div>${actor('you', 'paige')}${actor('foe', 'anne')}${crowd()}</section>
     <section class="panel"><button class="main" id="go">Go and annoy everyone again</button></section>`;
@@ -141,7 +145,7 @@ async function openMic() {
   for (;;) {
     round++; const id = pool.filter(f => f !== last)[Math.floor(Math.random() * (pool.length - 1))]; last = id;
     const area = AREAS.find(a => a.foes.includes(id)).id, foe = { ...FOES[id], poise: Math.min(9, 3 + Math.floor(round / 2)) };
-    const out = await fight(id, foe, area, G.book, new Set(G.parried[id]), G.perks, skills(), false, { hp, round }); save();
+    music(area); const out = await fight(id, foe, area, G.book, new Set(G.parried[id]), G.perks, skills(), false, { hp, round }); save();
     if (out.result !== 'won') { round--; break; }
     hp = Math.min(most, out.hp + 1); if (round > G.mic) { G.mic = round; save(); }
     if (!await choose(`${round} down! You catch your breath: ${hp} of ${most} poise.`, [{ text: "Who's next?", value: true, main: true }, { text: 'Quit while you are ahead', value: false }])) break;
