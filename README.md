@@ -13,6 +13,7 @@
 - [ ] **Dough or Die** (in progress): a pizza-knight RPG. Circle your finger to spin dough over your head, lift to fling it at Burnt Crusts and Soggy Bottoms. Spin too long and it tears.
 - [ ] **Hole Foods** (in progress): a 3D game where you are a hole in a supermarket floor. Drag to swallow groceries, grow, then swallow bigger ones.
 - [x] **Beast Intentions**: a bitmap RPG with 30 monsters, each with its own secret. Read its moves, work out the trick, and fill in the beast journal.
+- [ ] **The Pun Is Mightier** (in progress): an RPG where you duel with insults and puns. Learn jabs by being insulted, learn comebacks from people who out-wit you, then take on the bosses.
 - [ ] **Hawker Rush**: a time-management game where you run a food stall, take orders, cook dishes in the right order and keep a queue moving. It has a Malaysian street-food theme, and your recipes unlock over time.
 
 ## Bigger (if you want something to keep growing)
