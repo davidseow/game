@@ -4,8 +4,11 @@ import { scene, crowd } from './scenes.js';
 import { FOES, AREAS } from './foes.js';
 import { LINES } from './lines.js';
 import { PERKS, rank, owed } from './perks.js';
-import { fight, stage, say, choose } from './duel-view.js';
+import { finale, ENDING } from './finale.js';
+import { dance } from './moves.js';
+import { fight, stage, say, choose, actor } from './duel-view.js';
 
+FOES.literal.ending = finale;
 const app = document.getElementById('app'), KEY = 'pun-is-mightier.save', V = 2; // raise V when the ids in lines.js change: older saves then start afresh
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; if (saved.v !== V) saved = {}; } catch { /* a broken save starts afresh */ }
 const G = { met: !!saved.met, beaten: saved.beaten || [], parried: saved.parried || {}, perks: saved.perks || {},
@@ -17,8 +20,7 @@ function save() {
 function title() {
   app.innerHTML = `<section class="stage">${scene('harbour')}
     <div class="title"><h1>The <s>Pen</s> Pun Is Mightier</h1><p>An RPG about being rude to sailors</p></div>
-    <div class="actor you idle"><div class="flip"><div class="act">${puppet('paige')}</div></div></div>
-    <div class="actor foe idle"><div class="flip"><div class="act">${puppet('obvious')}</div></div></div>${crowd()}</section>
+    ${actor('you', 'paige')}${actor('foe', 'obvious')}${crowd()}</section>
     <section class="panel"><button class="main" id="go">${G.met ? 'Resume the argument' : 'Pick a quarrel'}</button></section>`;
   app.querySelector('#go').onclick = () => G.met ? map() : opening();
 }
@@ -62,12 +64,20 @@ async function duel(id) {
   if (won && first) G.beaten.push(id);
   G.parried[id] = [...parried]; save();
   if (won && foe.boss && first && AREAS[at].talk) { stage(id, AREAS[at].id); for (const [who, text] of AREAS[at].talk) await say(who, text); }
+  if (won && id === 'literal') { stage('quill', 'harbour'); for (const [who, text] of ENDING) await say(who, text); return theEnd(); }
   const got = G.book.jabs.size + G.book.backs.size - before, learned = got ? `You learned ${got} new line${got > 1 ? 's' : ''}.` : '';
   const go = await choose(won ? `${foe.name} is lost for words! ${learned}` : `You've been out-witted. ${learned || 'Listen for the comeback that fits.'}`,
     [...(won ? [] : [{ text: 'Go again', value: 'again', main: true }]), { text: won && foe.boss && first && AREAS[at + 1] ? `On to ${AREAS[at + 1].name}` : `Back to ${AREAS[at].name}`, value: 'back', main: won }]);
   while (owed(G.beaten.length, G.perks) > 0) await rankUp();
   if (won && foe.boss && first && AREAS[at + 1]) at++;
   go === 'again' ? duel(id) : map();
+}
+
+function theEnd() {
+  const n = G.book.jabs.size + G.book.backs.size;
+  app.innerHTML = `<section class="stage">${scene('harbour')}<div class="title"><h1>The End</h1><p>of Lord Literal. He's hiking. You finished as <b>${rank(G.beaten.length)}</b>, with ${n} rude lines to your name.</p></div>${actor('you', 'paige')}${actor('foe', 'anne')}${crowd()}</section>
+    <section class="panel"><button class="main" id="go">Go and annoy everyone again</button></section>`;
+  app.querySelector('#go').onclick = map; dance('you'); dance('foe');
 }
 
 async function rankUp() {

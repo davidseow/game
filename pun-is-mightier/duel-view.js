@@ -10,8 +10,8 @@ const FAST = new URLSearchParams(location.search).has('fast'); // for testing: n
 const app = document.getElementById('app');
 export const wait = ms => new Promise(done => setTimeout(done, FAST ? 1 : ms));
 
+export const actor = (side, id) => `<div class="actor ${side} idle"><div class="flip"><div class="act">${puppet(id)}</div></div></div>`;
 export function stage(foe, area) {
-  const actor = (side, id) => `<div class="actor ${side} idle"><div class="flip"><div class="act">${puppet(id)}</div></div></div>`;
   app.innerHTML = `<section class="stage">${scene(area)}${actor('you', 'paige')}${actor('foe', foe)}${crowd()}</section><section class="choices"></section>`;
 }
 const $ = q => app.querySelector(q);
@@ -110,7 +110,8 @@ export async function fight(id, foe, area, book, parried, perks, skills) {
   }
   const won = d.over === 'you';
   // Losers get their last words in before they fall apart.
-  if (won) { await say('foe', foe.lose); dance('you'); await knockout('foe', id); }
+  if (won && foe.ending) await foe.ending();
+  else if (won) { await say('foe', foe.lose); dance('you'); await knockout('foe', id); }
   else { await knockout('you', 'paige'); dance('foe'); await say('foe', foe.win); }
   return won;
 }

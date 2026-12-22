@@ -27,6 +27,10 @@ export const LINES = {
   delayed:  { jab: "My big moment is coming!", boss: "VICTORY is now approaching platform two!", back: "Let me guess. It's delayed." },
   smelt:    { jab: "People leave the carriage when I sit down!", boss: "I let off steam at EVERY station!", back: "I know. We all smelt it." },
   gap:      { jab: "Mind who you're talking to!", boss: "MIND THE GAP!", back: "Which one? The one between your ears?" },
+  // Castle Literal
+  lips:     { jab: "I can read you like a book!", boss: "I read the entire rule book aloud every night!", back: "Do your lips get tired?" },
+  smell:    { jab: "Nobody gets past ME!", boss: "This corridor is two metres wide, and I am standing in it!", back: "It's mostly the smell they can't get past." },
+  guts:     { jab: "You haven't got the guts!", boss: "I contain seven metres of intestines!", back: "You've got enough for both of us." },
 };
 /** What you can say when you have nothing. None of these ever works, but the foe always has a reaction. */
 export const LAME = [

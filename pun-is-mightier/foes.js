@@ -32,6 +32,14 @@ export const FOES = {
     intro: "Ooh, matron! It'll fit in the overhead, love. Just give it a good SHOVE.", win: "You've got a lot of emotional baggage, dear. That'll be forty quid.", lose: "Nobody sneeze. Nobody even... ah... aah..." },
   loco: { name: 'Loco Motive', job: 'A train, and a reason', boss: true, poise: 14, jabs: ['bags', 'puff', 'delayed', 'smelt', 'gap', 'organ', 'village'], knows: ['bags', 'delayed', 'gap', 'soap', 'crumbs', 'sea', 'crabs', 'crack'], tricks: ['weld', 'rhyme', 'spoon'],
     intro: "WOO WOO! Why am I like this? Nobody asked! That's my MOTIVE!", win: "You've reached your final destination. Please take all your belongings, and your teeth.", lose: "I've lost my train of thought! I've got TOO MUCH STEAM! I'm going to BL-" },
+  noah: { name: 'Noah Fence', job: 'Sits on himself', poise: 9, jabs: ['smell', 'gap', 'poop'], knows: ['smell', 'gap', 'bags', 'mother', 'crabs', 'burnt', 'crumbs', 'soap'], tricks: ['weld', 'spoon'],
+    intro: "Noah Fence, but your face looks like a dropped pie. Noah Fence.", win: "You're all bark. I should know. I'm eighty per cent bark.", lose: "I've been... de-fenced. TIMBERRR!" },
+  render: { name: 'Sir Render', job: 'Bravest knight ever to give up', poise: 10, jabs: ['guts', 'trousers', 'puff'], knows: ['guts', 'puff', 'delayed', 'trousers', 'sea', 'crack', 'village', 'toilet'], tricks: ['rhyme', 'weld'],
+    intro: "I give up! ...Sorry. Habit. En garde!", win: "I WON? What do I do now? I've only practised the other thing!", lose: "Oh, thank goodness. I can feel myself going to pieces." },
+  climax: { name: 'Auntie Climax', job: 'The most fearsome warrior in the land', poise: 11, jabs: ['lips', 'onion', 'delayed'], knows: ['lips', 'onion', 'smelt', 'armpits', 'two', 'organ', 'escape', 'wind'], tricks: ['spoon', 'rhyme', 'weld'],
+    intro: "I have slain dragons! I have toppled kings! Prepare yourself for... ooh, is that the time?", win: "And with my final, devastating blow... you're already down. Oh.", lose: "Now witness my ULTIMATE and most TERRIBLE FINAL FORM!" },
+  literal: { name: 'Lord Literal', job: 'Has never once got the joke', boss: true, poise: 16, jabs: ['lips', 'smell', 'guts', 'crabs', 'sea', 'poop', 'toilet', 'crack', 'soap', 'organ', 'gap', 'puff'], knows: ['lips', 'guts', 'crabs', 'trousers', 'onion', 'burnt', 'mother', 'village', 'bags', 'delayed'], tricks: ['spoon', 'rhyme', 'weld'],
+    intro: "They said you would be here in a second. It took nine days. I wrote to complain.", win: "You are beaten. Like an egg. No, NOT like an egg. I withdraw the egg.", lose: "" },
 };
 // Beat the boss and you win a skill (see tricks.js) and the road to the next area. talk: the prize-giving.
 export const AREAS = [
@@ -44,5 +52,8 @@ export const AREAS = [
   { id: 'mountain', name: 'Mount Rhymemore', foes: ['barry', 'viola', 'otto', 'rhymula'], skill: 'weld', talk: [
     ['foe', "You win! I'm beat! My rhymes are done! Now shut the blinds, I hate the sun!"], ['you', "You're still doing it."], ['foe', "I can't switch off! It's quite a curse! My wife has left! She's living... with a dentist."],
     ['foe', "Take this suitcase. It's a portmanteau: it holds two words squashed into one. The train to Lord Literal goes from the Junction."]] },
-  { id: 'station', name: 'Portmanteau Junction', foes: ['miss', 'justin', 'carrie', 'loco'] },
+  { id: 'station', name: 'Portmanteau Junction', foes: ['miss', 'justin', 'carrie', 'loco'], talk: [
+    ['foe', "Choo... choo... chew on THIS. It's a Literal Licence. It lets you be taken literally."], ['you', "Why would I want that?"],
+    ['foe', "Because HE takes EVERYTHING literally. Somebody told him to 'break a leg', and it was a very short play."], ['foe', "Next stop, Castle Literal! It's a castle. Literally."]] },
+  { id: 'castle', name: 'Castle Literal', foes: ['noah', 'render', 'climax', 'literal'] },
 ];

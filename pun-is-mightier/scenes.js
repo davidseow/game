@@ -20,6 +20,9 @@ const SCENES = {
     + e(200, 92, 34, 34, '#fffaf0') + p('M200 92 L188 72 M200 92 H222') + txt(200, 142, 11, 'WRONG SINCE 1802')
     + `<g class="express">${r(-10, 226, 190, 74, '#8a2030', 8)}${r(8, 240, 34, 26, '#f7ecd4')}${r(56, 240, 34, 26, '#f7ecd4')}${r(104, 240, 34, 26, '#f7ecd4')}${e(25, 254, 7, 8, '#f0c49a')}${e(121, 254, 7, 8, '#a9714b')}${e(30, 302, 13, 13, INK)}${e(130, 302, 13, 13, INK)}${txt(84, 288, 12, 'NOT IN SERVICE')}</g>`
     + r(126, 160, 148, 48, INK, 4) + txt(200, 180, 12, '09:15 LATE', '#eeb02c') + txt(200, 198, 12, '09:30 LATER', '#eeb02c') + p('M-10 312 H410 V322 H-10Z', '#eeb02c') + boards('#a39a92') },
+  castle: { sky: '#8f8a9c', art: p(Array.from({ length: 9 }, (_, y) => `M-10 ${y * 36} H410 ` + Array.from({ length: 8 }, (_, x) => `M${x * 56 + (y % 2) * 28 - 10} ${y * 36} v36`).join(' ')).join(' ')).replace('stroke-width="4"', 'stroke-width="3" opacity=".22"')
+    + r(140, 60, 120, 96, '#eeb02c', 0) + r(152, 72, 96, 72, '#fffaf0', 0) + txt(200, 104, 15, 'PICTURE') + txt(200, 122, 12, '(OF A PICTURE)') + p('M146 322 V210 H254 V322Z', '#7a3f24') + e(240, 270, 5, 5, '#eeb02c') + r(166, 224, 68, 24, '#fffaf0', 0) + txt(200, 241, 14, 'DOOR')
+    + r(20, 150, 80, 34, '#fffaf0', 0) + txt(60, 172, 14, 'WALL') + r(302, 170, 84, 40, '#d1403a', 0) + txt(344, 188, 11, 'NO JOKES', '#fffaf0') + txt(344, 202, 11, 'OR ELSE', '#fffaf0') + `<g class="bob">${e(40, 296, 13, 15, INK)}${e(36, 290, 3, 3, '#fff')}${e(45, 290, 3, 3, '#fff')}${p('M30 284 l-3 -12 l10 6 M50 284 l3 -12 l-10 6', INK)}</g>` + r(14, 306, 52, 16, '#fffaf0', 0) + txt(40, 318, 11, 'NOT A DOG') + boards('#6a6474') },
 };
 export function scene(id) {
   const s = SCENES[id];

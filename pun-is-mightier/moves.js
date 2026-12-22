@@ -5,7 +5,7 @@ const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches, FAST = new 
 const stage = () => document.querySelector('.stage');
 const part = (side, q) => stage().querySelector(`.actor.${side} ${q}`);
 /** Animate and wait. stay: hold the last frame. */
-const go = (el, frames, ms, opts = {}) => el.animate(frames, { duration: FAST ? 1 : ms, easing: 'ease-in-out', fill: opts.stay ? 'forwards' : 'none', ...opts, stay: undefined }).finished;
+const go = (el, frames, ms, opts = {}) => el.animate(frames, { duration: FAST ? 1 : ms, easing: 'ease-in-out', fill: opts.stay ? 'both' : 'none', ...opts, stay: undefined }).finished;
 /** The whole puppet, set to squash towards the floor instead of its middle. */
 const feet = side => { const act = part(side, '.act'); act.style.transformOrigin = '50% 95%'; return act; };
 const face = (side, on) => part(side, '.act').parentElement.parentElement.classList.toggle('shock', on);
@@ -42,6 +42,9 @@ const THINGS = {
   smelt: { fly: p('M-30 14 Q-46 -6 -24 -14 Q-18 -36 4 -26 Q30 -34 30 -10 Q46 4 28 18 Q0 34 -30 14Z', '#9dbb4a'), splat: p('M-44 18 Q-60 -10 -34 -20 Q-24 -50 6 -36 Q44 -44 42 -12 Q62 8 38 26 Q0 46 -44 18Z', '#9dbb4a') },
   gap: { fly: e(0, 0, 38, 14, INK) + txt(0, -20, 14, 'GAP'), splat: '' },
   weld: { fly: r(-32, -14, 32, 34, '#20766e', 4) + r(0, -14, 32, 34, '#d1403a', 4) + p('M-14 -14 V-28 H14 V-14 M-6 -4 L6 10 M6 -4 L-6 10'), splat: '' },
+  lips: { fly: p('M-38 0 Q-18 -26 0 -14 Q18 -26 38 0 Q18 28 0 26 Q-18 28 -38 0Z', '#d1403a') + p('M-38 0 Q0 10 38 0'), splat: '' },
+  smell: { fly: p('M-34 24 L-26 -20 Q0 -36 26 -20 L34 24 L18 18 Q0 26 -18 18Z', '#fffaf0') + p('M-10 -40 q6 -6 0 -12 M8 -40 q6 -6 0 -12') + txt(0, 6, 12, 'PANTS'), splat: '' },
+  guts: { fly: p('M-34 -14 q10 -18 20 0 t20 0 t20 0 q10 14 -8 16 h-40 q-18 6 -6 18 q14 8 24 0 t26 2', 'none').replace('stroke-width="4"', 'stroke-width="18"') + p('M-34 -14 q10 -18 20 0 t20 0 t20 0 q10 14 -8 16 h-40 q-18 6 -6 18 q14 8 24 0 t26 2', 'none').replace('stroke-width="4"', 'stroke-width="10"').replace(INK, '#f2a7c3'), splat: '' },
   roll: { fly: e(0, 0, 36, 22, '#c79a55') + p('M-18 -12 L-8 4 M-2 -16 L8 4 M14 -14 L22 0'), splat: '' },
 };
 THINGS.bottom = THINGS.boot; // straight up it
@@ -181,6 +184,24 @@ const KO = {
     for (const [q, x, y] of [['.p-hat', 20, -420], ['.p-front', -260, -160], ['.p-back', 260, -140], ['.p-head', -30, -330], ['.p-legl', -120, 200], ['.p-legr', 140, 200]]) go(part('foe', q), [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) rotate(${x * 4}deg)` }], 1000, { easing: 'ease-out', stay: true });
     await go(part('foe', '.p-body'), [{ transform: 'none' }, { transform: 'scale(1.2) rotate(5deg)' }, { transform: 'translateY(40px) rotate(-7deg)' }], 1000, { stay: true });
   },
+  // Falls over exactly like a fence.
+  async noah() {
+    const act = feet('foe'); await go(act, [{ transform: 'none' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(-7deg)' }, { transform: 'rotate(8deg)' }], 1200, { stay: true });
+    await go(act, [{ transform: 'rotate(8deg)', easing: 'ease-in' }, { transform: 'translateX(-30%) rotate(88deg)' }], 600, { stay: true }); await go(act, [{ transform: 'translateX(-30%) rotate(88deg)' }, { transform: 'translate(-30%, -6%) rotate(84deg)' }, { transform: 'translateX(-30%) rotate(88deg)' }], 260); cheer();
+  },
+  // Falls apart one piece at a time, politely.
+  async render() {
+    for (const [q, x, y, a] of [['.p-front', 50, 90, 100], ['.p-back', -60, 80, -120], ['.p-hat', 40, 190, 200], ['.p-head', -40, 150, -100]]) { await go(part('foe', q), [{ transform: 'none' }, { transform: `translate(${x / 2}px, -20px) rotate(${a / 3}deg)` }, { transform: `translate(${x}px, ${y}px) rotate(${a}deg)`, easing: 'ease-in' }], 420, { stay: true }); }
+    await go(part('foe', '.p-body'), [{ transform: 'none' }, { transform: 'translateY(50px) rotate(8deg)' }], 350, { stay: true });
+    for (const [q, a] of [['.p-legl', -80], ['.p-legr', 80]]) await go(part('foe', q), [{ transform: 'none' }, { transform: `translateY(50px) rotate(${a}deg)` }], 260, { stay: true });
+  },
+  // Thunder! Lightning! The ground shakes! And then... pfft.
+  async climax() {
+    const act = feet('foe'), s = stage(); s.classList.add('doom'); s.animate([...Array(14).keys()].map(i => ({ transform: `translate(${i % 2 ? 5 : -5}px, ${i % 3 - 1}px)` })), FAST ? 1 : 2000);
+    await go(act, [{ transform: 'none' }, { transform: 'scale(1.6)' }, { transform: 'scale(2.1)' }], 2000, { stay: true }); s.classList.remove('doom'); await go(act, [{ transform: 'scale(2.1)' }, { transform: 'scale(2.1)' }], 700);
+    await go(act, [{ transform: 'scale(2.1)' }, { transform: 'translateY(-13%) scale(.22)' }], 260, { stay: true }); await go(act, [{ transform: 'translateY(-13%) scale(.22)' }, { transform: 'translateY(-13%) scale(.22)' }], 700, { stay: true });
+    await go(act, [...Array(9).keys()].map(i => ({ transform: `translate(${i * -9}%, ${i % 2 ? -17 : -13}%) scale(.22)` })), 1700, { easing: 'linear', stay: true });
+  },
   // Goes stiff, tips over, one leg twitches.
   async paige() {
     const act = part('you', '.act'); await go(act, [{ transform: 'none' }, { transform: 'rotate(5deg)' }, { transform: 'translate(22%, 33%) rotate(-88deg)', easing: 'ease-in' }], 900, { stay: true });
@@ -196,3 +217,28 @@ export function dance(side) {
   go(part(side, '.act'), [{ transform: 'none' }, { transform: 'translateY(-12%) rotate(-10deg)' }, { transform: 'scale(1.1, .85)' }, { transform: 'translateY(-12%) rotate(10deg)' }, { transform: 'none' }], 520, { iterations: FAST ? 1 : 5 });
   for (const [leg, a] of [['.p-legl', 30], ['.p-legr', -30]]) go(part(side, leg), [{ transform: 'none' }, { transform: `rotate(${a}deg)` }, { transform: 'none' }], 260, { iterations: FAST ? 1 : 10 });
 }
+
+/** Lord Literal doing exactly as he is told. */
+const LITERAL = {
+  async sock() {
+    const s = stage(), area = s.getBoundingClientRect(), f = part('foe', '.p-eyes').getBoundingClientRect(), el = document.createElement('div'), x = f.left - area.left - 34, y = f.top - area.top + 4;
+    el.className = 'thing'; el.style.zIndex = 5; el.innerHTML = svg(p('M-14 -44 H14 V4 Q38 6 38 24 Q36 36 18 36 H-14Z', '#fffaf0') + p('M-14 -30 H14 M-14 -20 H14', '#d1403a'), 90); s.append(el);
+    await go(el, [{ transform: `translate(${x}px, ${area.height}px)` }, { transform: `translate(${x - 30}px, ${y - 60}px) rotate(-30deg)` }, { transform: `translate(${x}px, ${y}px) rotate(80deg) scale(.8)` }], 1100, { stay: true });
+    await go(part('foe', '.p-head'), [{ transform: 'none' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(8deg)' }, { transform: 'none' }], 500); go(el, [{ opacity: 1 }, { opacity: 1, offset: .9 }, { opacity: 0 }], 4200, { stay: true }).then(() => el.remove());
+  },
+  async roof() {
+    const act = part('foe', '.act'); await go(act, [{ transform: 'none' }, { transform: 'scale(1.2, .5)' }, { transform: 'translateY(-150%) scale(.9, 1.2)' }], 700, { stay: true }); stage().animate([{ transform: 'none' }, { transform: 'translateY(12px)' }, { transform: 'translateY(-7px)' }, { transform: 'none' }], FAST ? 1 : 350);
+    await go(act, [{ transform: 'translateY(-150%) scale(1.3, .5)' }, { transform: 'translateY(-150%) scale(1.3, .5)' }], 700, { stay: true }); await go(act, [{ transform: 'translateY(-150%) rotate(0)', easing: 'ease-in' }, { transform: 'translateY(6%) scale(1.4, .4)' }, { transform: 'none' }], 900, { stay: true });
+  },
+  async marbles() {
+    const s = stage(), area = s.getBoundingClientRect(), f = part('foe', '.p-eyes').getBoundingClientRect(), all = [];
+    for (let i = 0; i < 18; i++) { const el = document.createElement('div'), x = f.left - area.left; el.className = 'thing'; el.innerHTML = svg(e(0, 0, 40, 40, ['#d1403a', '#eeb02c', '#20766e', '#8fb7c9'][i % 4]) + p('M-14 -14 q12 -12 22 -4', 'none'), 18); s.append(el);
+      all.push(go(el, [{ transform: `translate(${x}px, ${f.top - area.top}px)` }, { transform: `translate(${x + (i % 5 - 2) * 24}px, ${area.height * .86}px)`, easing: 'ease-out' }, { transform: `translate(${x + (i % 5 - 2) * 50}px, ${area.height * .72}px)` }, { transform: `translate(${(i * 53) % area.width}px, ${area.height * .87}px)` }], 1500, { delay: FAST ? 0 : i * 60, stay: true })); }
+    face('foe', true); await go(part('foe', '.act'), [{ transform: 'none' }, { transform: 'none', offset: .4 }, { transform: 'translateX(-12%) rotate(16deg)' }, { transform: 'translateX(12%) rotate(-20deg)' }, { transform: 'translateX(-16%) rotate(24deg)' }, { transform: 'translate(0, -40%) rotate(-200deg)' }, { transform: 'translate(0, 0) rotate(-360deg)' }], 2600); await Promise.all(all); face('foe', false);
+  },
+  async hike() {
+    const act = part('foe', '.act'); for (const [q, a] of [['.p-legl', 32], ['.p-legr', -32]]) go(part('foe', q), [{ transform: `rotate(${a}deg)` }, { transform: `rotate(${-a}deg)` }], 260, { iterations: FAST ? 1 : 14, direction: 'alternate' });
+    await go(act, [{ transform: 'scaleX(-1)' }, { transform: 'translateX(-190%) scaleX(-1)' }], 3400, { easing: 'linear', stay: true }); cheer();
+  },
+};
+export const literal = act => CALM ? Promise.resolve() : LITERAL[act]();
