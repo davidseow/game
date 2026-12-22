@@ -79,3 +79,6 @@ h1, h2, p { margin: 0; }
 .choices button { text-align: left; flex: none; line-height: 1.25; } .choices small { display: block; font-size: 14px; color: #6a4a1c; } .choices .main { text-align: center; }
 .choices .ask { font-weight: bold; }
 .choices .stay { position: sticky; bottom: 0; }
+.thing { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+.bubble.low { top: calc(55% + 18px); } .bubble.low::after { bottom: auto; top: -13px; border-width: 3px 0 0 3px; }
+.choices:empty { justify-content: flex-end; } .choices:empty::before { content: 'Tap to hurry them up'; text-align: center; font-size: 14px; color: #6a4a1c; }

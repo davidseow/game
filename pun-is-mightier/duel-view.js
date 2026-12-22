@@ -3,6 +3,7 @@ import { Duel } from './duel.js';
 import { LINES, FLUBS } from './lines.js';
 import { puppet } from './puppets.js';
 import { scene, crowd } from './scenes.js';
+import { hit, knockout, dance } from './moves.js';
 
 const FAST = new URLSearchParams(location.search).has('fast'); // for testing: no waiting
 const app = document.getElementById('app');
@@ -16,8 +17,8 @@ const $ = q => app.querySelector(q);
 
 /** Speak a line. A tap finishes the typing, and a second tap moves on. */
 export async function say(side, text) {
-  const box = document.createElement('div'), who = $('.actor.' + side); box.className = 'bubble ' + side;
-  $('.stage').append(box); who.classList.add('talk');
+  const box = document.createElement('div'), who = $('.actor.' + side); box.className = 'bubble ' + side + (text.length > 70 ? ' low' : ''); // long lines go below the stage, clear of the faces
+  app.append(box); who.classList.add('talk');
   let taps = 0; const tap = () => { taps++; }; app.addEventListener('pointerdown', tap);
   for (let i = 1; i <= text.length && !taps && !FAST; i++) { box.textContent = text.slice(0, i); await wait(24); }
   box.textContent = text; who.classList.remove('talk');
@@ -46,13 +47,12 @@ function hud(d) {
   let h = $('.hud'); if (!h) { h = document.createElement('div'); h.className = 'hud'; $('.stage').append(h); }
   h.innerHTML = `<div>Paige ${pips(d.you)}</div><div>${d.foe.name} ${pips(d.them)}</div>`;
 }
-const hurt = side => $('.actor.' + side + ' .act').animate([{ transform: 'none' }, { transform: 'translateX(-14px) rotate(-8deg)' }, { transform: 'none' }], 350).finished;
 
 /** Fight to the end. parried: jabs this foe has answered before. Returns true if you win. */
 export async function fight(id, foe, area, book, parried) {
   const d = new Duel(foe, book); stage(id, area); hud(d);
   await say('foe', foe.intro);
-  const land = async (side, roll) => { if (roll) await note("You're on a roll! Double damage"); hud(d); await hurt(side); };
+  const land = async (side, roll) => { if (roll) await note("You're on a roll! Double damage"); hud(d); await hit(side, roll); };
   while (!d.over) {
     if (d.turn === 'you') {
       const jabs = d.jabsLeft().sort((a, b) => parried.has(a) - parried.has(b));
@@ -71,6 +71,8 @@ export async function fight(id, foe, area, book, parried) {
     }
   }
   const won = d.over === 'you';
-  await say('foe', won ? foe.lose : foe.win);
+  // Losers get their last words in before they fall apart.
+  if (won) { await say('foe', foe.lose); dance('you'); await knockout('foe', id); }
+  else { await knockout('you', 'paige'); dance('foe'); await say('foe', foe.win); }
   return won;
 }

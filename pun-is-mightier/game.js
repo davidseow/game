@@ -55,6 +55,7 @@ async function duel(id) {
   if (won && first) G.beaten.push(id);
   G.parried[id] = [...parried]; save();
   if (won && foe.boss && first) {
+    stage(id, 'harbour');
     await say('foe', "You have earned my greatest treasure. It is a spoon.");
     await say('you', "What does it do?");
     await say('foe', "It is for spoonerisms. Cutlery Row is that way. I would point, but I am holding a sign.");
