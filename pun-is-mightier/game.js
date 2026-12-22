@@ -75,6 +75,15 @@ function map() {
   }
 }
 
+/** Send a burn to a friend, with a link to the game. Falls back to copying it. */
+async function share(id, button) {
+  const text = `"${LINES[id].jab}"\n"${LINES[id].back}"\n\nfrom The Pun Is Mightier`, url = location.origin + location.pathname;
+  try {
+    if (navigator.share) { await navigator.share({ text, url }); button.textContent = 'Shared!'; }
+    else { await navigator.clipboard.writeText(`${text}\n${url}`); button.textContent = 'Copied!'; }
+    track('share', { line: id });
+  } catch (e) { if (e.name !== 'AbortError') button.textContent = "Couldn't share it"; } // AbortError: they changed their mind
+}
 /** Every line you have heard. A missing half says who to go and argue with. */
 function quips() {
   track('quips_open');
@@ -87,6 +96,7 @@ function quips() {
     a.textContent = jabs.has(id) ? `"${LINES[id].jab}"` : `Not heard yet.${talker ? ` Let ${FOES[talker].name} talk.` : ''}`; if (!jabs.has(id)) a.className = 'gone';
     b.textContent = backs.has(id) ? `"${LINES[id].back}"` : `No comeback yet.${teacher ? ` Say it to ${FOES[teacher].name} and listen.` : ''}`; b.className = backs.has(id) ? 'back' : 'gone';
     div.append(a, b); app.querySelector('.foes').append(div);
+    if (jabs.has(id) && backs.has(id)) { const s = document.createElement('button'); s.className = 'share'; s.textContent = 'Share this burn'; s.onclick = () => share(id, s); div.append(s); }
   }
   app.querySelector('.foot button').onclick = map;
 }
