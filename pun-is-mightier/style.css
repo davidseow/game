@@ -82,3 +82,9 @@ h1, h2, p { margin: 0; }
 .thing { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
 .bubble.low { top: calc(55% + 18px); } .bubble.low::after { bottom: auto; top: -13px; border-width: 3px 0 0 3px; }
 .choices:empty { justify-content: flex-end; } .choices:empty::before { content: 'Tap to hurry them up'; text-align: center; font-size: 14px; color: #6a4a1c; }
+
+.ink { display: block; letter-spacing: 3px; font-size: 14px; line-height: 1; color: var(--teal); } .ink i { font-style: normal; opacity: .25; color: var(--ink); }
+.choices .trick { background: #cfe6d8; } .choices .trick small { color: var(--teal); }
+.fuse { flex: none; height: 8px; border-radius: 4px; background: var(--red); transform-origin: left; animation: burn linear forwards; } @keyframes burn { to { transform: scaleX(0); } }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .nav h2 { flex: 1; text-align: center; } .nav button { padding: 6px 14px; font-size: 22px; }
+.pot { position: absolute; right: 5%; bottom: 6%; width: 40%; max-width: min(190px, 23dvh); z-index: 3; }

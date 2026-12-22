@@ -9,6 +9,9 @@ const SCENES = {
     + p('M176 170 V322') + r(134, 128, 86, 46, '#fffaf0') + txt(177, 147, 13, 'NO PUN') + txt(177, 164, 13, 'PARKING')
     + `<g class="bob">${p('M306 312 Q300 284 330 286 Q340 262 356 270 Q366 280 354 292 Q356 314 330 314Z', '#fff')}${p('M362 278 l16 4 l-17 5Z', '#eeb02c')}${e(352, 278, 4, 4, '#fff')}${p('M336 268 h26 M340 268 v-16 h17 v16Z', INK)}</g>`
     + `<g class="shark">${p('M96 306 Q112 270 134 306Z', '#5f7f8f')}</g>` + boards('#c79a55') },
+  kitchen: { sky: '#f3d9a4', art: p('M-10 60 H410 M-10 120 H410 M-10 180 H410 M-10 240 H410 M40 60 V120 M140 60 V120 M240 60 V120 M340 60 V120 M90 120 V180 M190 120 V180 M290 120 V180 M40 180 V240 M140 180 V240 M240 180 V240 M340 180 V240').replace('stroke-width="4"', 'stroke-width="3" opacity=".18"')
+    + r(118, 96, 164, 12, '#7a3f24') + [136, 170, 204, 238, 266].map((x, i) => `<g class="bob" style="animation-delay:${i * .3}s">${p(`M${x} 108 V130`)}${i % 2 ? e(x, 146, 15, 16, '#b9c4cc') : p(`M${x - 12} 130 H${x + 12} L${x + 8} 164 H${x - 8}Z`, '#b9c4cc')}</g>`).join('')
+    + r(-10, 236, 420, 90, '#b4502a') + p('M-10 236 H410') + r(150, 252, 100, 68, INK, 6) + p('M166 318 Q160 290 178 284 Q180 264 200 266 Q214 270 216 286 Q238 292 230 318Z', '#ee8a2a') + r(140, 186, 120, 40, '#fffaf0') + txt(200, 203, 12, 'TODAY: SOUP') + txt(200, 218, 12, 'TOMORROW: ALSO') + r(20, 200, 36, 36, '#fffaf0') + txt(38, 222, 11, 'FLOUR') + r(330, 206, 44, 30, '#8fb7c9') + txt(352, 226, 10, 'NOT RAT') + boards('#d9b08a') },
 };
 export function scene(id) {
   const s = SCENES[id];

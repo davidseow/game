@@ -9,6 +9,12 @@ export const LINES = {
   sea:      { jab: "I've spent thirty years at sea!", boss: "That is the sea. I am often at sea!", back: "At C? Your teacher told me it was a D." },
   two:      { jab: "I've got two words for you, and the second one's 'off'!", boss: "Boat. Water!", back: "Careful. That's half your vocabulary." },
   escape:   { jab: "My face launched a thousand ships!", boss: "When I took my boots off, everyone ran outside!", back: "They were escaping." },
+  // Cutlery Row
+  toilet:   { jab: "You'll never forget my cooking!", boss: "Thou shalt never forget this night!", back: "Neither will my toilet." },
+  burnt:    { jab: "I'm the hottest chef in town!", boss: "There is fire in these very fingers!", back: "That explains the burnt sausages." },
+  crumbs:   { jab: "My family are the upper crust round here!", boss: "My army stands ten thousand strong, and well paid!", back: "A load of old crumbs, held together with dough." },
+  onion:    { jab: "I make grown men weep!", boss: "I have many hidden layers!", back: "So does an onion, and it smells better." },
+  crack:    { jab: "Feast your eyes on my buns!", boss: "Behold the ancient hall of my ancestors!", back: "Big, old, and there's a crack down the middle." },
 };
 /** What you can say when you have nothing. None of these ever works, but the foe always has a reaction. */
 export const LAME = [

@@ -20,7 +20,7 @@ function title() {
     <div class="actor you idle"><div class="flip"><div class="act">${puppet('paige')}</div></div></div>
     <div class="actor foe idle"><div class="flip"><div class="act">${puppet('obvious')}</div></div></div>${crowd()}</section>
     <section class="panel"><button class="main" id="go">${G.met ? 'Resume the argument' : 'Pick a quarrel'}</button></section>`;
-  app.querySelector('#go').onclick = () => G.met ? harbour() : opening();
+  app.querySelector('#go').onclick = () => G.met ? map() : opening();
 }
 
 async function opening() {
@@ -35,13 +35,18 @@ async function opening() {
     ['you', "So I just get insulted until I'm good at it?"],
     ['foe', "It worked for my marriage."],
   ]) await say(who, text);
-  G.met = true; save(); harbour();
+  G.met = true; save(); map();
 }
 
-function harbour() {
-  const area = AREAS[0], crew = area.foes.filter(f => !FOES[f].boss), ready = crew.every(f => G.beaten.includes(f));
+const openAreas = () => AREAS.filter((a, i) => !i || AREAS[i - 1].foes.every(f => G.beaten.includes(f))).length;
+const skills = () => AREAS.filter(a => a.skill && a.foes.every(f => G.beaten.includes(f))).map(a => a.skill);
+let at = openAreas() - 1; // the area on show
+
+function map() {
+  const area = AREAS[at], crew = area.foes.filter(f => !FOES[f].boss), ready = crew.every(f => G.beaten.includes(f));
   const total = Object.keys(LINES).length * 2, known = G.book.jabs.size + G.book.backs.size;
-  app.innerHTML = `<header class="top"><h2>${area.name}</h2><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div>`;
+  app.innerHTML = `<header class="top"><div class="nav"><button id="prev" aria-label="Previous area"${at ? '' : ' disabled'}>‹</button><h2>${area.name}</h2><button id="next" aria-label="Next area"${at < openAreas() - 1 ? '' : ' disabled'}>›</button></div><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div>`;
+  app.querySelector('#prev').onclick = () => { at--; map(); }; app.querySelector('#next').onclick = () => { at++; map(); };
   for (const id of area.foes) {
     const f = FOES[id], locked = f.boss && !ready, b = document.createElement('button');
     const lessons = new Set(f.knows.filter(k => !G.book.backs.has(k))).size + (f.boss ? 0 : f.jabs.filter(k => !G.book.jabs.has(k)).length);
@@ -53,21 +58,16 @@ function harbour() {
 
 async function duel(id) {
   const foe = FOES[id], parried = new Set(G.parried[id]), before = G.book.jabs.size + G.book.backs.size, first = !G.beaten.includes(id);
-  const won = await fight(id, foe, 'harbour', G.book, parried, G.perks);
+  const won = await fight(id, foe, AREAS[at].id, G.book, parried, G.perks, skills());
   if (won && first) G.beaten.push(id);
   G.parried[id] = [...parried]; save();
-  if (won && foe.boss && first) {
-    stage(id, 'harbour');
-    await say('foe', "You win my greatest treasure. It is a spoon.");
-    await say('you', "What does it do?");
-    await say('foe', "Soup.");
-    await say('foe', "Also spoonerisms. Cutlery Row is that way. I would point, but I am holding a sign.");
-  }
+  if (won && foe.boss && first && AREAS[at].talk) { stage(id, AREAS[at].id); for (const [who, text] of AREAS[at].talk) await say(who, text); }
   const got = G.book.jabs.size + G.book.backs.size - before, learned = got ? `You learned ${got} new line${got > 1 ? 's' : ''}.` : '';
   const go = await choose(won ? `${foe.name} is lost for words! ${learned}` : `You've been out-witted. ${learned || 'Listen for the comeback that fits.'}`,
-    [...(won ? [] : [{ text: 'Go again', value: 'again', main: true }]), { text: 'Back to the harbour', value: 'back', main: won }]);
+    [...(won ? [] : [{ text: 'Go again', value: 'again', main: true }]), { text: won && foe.boss && first && AREAS[at + 1] ? `On to ${AREAS[at + 1].name}` : `Back to ${AREAS[at].name}`, value: 'back', main: won }]);
   while (owed(G.beaten.length, G.perks) > 0) await rankUp();
-  go === 'again' ? duel(id) : harbour();
+  if (won && foe.boss && first && AREAS[at + 1]) at++;
+  go === 'again' ? duel(id) : map();
 }
 
 async function rankUp() {

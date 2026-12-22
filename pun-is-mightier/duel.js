@@ -1,27 +1,30 @@
 // The rules of a duel, with no drawing in here, so sim.mjs can play it too.
 // Whoever wins an exchange attacks next. A jab can be used once per duel, by either side.
 import { LINES, LAME } from './lines.js';
+import { TRICKS } from './tricks.js';
 const START_POISE = 3, ROLL = 3; // three good lines in a row and you are on a roll: double damage
+export const TRICK_COST = 3, MAX_INK = 5; // ink fills by one every exchange; a trick does double damage
 
 export class Duel {
   /** book: { jabs: Set, backs: Set }, the lines you know. The duel adds to it as you learn. */
-  constructor(foe, book, { perks = {}, rnd = Math.random } = {}) {
-    Object.assign(this, { perks, fresh: true, brolly: !!perks.brolly, foe, book, rnd, turn: 'you', streak: 0, used: new Set(), said: new Set() });
+  constructor(foe, book, { perks = {}, skills = [], rnd = Math.random } = {}) {
+    Object.assign(this, { perks, skills, ink: 1, done: new Set(), fresh: true, brolly: !!perks.brolly, foe, book, rnd, turn: 'you', streak: 0, used: new Set(), said: new Set() });
     const poise = START_POISE + (perks.skin || 0); this.you = { hp: poise, max: poise }; this.them = { hp: foe.poise, max: foe.poise };
   }
   get over() { return this.you.hp <= 0 ? 'foe' : this.them.hp <= 0 ? 'you' : null; }
   pick(list) { return list[Math.floor(this.rnd() * list.length)]; }
   shuffle(list) { return list.map(x => [this.rnd(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); }
 
-  hitThem() {
-    this.streak++; this.turn = 'you';
+  inkUp() { this.ink = Math.min(MAX_INK, this.ink + 1); }
+  hitThem(extra = 0) {
+    this.inkUp(); this.streak++; this.turn = 'you';
     const roll = this.streak >= ROLL - (this.perks.silver || 0), low = this.fresh && this.perks.low; this.fresh = false;
-    this.them.hp = Math.max(0, this.them.hp - 1 - (roll ? 1 : 0) - (low ? 1 : 0));
+    this.them.hp = Math.max(0, this.them.hp - 1 - extra - (roll ? 1 : 0) - (low ? 1 : 0));
     return roll;
   }
   /** Returns true if the bumbrella took it. */
   hitYou() {
-    this.streak = 0; this.turn = 'foe';
+    this.inkUp(); this.streak = 0; this.turn = 'foe';
     if (this.brolly) { this.brolly = false; return true; }
     this.you.hp = Math.max(0, this.you.hp - 1); return false;
   }
@@ -38,8 +41,20 @@ export class Duel {
   /** Let them talk: hand over the turn for free. Without this, a foe who can answer all your jabs is unbeatable. */
   pass() { this.turn = 'foe'; }
 
+  /** A puzzle not used yet in this duel. */
+  puzzle(kind, way) {
+    let left = TRICKS[kind][way].filter(x => !this.done.has(x)); if (!left.length) { left = TRICKS[kind][way]; left.forEach(x => this.done.delete(x)); }
+    const item = this.pick(left); this.done.add(item);
+    return { kind, item, choices: this.shuffle([item.right, ...item.wrong]) };
+  }
+  tricks() { return this.ink >= TRICK_COST ? this.skills : []; }
+  /** Your special: spend the ink, solve the puzzle, then call trickDone. */
+  trick(kind) { this.ink -= TRICK_COST; return this.puzzle(kind, 'atk'); }
+  trickDone(ok, yours) { return ok ? { hit: true, roll: this.hitThem(yours ? 1 : 0) } : { hit: false, blocked: this.hitYou() }; }
+
   /** The foe's jab, and up to four replies. The right one is only there if you have learned it. */
   attack() {
+    if (this.foe.tricks && this.rnd() < .45) return this.puzzle(this.pick(this.foe.tricks), 'def');
     let left = this.foe.jabs.filter(id => !this.said.has(id));
     if (!left.length) { this.said.clear(); left = this.foe.jabs; }
     const id = this.pick(left); this.said.add(id);

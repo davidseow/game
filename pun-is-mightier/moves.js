@@ -6,6 +6,8 @@ const stage = () => document.querySelector('.stage');
 const part = (side, q) => stage().querySelector(`.actor.${side} ${q}`);
 /** Animate and wait. stay: hold the last frame. */
 const go = (el, frames, ms, opts = {}) => el.animate(frames, { duration: FAST ? 1 : ms, easing: 'ease-in-out', fill: opts.stay ? 'forwards' : 'none', ...opts, stay: undefined }).finished;
+/** The whole puppet, set to squash towards the floor instead of its middle. */
+const feet = side => { const act = part(side, '.act'); act.style.transformOrigin = '50% 95%'; return act; };
 const face = (side, on) => part(side, '.act').parentElement.parentElement.classList.toggle('shock', on);
 
 const svg = (art, w) => `<svg viewBox="-50 -50 100 100" width="${w}" style="display:block;overflow:visible">${art}</svg>`;
@@ -22,6 +24,12 @@ const THINGS = {
   sea: { fly: r(-26, -34, 52, 68, '#fffaf0', 3) + p('M-16 18 H16 M-16 26 H8') + txt(0, 6, 40, 'D', '#d1403a'), splat: '' },
   two: { fly: r(-30, -36, 60, 72, '#20766e', 5) + p('M-20 -36 V36') + txt(5, -4, 13, 'BIG') + txt(5, 12, 13, 'WORDS'), splat: '' },
   escape: { fly: `<circle r="28" fill="none" stroke="${INK}" stroke-width="24"/><circle r="28" fill="none" stroke="#fffaf0" stroke-width="16"/><circle r="28" fill="none" stroke="#d1403a" stroke-width="16" stroke-dasharray="22 22"/>`, splat: '' },
+  toilet: { fly: p('M-20 -40 H16 V-8 H-20Z', '#fffaf0') + p('M-26 -6 H30 Q30 16 10 20 L14 38 H-18 L-14 20 Q-26 12 -26 -6Z', '#fffaf0'), splat: '' },
+  burnt: { fly: p('M-38 -6 Q-10 -32 34 -12 Q44 6 28 10 Q0 -6 -24 14 Q-42 14 -38 -6Z', '#3a2a2a') + p('M-10 -26 q-6 -10 2 -18 M10 -26 q-6 -10 2 -18'), splat: '' },
+  crumbs: { fly: p('M-34 10 Q-34 -26 0 -26 Q34 -26 34 10 V24 H-34Z', '#c79a55') + p('M-14 -20 L-8 -2 M8 -22 L14 -4'), splat: '' },
+  onion: { fly: p('M0 -40 Q4 -24 20 -16 Q38 0 26 22 Q0 40 -26 22 Q-38 0 -20 -16 Q-4 -24 0 -40Z', '#c98ab0') + p('M0 -30 Q-20 0 0 30 M0 -30 Q20 0 0 30'), splat: '' },
+  crack: { fly: e(-16, 4, 24, 22, '#eec06a') + e(16, 4, 24, 22, '#eec06a'), splat: '' },
+  spoon: { fly: p('M-6 -8 L-3 42 H3 L6 -8Z', '#b9c4cc') + e(0, -24, 17, 22, '#b9c4cc'), splat: '' },
   roll: { fly: e(0, 0, 36, 22, '#c79a55') + p('M-18 -12 L-8 4 M-2 -16 L8 4 M14 -14 L22 0'), splat: '' },
 };
 THINGS.bottom = THINGS.boot; // straight up it
@@ -85,6 +93,31 @@ const KO = {
     await go(act, [{ transform: 'none' }, { transform: 'scaleY(.7)' }, { transform: 'none' }], 260);
     await go(act, [...Array(9).keys()].map(i => ({ transform: `rotate(${(i % 2 ? 1 : -1) * i * 2.4}deg)` })), 1100, { stay: true });
     await go(act, [{ transform: 'rotate(-20deg)' }, { transform: 'translateY(-60%) rotate(-10deg)' }, { transform: drop }], 800, { stay: true });
+  },
+  // Overcooked: every joint goes to noodle.
+  async al() {
+    const act = feet('foe'); for (const [q, a] of [['.p-front', 90], ['.p-back', -90], ['.p-legl', 40], ['.p-legr', -40]]) go(part('foe', q), [{ transform: 'none' }, { transform: `rotate(${a}deg)` }, { transform: `rotate(${-a}deg)` }, { transform: `rotate(${a}deg)` }], 1300, { stay: true });
+    await go(act, [{ transform: 'none' }, { transform: 'skewX(14deg)' }, { transform: 'skewX(-18deg) scaleY(.9)' }, { transform: 'skewX(22deg) scaleY(.75)' }, { transform: 'skewX(-26deg) scaleY(.5)' }, { transform: 'scale(1.7, .08)' }], 1700, { stay: true });
+  },
+  // Lights her own fuse and goes up like a firework.
+  async barbie() {
+    const act = part('foe', '.act'); await go(act, [...Array(10).keys()].map(i => ({ transform: `translateX(${i % 2 ? 5 : -5}px) scale(${1 - i * .01}, ${1 + i * .012})` })), 700, { stay: true });
+    await go(act, [{ transform: 'none' }, { transform: 'scaleY(.6)', offset: .25 }, { transform: 'translateY(-260%) rotate(900deg)' }], 1100, { easing: 'ease-in', stay: true });
+    await go(act, [{ transform: 'translateY(-160%) scale(.2) rotate(180deg)', opacity: 1 }, { transform: 'translateY(40%) scale(.2) rotate(180deg)' }], 900, { easing: 'ease-in', stay: true });
+  },
+  // Somebody shut a door. She sinks, sadly, with one last puff.
+  async sue() {
+    const act = feet('foe'); await go(part('foe', '.p-hat'), [{ transform: 'none' }, { transform: 'scale(1.3, 1.4)' }, { transform: 'scale(1.1, .1)' }], 900, { stay: true });
+    await go(act, [{ transform: 'none' }, { transform: 'scale(1.1, .7)' }, { transform: 'scale(1.1, .72)', offset: .4 }, { transform: 'scale(1.25, .4)' }, { transform: 'scale(1.25, .42)', offset: .75 }, { transform: 'scale(1.5, .12)' }], 1900, { stay: true });
+  },
+  // Into her own soup, with a stir.
+  async ladle() {
+    const act = part('foe', '.act'), pot = document.createElement('div'); pot.className = 'pot'; pot.innerHTML = `<svg viewBox="-60 -50 120 100" style="display:block;overflow:visible">${p('M-54 -34 H54 L46 40 Q0 56 -46 40Z', '#4a4a5c')}${p('M-60 -34 H60')}${txt(0, 12, 22, 'SOUP', '#fffaf0')}</svg>`; stage().append(pot);
+    await go(pot, [{ transform: 'translateY(160%)' }, { transform: 'none' }], 500, { stay: true });
+    await go(act, [{ transform: 'none' }, { transform: 'translateY(-55%) rotate(150deg)' }, { transform: 'translateY(30%) rotate(180deg) scale(.7)' }], 800, { stay: true });
+    await go(act, [...Array(7).keys()].map(i => ({ transform: `translateY(${34 + i * 3}%) rotate(${180 + (i % 2 ? 9 : -9)}deg) scale(.7)` })), 1200, { stay: true });
+    await go(act, [{ transform: 'translateY(52%) rotate(180deg) scale(.7)' }, { transform: 'translateY(60%) rotate(180deg) scale(.3)', opacity: 0 }], 400, { stay: true });
+    await go(pot, [{ transform: 'none' }, { transform: 'scale(1.1, .85)' }, { transform: 'scale(.95, 1.1)' }, { transform: 'none' }], 400);
   },
   // Goes stiff, tips over, one leg twitches.
   async paige() {
