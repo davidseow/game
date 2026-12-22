@@ -1,24 +1,70 @@
 <!doctype html>
 <html lang="en">
+<!-- The front page of the site. publish.sh copies this folder to the root of GitHub Pages, so links are relative to there.
+     A newly published game needs a card here; the script warns if one is missing. -->
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Games</title>
-<style>
-  body { margin: 0; padding: 32px 16px; background: #111; color: #ddd;
-         font-family: ui-monospace, Menlo, Consolas, monospace; }
-  h1 { font-size: 20px; }
-  a { display: block; padding: 12px 0; color: #ffd34d; font-size: 18px; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15121c">
+  <title>Small Games, Big Nonsense</title>
+  <meta name="description" content="Free little games for your phone. Nothing to install, nothing to sign up for.">
+  <meta property="og:title" content="Small Games, Big Nonsense">
+  <meta property="og:description" content="Free little games for your phone. Nothing to install, nothing to sign up for.">
+  <link rel="icon" href="./pun-is-mightier/icon-192.png">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #15121c; color: #f6f1e7; font: 17px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    main { max-width: 1000px; margin: 0 auto; padding: max(36px, env(safe-area-inset-top)) 16px max(40px, env(safe-area-inset-bottom)); }
+    h1 { margin: 0; font-size: clamp(38px, 11vw, 72px); font-weight: 900; line-height: .98; letter-spacing: -.03em; text-wrap: balance; }
+    header p { margin: 14px 0 28px; color: #c9c1d4; }
+    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+    a { display: flex; align-items: center; gap: 16px; height: 100%; padding: 16px; border-radius: 22px; background: var(--bg); color: var(--fg); text-decoration: none; transition: transform .15s; }
+    a:active { transform: scale(.98); }
+    a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    img { flex: none; width: 96px; height: 96px; border-radius: 20px; transition: transform .2s; }
+    b { display: block; font-size: 22px; font-weight: 850; line-height: 1.1; letter-spacing: -.01em; }
+    .line { display: block; margin-top: 5px; }
+    i { display: block; margin-top: 6px; font-style: normal; font-size: 14px; font-weight: 700; }
+    @media (hover: hover) { a:hover { transform: translateY(-3px); } a:hover img { transform: rotate(-5deg) scale(1.05); } }
+    @media (prefers-reduced-motion: reduce) { a, img { transition: none; } }
+  </style>
 </head>
 <body>
-<h1>Games</h1>
-<a href="./beast-intentions/">Beast Intentions</a>
-<a href="./dough-or-die/">Dough or Die</a>
-<a href="./elder-scrolls-down/">Elder Scrolls Down</a>
-<a href="./hole-foods/">Hole Foods</a>
-<a href="./pocket-dungeon/">Pocket Dungeon</a>
-<a href="./pocket-heist/">Gator Grab Auto 6</a>
-<a href="./pun-is-mightier/">The Pun Is Mightier</a>
+<main>
+  <header>
+    <h1>Small games, big nonsense</h1>
+    <p>Free, and made for your phone. Nothing to install, nothing to sign up for.</p>
+  </header>
+  <ul>
+    <li><a href="./pun-is-mightier/" style="--bg:#eeb02c;--fg:#2b2140">
+      <img src="./pun-is-mightier/icon-192.png" alt="" width="96" height="96">
+      <span><b>The Pun Is Mightier</b><span class="line">Win duels by being rude. Learn new insults by receiving them.</span></span>
+    </a></li>
+    <li><a href="./beast-intentions/" style="--bg:#7c1f38;--fg:#fff1e4">
+      <img src="./beast-intentions/icon-192.png" alt="" width="96" height="96">
+      <span><b>Beast Intentions</b><span class="line">38 monsters, each with a secret. Work it out, or be lunch.</span></span>
+    </a></li>
+    <li><a href="./pocket-heist/" style="--bg:#ff8fb8;--fg:#1b0f38">
+      <img src="./pocket-heist/icon-192.png" alt="" width="96" height="96">
+      <span><b>Gator Grab Auto 6</b><span class="line">You are Florida Man. Grab the loot, dodge the cops, blame the heat.</span></span>
+    </a></li>
+    <li><a href="./pocket-dungeon/" style="--bg:#46526a;--fg:#ffffff">
+      <img src="./icons/pocket-dungeon.svg" alt="" width="96" height="96">
+      <span><b>Pocket Dungeon</b><span class="line">One thumb. One life. The stairs are right there. So are the teeth.</span></span>
+    </a></li>
+    <li><a href="./hole-foods/" style="--bg:#ffcfa6;--fg:#3a1f2e">
+      <img src="./icons/hole-foods.svg" alt="" width="96" height="96">
+      <span><b>Hole Foods</b><span class="line">You are a hole in a supermarket floor. Start with the grapes. Think bigger.</span><i>Early version</i></span>
+    </a></li>
+    <li><a href="./dough-or-die/" style="--bg:#a8371a;--fg:#fff3df">
+      <img src="./icons/dough-or-die.svg" alt="" width="96" height="96">
+      <span><b>Dough or Die</b><span class="line">Spin the dough. Fling it at angry toast. Try not to tear it.</span><i>Early version</i></span>
+    </a></li>
+    <li><a href="./elder-scrolls-down/" style="--bg:#5b449a;--fg:#ffffff">
+      <img src="./icons/elder-scrolls-down.svg" alt="" width="96" height="96">
+      <span><b>Elder Scrolls Down</b><span class="line">An old wizard, a tall tower and your thumb. Flick to flee, creep to loot.</span><i>Early version</i></span>
+    </a></li>
+  </ul>
+</main>
 </body>
 </html>
