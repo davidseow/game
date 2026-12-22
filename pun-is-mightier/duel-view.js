@@ -5,7 +5,7 @@ import { LINES, FLUBS, WRONG, HECKLES, DEREK } from './lines.js';
 import { puppet } from './puppets.js';
 import { scene, crowd } from './scenes.js';
 import { track } from './analytics.js';
-import { sfx, music } from './sound.js';
+import { sfx, music, mood, ending } from './sound.js';
 import { hit, knockout, dance, legIt, stroll } from './moves.js';
 
 const FAST = new URLSearchParams(location.search).has('fast'); // for testing: no waiting
@@ -98,7 +98,7 @@ function weld(ask, bits, secs) {
 /** Put a wordplay puzzle to the player. True if they solve it in time. */
 async function solve({ kind, item, choices }, yours, secs) {
   const t = TRICKS[kind], right = item.weld ? item.weld.join('') : item.right;
-  const pick = await (item.weld ? weld : choose)(yours ? `${t.verb} "${item.ask}"` : `"${item.ask}" ${t.foeVerb}`, choices.map(c => ({ text: c, value: c })), secs);
+  mood({ think: true }); const pick = await (item.weld ? weld : choose)(yours ? `${t.verb} "${item.ask}"` : `"${item.ask}" ${t.foeVerb}`, choices.map(c => ({ text: c, value: c })), secs); mood({ think: false });
   track('puzzle', { kind, side: yours ? 'attack' : 'defence', result: pick === right ? 'right' : pick ? 'wrong' : 'timeout' });
   if (pick === right) { await say('you', item.say || (yours ? `${item.ask.replace('...', ',')} ${pick[0].toLowerCase()}${pick.slice(1)}` : pick)); return true; }
   await say('you', pick ? item.weld ? `A... ${pick.toLowerCase()}!` : `${pick[0].toUpperCase() + pick.slice(1).replace(/!$/, '')}!` : 'Um. Er. Hang on. Um.');
@@ -106,6 +106,7 @@ async function solve({ kind, item, choices }, yours, secs) {
   return false;
 }
 function hud(d) {
+  mood({ roll: d.hot, danger: d.you.hp === 1, close: d.them.hp <= 2 });
   const pips = x => `<span class="pips" aria-label="${x.hp} of ${x.max} poise">${'●'.repeat(x.hp)}<i>${'●'.repeat(x.max - x.hp)}</i></span>`;
   const ink = d.skills.length ? `<span class="ink" aria-label="${d.ink} of ${MAX_INK} ink">${'◆'.repeat(d.ink)}<i>${'◆'.repeat(MAX_INK - d.ink)}</i></span>` : '';
   let h = $('.hud'); if (!h) { h = document.createElement('div'); h.className = 'hud'; $('.stage').append(h); }
@@ -141,7 +142,7 @@ export async function fight(id, foe, area, book, parried, perks, skills, tips, s
     if (visit && !--visit) await derek(d.pick(DEREK));
     if (d.turn === 'you') {
       const pick = await pickAttack(d, book, parried, once('you'));
-      if (pick === 'run') { await say('you', 'Look! A distraction!'); await legIt(); await say('foe', 'Where? ...Every single time.'); music(area); return { result: 'ran', hp: d.you.hp }; }
+      if (pick === 'run') { await say('you', 'Look! A distraction!'); mood(); await legIt(); await say('foe', 'Where? ...Every single time.'); music(area); return { result: 'ran', hp: d.you.hp }; }
       if (!pick) { d.pass(); continue; }
       if (pick.trick) {
         const q = d.trick(pick.trick); hud(d); const r = d.trickDone(await solve(q, true, secs), true);
@@ -160,10 +161,10 @@ export async function fight(id, foe, area, book, parried, perks, skills, tips, s
       const r = d.reply(a.replies[pick].id); track('reply', { line: a.id, result: r.hit ? 'right' : book.backs.has(a.id) ? 'wrong' : 'not_learned' }); if (!r.hit) await say('foe', a.replies[pick].react || d.pick(WRONG)); if (r.hit) { await land('foe', r.roll, a.id); await sulk(); } else await ouch(r);
     }
   }
-  const won = d.over === 'you';
+  const won = d.over === 'you'; mood();
   // Losers get their last words in before they fall apart.
-  if (won && foe.ending) await foe.ending();
-  else if (won) { await say('foe', foe.lose); sfx.rimshot(); dance('you'); await knockout('foe', id); }
-  else { sfx.trombone(); await knockout('you', 'paige'); dance('foe'); await say('foe', foe.win); }
+  if (won && foe.ending) { await foe.ending(); ending(true); }
+  else if (won) { await say('foe', foe.lose); sfx.rimshot(); ending(true); dance('you'); await knockout('foe', id); }
+  else { ending(false); sfx.trombone(); await knockout('you', 'paige'); dance('foe'); await say('foe', foe.win); }
   music(area); return { result: won ? 'won' : 'lost', hp: d.you.hp };
 }

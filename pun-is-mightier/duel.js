@@ -11,6 +11,8 @@ export class Duel {
     Object.assign(this, { perks, skills, ink: perks.bladder ? 3 : 1, last: !!perks.last, done: new Set(), fresh: true, brolly: !!perks.brolly, foe, book, rnd, turn: 'you', streak: 0, used: new Set(), said: new Set() });
     const poise = START_POISE + (perks.skin || 0); this.you = { hp: poise, max: poise }; this.them = { hp: foe.poise, max: foe.poise };
   }
+  /** The next good line does double damage. */
+  get hot() { return this.streak + 1 >= ROLL - (this.perks.silver || 0); }
   get over() { return this.you.hp <= 0 ? 'foe' : this.them.hp <= 0 ? 'you' : null; }
   pick(list) { return list[Math.floor(this.rnd() * list.length)]; }
   shuffle(list) { return list.map(x => [this.rnd(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); }

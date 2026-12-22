@@ -238,18 +238,28 @@ function hit(ctx, name, midi, t, len, vol, pan, wet) {
   v.gain.setValueAtTime(vol, t + len); v.gain.linearRampToValueAtTime(0, t + len + .07);
   s.connect(v).connect(p); p.connect(kit.mix); p.connect(w).connect(kit.send); s.start(t); s.stop(t + len + .08);
 }
+let mood = {};
+/** How the duel is going. roll: the next good line does double damage. danger: one poise left. close: the foe is nearly beaten. think: a puzzle's fuse is burning. */
+export const setMood = m => { mood = m; };
+/** What the band adds for the mood, on top of any tune. */
+function react({ i, k, chord, play }) {
+  if (mood.think) { if (k % 3 === 0) play('pluck', above(k % 6 ? 69 : 74, chord[0]), 1, .4, k % 6 ? .4 : -.4, .3); return; } // tick, tock
+  if (mood.danger && (k % 6 === 0 || k % 6 === 2)) play('kick', 0, 3, k % 6 ? .4 : .6, 0, .1); // a heartbeat
+  if (mood.roll) { if (k && k % 3 === 0) play('clap', 0, 3, .24, .3, .35); play('pluck', above(72, chord[i % 3]), 1.5, .16, .5, .3); }
+}
 /** Schedule one tick of a tune for the whole band. Kept apart from the clock so a test can render it. */
 export function step(ctx, out, tune, i, t) {
-  const tick = 60 / tune.bpm / 3; if (!tuneUp(ctx, out)) return tick;
+  const tick = 60 / tune.bpm / 3 / (mood.close ? 1.07 : 1); if (!tuneUp(ctx, out)) return tick;
   const at = i % tune.score.length, bar = Math.floor(at / tune.bar), k = at % tune.bar, here = tune.chords[bar], chord = here[Math.floor(k * here.length / tune.bar)], after = tune.chords[(bar + 1) % tune.chords.length][0];
-  tune.band({ i, k, bar, chord, after, note: tune.score[at], fifth: here.length < 2 || here[0] + '' === here[1] + '' ? chord[2] : chord[0],
-    play: (name, midi, ticks, vol, pan = 0, wet = .15) => hit(ctx, name, midi, t, ticks * tick, vol, pan, wet) });
+  const now = { i, k, bar, chord, after, note: tune.score[at], fifth: here.length < 2 || here[0] + '' === here[1] + '' ? chord[2] : chord[0],
+    play: (name, midi, ticks, vol, pan = 0, wet = .15) => hit(ctx, name, midi, t, ticks * tick, vol * (mood.danger && name !== 'kick' && name !== 'bass' ? .7 : 1), pan, wet) };
+  tune.band(mood.think ? { ...now, play: (name, ...rest) => { if (name === 'bass' || name === 'ride') now.play(name, ...rest); } } : now); react(now);
   return tick;
 }
 let clock, soon, playing, i = 0, next = 0, quiet = 0;
 /** Play an area's tune, or stop with no id. ready: gives { ctx, out } once sound is unlocked. */
 export function play(id, ready) {
-  if (id === playing) return; clearInterval(clock); clearTimeout(soon); playing = id; if (!id) return;
+  if (id === playing) return false; clearInterval(clock); clearTimeout(soon); playing = id; if (!id) return;
   i = next = 0;
   const tick = () => {
     const a = ready(); if (!a || document.hidden) { next = 0; return; }
@@ -258,8 +268,18 @@ export function play(id, ready) {
     if (next < a.ctx.currentTime) next = a.ctx.currentTime + .05;
     while (next < a.ctx.currentTime + .35) next += step(a.ctx, a.out, TUNES[id], i++, next);
   };
-  clock = setInterval(tick, 100);
+  clock = setInterval(tick, 100); return true;
+}
+/** A win: ta-ta-ta TAAA, in the key of whatever is playing. at: seconds from now. */
+export function fanfare(ctx, at) {
+  if (!kit || kit.ctx !== ctx || kit.todo.length || !TUNES[playing]) return;
+  const key = TUNES[playing].chords[0][0][0], five = [7, 11, 14].map(x => (key + x) % 12), home = [0, 4, 7].map(x => (key + x) % 12);
+  for (const [when, chord, len] of [[0, five, .1], [.15, five, .1], [.3, five, .1], [.52, home, 1.3]]) {
+    const go = (name, midi, vol, pan) => hit(ctx, name, midi, ctx.currentTime + at + when, len, vol, pan, .35), long = len > 1;
+    go('bass', above(38, chord[0]), .6, 0); go('kick', 0, .5, 0); go('clap', 0, .25, .2); if (long) go('ride', 0, .3, -.3);
+    for (const c of chord) { go('piano', above(60, c), .24, -.2); go('reed', above(67, c), .16, .25); go('pluck', above(72, c), .2, .4); }
+  }
 }
 /** Stop for some seconds, then take the tune from the top. */
-export function hush(ctx, secs) { quiet = ctx.currentTime + secs; i = next = 0; }
+export function hush(ctx, secs) { quiet = Math.max(quiet, ctx.currentTime + secs); i = next = 0; }
 export { TUNES };
