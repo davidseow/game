@@ -1,4 +1,4 @@
-// Paige's hats. Most are won from bosses; two are for being very good, or very bad.
+// Paige's hats. Most are won from bosses; the rest are for being very good, very keen or very bad.
 import { CAST, INK, p, e, r, txt } from './puppets.js';
 const tilt = art => `<g transform="translate(0 6)">${art}</g>`;
 export const HATS = {
@@ -9,6 +9,7 @@ export const HATS = {
   chimney: { name: 'Smoking Hat', how: 'Beat Loco Motive', won: G => G.beaten.includes('loco'), art: tilt(CAST.loco.hat) },
   tall: { name: 'Tall Order', how: 'Beat Lord Literal', won: G => G.beaten.includes('literal'), art: tilt(CAST.literal.hat) },
   jester: { name: 'Fool Marks', how: 'Learn every line in the quip book', won: (G, total) => G.book.jabs.size + G.book.backs.size >= total, art: p('M64 42 Q30 40 22 6 Q50 -14 78 14 Q92 -34 104 -36 Q118 -34 130 14 Q160 -14 186 6 Q178 40 144 42 Q104 28 64 42Z', '#d1403a') + p('M78 14 Q92 -34 104 -36 Q118 -34 130 14 L120 34 H88Z', '#eeb02c') + e(22, 8, 8, 8, '#eeb02c') + e(104, -40, 8, 8, '#20766e') + e(186, 8, 8, 8, '#eeb02c') },
+  bread: { name: 'Daily Bread', how: 'Win the Daily Dispute three days running', won: G => G.dailyBest >= 3, art: p('M58 40 Q38 10 66 2 Q104 -18 144 2 Q170 10 150 40 Q104 26 58 40Z', '#c79a55') + p('M78 4 L86 22 M100 -4 L106 16 M124 0 L128 20') },
   dunce: { name: 'Point Taken', how: 'Lose ten duels', won: G => G.losses >= 10, art: p('M70 42 L104 -52 L138 42 Q104 28 70 42Z', '#fffaf0') + txt(104, 24, 26, 'D', '#d1403a') + r(62, 34, 84, 10, '#fffaf0', 5) },
 };
 export const wear = id => { CAST.paige.hat = (HATS[id] || HATS.feather).art; };

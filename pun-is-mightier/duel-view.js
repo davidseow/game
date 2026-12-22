@@ -125,18 +125,18 @@ async function pickAttack(d, book, parried, tip) {
   return choose('Dig deep:', [...left.filter(j => !first.includes(j)).map(jab), { value: 'run', text: 'Leg it!', small: 'Leave the duel. You keep every line you learned' }, talk]);
 }
 
-/** Fight to the end. parried: jabs this foe has answered before. mic: { hp, round } on Open Mic Night. Returns { result: 'won', 'lost' or 'ran', hp }. */
-export async function fight(id, foe, area, book, parried, perks, skills, tips, mic) {
-  const d = new Duel(foe, book, { perks, skills }), secs = SECS + (perks.slow ? 10 : 0); if (mic) d.you.hp = Math.min(d.you.max, mic.hp);
+/** Fight to the end. parried: jabs this foe has answered before. special: { title, hp, ink, secs } for a duel with its own rules. Returns { result: 'won', 'lost' or 'ran', hp }. */
+export async function fight(id, foe, area, book, parried, perks, skills, tips, special) {
+  const d = new Duel(foe, book, { perks, skills }), secs = (special?.secs || SECS) + (perks.slow ? 10 : 0); if (special?.hp) d.you.hp = Math.min(d.you.max, special.hp); if (special?.ink) d.ink = special.ink;
   stage(id, area); hud(d);
-  if (mic) await note(`Round ${mic.round}: ${foe.name}!`); else { if (foe.boss) await bossCard(foe); await say('foe', foe.intro); }
+  if (special) await note(special.title, 1900); else { if (foe.boss) await bossCard(foe); await say('foe', foe.intro); }
   const land = async (side, roll, line) => { if (Math.random() < .45) heckle(d.pick(HECKLES[side === 'foe' ? 'good' : 'bad'])); if (roll) await note("You're on a roll! Double damage"); hud(d); await hit(side, roll, line); if (d.muttered) { d.muttered = false; await say('you', '...and ANOTHER thing.'); await note('The Last Word! You refuse to lie down'); } };
   // A comeback has landed: sometimes they have something to say about it.
   const sulk = async () => { if (!d.over && Math.random() < .4) await say('foe', d.pick(foe.ow)); };
   const ouch = r => r.blocked ? (sfx.boing(), note('Boing! It bounced off your bumbrella')) : land('you', false, r.line);
   const tip = { you: 'Tip: throw an insult you have no answer to. If they do, their comeback is yours to keep.', foe: 'Tip: find the comeback that fits. Nothing fits? Say something daft. You will learn soon enough.' };
   const once = side => { const t = tips && tip[side]; delete tip[side]; return t; };
-  let visit = !tips && !mic && Math.random() < .4 ? 2 + Math.floor(Math.random() * 3) : 0; // which exchange Derek walks in on, if any
+  let visit = !tips && !special && Math.random() < .4 ? 2 + Math.floor(Math.random() * 3) : 0; // which exchange Derek walks in on, if any
   while (!d.over) {
     if (visit && !--visit) await derek(d.pick(DEREK));
     if (d.turn === 'you') {

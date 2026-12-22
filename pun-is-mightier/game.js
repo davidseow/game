@@ -7,6 +7,7 @@ import { PERKS, rank, owed } from './perks.js';
 import { finale, ENDING } from './finale.js';
 import { soundMode, nextSoundMode, music } from './sound.js';
 import { HATS, wear, wonHats } from './hats.js';
+import { TWISTS, day, dispute } from './daily.js';
 import { track } from './analytics.js';
 import { dance } from './moves.js';
 import { fight, stage, say, choose, actor, derek } from './duel-view.js';
@@ -14,11 +15,11 @@ import { fight, stage, say, choose, actor, derek } from './duel-view.js';
 FOES.literal.ending = finale;
 const app = document.getElementById('app'), KEY = 'pun-is-mightier.save', V = 2; // raise V when the ids in lines.js change: older saves then start afresh
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; if (saved.v !== V) saved = {}; } catch { /* a broken save starts afresh */ }
-const G = { met: !!saved.met, beaten: saved.beaten || [], parried: saved.parried || {}, perks: saved.perks || {}, tries: saved.tries || {}, losses: saved.losses || 0, hat: saved.hat || 'feather', hats: saved.hats || ['feather'], mic: saved.mic || 0,
+const G = { met: !!saved.met, beaten: saved.beaten || [], parried: saved.parried || {}, perks: saved.perks || {}, tries: saved.tries || {}, losses: saved.losses || 0, hat: saved.hat || 'feather', hats: saved.hats || ['feather'], mic: saved.mic || 0, dailyBest: saved.dailyBest || 0, daily: saved.daily || { last: '', streak: 0, foe: '', date: '' },
   book: { jabs: new Set(saved.jabs || ['crabs', 'trousers']), backs: new Set(saved.backs || ['crabs']) } };
 wear(G.hat);
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: V, met: G.met, beaten: G.beaten, parried: G.parried, perks: G.perks, tries: G.tries, losses: G.losses, hat: G.hat, hats: G.hats, mic: G.mic, jabs: [...G.book.jabs], backs: [...G.book.backs] })); } catch { /* private browsing: play on without saving */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ v: V, met: G.met, beaten: G.beaten, parried: G.parried, perks: G.perks, tries: G.tries, losses: G.losses, hat: G.hat, hats: G.hats, mic: G.mic, daily: G.daily, dailyBest: G.dailyBest, jabs: [...G.book.jabs], backs: [...G.book.backs] })); } catch { /* private browsing: play on without saving */ }
 }
 
 // Lines are learned mid-duel, so save if the app is closed or switched away from.
@@ -69,6 +70,10 @@ function map() {
     b.className = 'card' + (locked ? ' locked' : '') + (f.boss ? ' boss' : ''); b.disabled = locked;
     b.innerHTML = `<span class="face">${puppet(id)}</span><span><b>${f.name}</b>${locked ? 'Beat the other three first' : f.job}<br><em>${G.beaten.includes(id) ? 'Beaten. ' : ''}${locked || !lessons ? '' : `Can teach you ${lessons} line${lessons > 1 ? 's' : ''}`}</em></span>`;
     b.onclick = () => duel(id); app.querySelector('.foes').append(b);
+  }
+  if (openAreas() > 1) {
+    const b = document.createElement('button'), t = today(), done = G.daily.last === day(), run = [day(), day(-1)].includes(G.daily.last) ? G.daily.streak : 0; b.className = 'mic'; b.disabled = done;
+    b.innerHTML = `<b>Daily Dispute</b><br>${done ? 'Settled for today. Come back tomorrow.' : `${FOES[t.foe].name}: ${TWISTS[t.twist].name}. ${TWISTS[t.twist].text}`}${run ? `<br>Streak: ${run} day${run > 1 ? 's' : ''}` : ''}`; b.onclick = daily; app.querySelector('.foes').append(b);
   }
   if (openAreas() > 2) {
     const b = document.createElement('button'); b.className = 'mic'; b.innerHTML = `<b>Open Mic Night</b><br>Everyone you've beaten, one after another. ${G.mic ? `Best: ${G.mic}` : 'How long can you last?'}`; b.onclick = openMic; app.querySelector('.foes').append(b);
@@ -148,6 +153,20 @@ function hats() {
   wear(G.hat); app.querySelector('.foot button').onclick = map;
 }
 
+/** Today's dispute. The opponent is saved, so beating someone new can't swap it halfway through the day. */
+function today() {
+  const t = dispute(G.beaten.filter(f => !FOES[f].boss)); if (G.daily.date !== day()) { G.daily.date = day(); G.daily.foe = t.foe; save(); }
+  return { foe: G.daily.foe, twist: t.twist };
+}
+async function daily() {
+  const t = today(), w = TWISTS[t.twist], area = AREAS.find(a => a.foes.includes(t.foe)).id, date = day(); music(area); track('daily_start', { foe: t.foe, twist: t.twist });
+  const { result } = await fight(t.foe, { ...FOES[t.foe], ...w.foe }, area, G.book, new Set(G.parried[t.foe]), G.perks, skills(), false, { title: `Daily Dispute: ${w.name}!`, hp: w.hp, ink: w.ink, secs: w.secs });
+  if (result === 'won') { G.daily.streak = G.daily.last === day(-1) ? G.daily.streak + 1 : 1; G.daily.last = date; G.dailyBest = Math.max(G.dailyBest, G.daily.streak); }
+  save(); track('daily_end', { foe: t.foe, twist: t.twist, result, streak: G.daily.streak }); if (result === 'ran') return map();
+  const go = await choose(result === 'won' ? `Dispute settled! That's ${G.daily.streak} day${G.daily.streak > 1 ? 's' : ''} in a row.` : 'You lost the argument. It happens. To you.', [...(result === 'won' ? [] : [{ text: 'And ANOTHER thing...', value: true, main: true }]), { text: `Back to ${AREAS[at].name}`, value: false, main: result === 'won' }]);
+  if (go) return daily(); await newHats(); map();
+}
+
 /** Endless: beaten opponents in a random order, with your poise carried from one to the next. */
 async function openMic() {
   const pool = G.beaten.filter(f => !FOES[f].boss), most = 3 + (G.perks.skin || 0); let hp = most, round = 0, last;
@@ -155,7 +174,7 @@ async function openMic() {
   for (;;) {
     round++; const id = pool.filter(f => f !== last)[Math.floor(Math.random() * (pool.length - 1))]; last = id;
     const area = AREAS.find(a => a.foes.includes(id)).id, foe = { ...FOES[id], poise: Math.min(9, 3 + Math.floor(round / 2)) };
-    music(area); const out = await fight(id, foe, area, G.book, new Set(G.parried[id]), G.perks, skills(), false, { hp, round }); save();
+    music(area); const out = await fight(id, foe, area, G.book, new Set(G.parried[id]), G.perks, skills(), false, { hp, title: `Round ${round}: ${foe.name}!` }); save();
     if (out.result !== 'won') { round--; break; }
     hp = Math.min(most, out.hp + 1); if (round > G.mic) { G.mic = round; save(); }
     if (!await choose(`${round} down! You catch your breath: ${hp} of ${most} poise.`, [{ text: "Who's next?", value: true, main: true }, { text: 'Quit while you are ahead', value: false }])) break;
