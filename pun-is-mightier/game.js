@@ -27,6 +27,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.m
 
 function title() {
   const faces = G.beaten.length ? G.beaten : ['obvious'];
+  music('harbour');
   app.innerHTML = `<section class="stage">${scene('harbour')}
     <div class="title"><h1>The <s>Pen</s> Pun Is Mightier</h1><p>An RPG about being rude to sailors</p></div>
     ${actor('you', 'paige')}${actor('foe', faces[Math.floor(Math.random() * faces.length)])}${crowd()}</section>

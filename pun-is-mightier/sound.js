@@ -1,5 +1,5 @@
 // Every sound is made here with Web Audio: no files to download. Nothing plays until the first tap, as phones insist.
-import { play } from './music.js';
+import { play, cymbal } from './music.js';
 const FAST = new URLSearchParams(location.search).has('fast'), KEY = 'pun-is-mightier.sound';
 let ctx, out, band, mode = 0; // 0: everything, 1: no music, 2: silence
 try { mode = +localStorage.getItem(KEY) || 0; } catch { /* no storage: sound on */ }
@@ -18,6 +18,13 @@ function tone(f, g, len, { type = 'triangle', vol = .25, at = 0 } = {}) {
   const t = ctx.currentTime + at, o = ctx.createOscillator(), v = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, g), t + len);
   v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + .012); v.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(v).connect(out); o.start(t); o.stop(t + len + .03);
 }
+let crash;
+/** The cymbal at the end of a rimshot. */
+function tss(at) {
+  if (!ctx || mode === 2 || FAST) return;
+  if (!crash) { crash = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1.6), ctx.sampleRate); cymbal(crash.getChannelData(0), ctx.sampleRate, .2); }
+  const t = ctx.currentTime + at, s = ctx.createBufferSource(), v = ctx.createGain(); s.buffer = crash; v.gain.setValueAtTime(.3, t); v.gain.setValueAtTime(.3, t + 1.2); v.gain.linearRampToValueAtTime(0, t + 1.6); s.connect(v).connect(out); s.start(t);
+}
 let hiss;
 function noise(len, { freq = 1500, vol = .25, at = 0, q = 1, type = 'bandpass' } = {}) {
   if (!ctx || mode === 2 || FAST) return;
@@ -34,7 +41,7 @@ export const sfx = {
   bonk() { tone(520, 170, .13, { type: 'square', vol: .13 }); tone(1300, 900, .09, { vol: .12 }); },
   parp() { tone(120, 62, .5, { type: 'sawtooth', vol: .22 }); tone(131, 58, .5, { type: 'square', vol: .1 }); },
   boing() { for (let i = 0; i < 5; i++) tone(160 + i * 50, 420 - i * 30, .1, { at: i * .08, vol: .2 }); },
-  rimshot() { tone(170, 90, .12, { vol: .5 }); tone(130, 70, .14, { at: .15, vol: .5 }); noise(.6, { freq: 7000, vol: .22, at: .34, type: 'highpass' }); },
+  rimshot() { tone(170, 90, .12, { vol: .5 }); tone(130, 70, .14, { at: .15, vol: .5 }); tss(.34); },
   trombone() { [233, 220, 208].forEach((f, i) => tone(f, f, .28, { type: 'sawtooth', at: i * .32, vol: .13 })); tone(196, 165, .95, { type: 'sawtooth', at: .96, vol: .14 }); },
   learn() { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .14, { at: i * .07, vol: .16 })); },
   crowd() { for (let i = 0; i < 6; i++) tone(150 + i * 24, 105 + i * 13, .7, { type: 'sawtooth', at: i * .025, vol: .028 }); },
