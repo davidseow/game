@@ -1,12 +1,12 @@
 // Plays one duel on screen: puppets, speech bubbles and the lines you can choose.
 import { Duel, MAX_INK } from './duel.js';
 import { TRICKS } from './tricks.js';
-import { LINES, FLUBS, WRONG, HECKLES } from './lines.js';
+import { LINES, FLUBS, WRONG, HECKLES, DEREK } from './lines.js';
 import { puppet } from './puppets.js';
 import { scene, crowd } from './scenes.js';
 import { track } from './analytics.js';
 import { sfx } from './sound.js';
-import { hit, knockout, dance, legIt } from './moves.js';
+import { hit, knockout, dance, legIt, stroll } from './moves.js';
 
 const FAST = new URLSearchParams(location.search).has('fast'); // for testing: no waiting
 const app = document.getElementById('app');
@@ -29,6 +29,11 @@ export async function say(side, text) {
   const seen = taps, until = performance.now() + (FAST ? 0 : 900 + text.length * 32);
   while (performance.now() < until && taps === seen) await wait(40);
   app.removeEventListener('pointerdown', tap); box.remove();
+}
+/** Derek crosses the stage while everyone politely waits. */
+async function derek(text) {
+  const el = document.createElement('div'); el.className = 'derek'; el.innerHTML = `<p></p>${puppet('derek')}`; el.firstChild.textContent = text; $('.stage').append(el);
+  await stroll(el); el.remove();
 }
 /** A boss gets a proper entrance. */
 async function bossCard(foe) {
@@ -125,7 +130,9 @@ export async function fight(id, foe, area, book, parried, perks, skills, tips, m
   const ouch = r => r.blocked ? (sfx.boing(), note('Boing! It bounced off your bumbrella')) : land('you', false, r.line);
   const tip = { you: 'Tip: throw an insult you have no answer to. If they do, their comeback is yours to keep.', foe: 'Tip: find the comeback that fits. Nothing fits? Say something daft. You will learn soon enough.' };
   const once = side => { const t = tips && tip[side]; delete tip[side]; return t; };
+  let visit = !tips && !mic && Math.random() < .4 ? 2 + Math.floor(Math.random() * 3) : 0; // which exchange Derek walks in on, if any
   while (!d.over) {
+    if (visit && !--visit) await derek(d.pick(DEREK));
     if (d.turn === 'you') {
       const pick = await pickAttack(d, book, parried, once('you'));
       if (pick === 'run') { await say('you', 'Look! A distraction!'); await legIt(); await say('foe', 'Where? ...Every single time.'); return { result: 'ran', hp: d.you.hp }; }

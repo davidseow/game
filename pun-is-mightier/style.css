@@ -102,3 +102,4 @@ h1, h2, p { margin: 0; }
 .boss-card b { display: block; font-size: 34px; line-height: 1.05; } .boss-card small { font-size: 15px; } .boss-card span { font-size: 16px; } @keyframes slam { from { transform: translateX(-110%) rotate(-3deg); } }
 .mic { flex: none; background: var(--gold); text-align: left; } .foot button { padding: 10px 6px; }
 .card.hat .face { height: 116px; } .card.hat .puppet { width: 92px; margin: 40px 0 0 -7px; }
+.derek { position: absolute; z-index: 3; left: 0; bottom: 5%; width: 38%; max-width: min(180px, 22dvh); } .derek p { background: var(--page); border: 3px solid var(--ink); border-radius: 12px; padding: 5px 9px; font-size: 15px; line-height: 1.2; margin-bottom: 6px; text-align: center; width: 150%; margin-left: -25%; position: relative; z-index: 2; }

@@ -217,6 +217,14 @@ const KO = {
 export async function knockout(side, id) {
   stage().querySelector('.actor.' + side).classList.remove('idle'); face(side, true); if (!CALM) { cheer(); if (side === 'foe') sfx.fall(); await KO[id](); }
 }
+/** Somebody ambles from left to right, stopping in the middle for a look round. */
+export async function stroll(el) {
+  if (CALM) { await go(el, [{ transform: 'translateX(90%)' }, { transform: 'translateX(90%)' }], 2200); return; }
+  const legs = [['.p-legl', 24], ['.p-legr', -24]].map(([q, a]) => el.querySelector(q).animate([{ transform: `rotate(${a}deg)` }, { transform: `rotate(${-a}deg)` }], { duration: 280, iterations: Infinity, direction: 'alternate' }));
+  await go(el, [{ transform: 'translateX(-110%)' }, { transform: 'translateX(85%)' }], 1300, { easing: 'linear', stay: true }); legs.forEach(l => l.pause());
+  await go(el.querySelector('.p-head'), [{ transform: 'none' }, { transform: 'rotate(-14deg)' }, { transform: 'rotate(14deg)' }, { transform: 'none' }], 1300); legs.forEach(l => l.play());
+  await go(el, [{ transform: 'translateX(85%)' }, { transform: 'translateX(290%)' }], 1400, { easing: 'linear', stay: true }); legs.forEach(l => l.cancel());
+}
 /** Paige leaves, at speed. */
 export async function legIt() {
   if (CALM) return; sfx.boing();

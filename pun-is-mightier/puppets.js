@@ -116,6 +116,11 @@ export const CAST = {
     body: r(54, 108, 92, 108, '#4a4a55', 0) + r(84, 108, 32, 60, '#fffaf0', 0) + r(94, 110, 12, 50, INK, 0) + r(60, 176, 34, 20, '#fffaf0', 0) + txt(77, 190, 11, 'NAME') + r(108, 176, 32, 20, '#8a949c', 0) + txt(124, 190, 9, 'POCKET'),
     hair: p('M68 46 V32 H138 V46Z', '#7a6a5a'), over: p('M94 90 H128') + e(126, 60, 16, 16, 'none') + p('M142 64 V104'), hat: r(60, 20, 86, 12, '#2b2140', 0) + r(74, -34, 58, 54, '#2b2140', 0) + r(74, 4, 58, 14, '#fffaf0', 0) + txt(103, 15, 10, 'TALL HAT'),
     hold: r(150, 74, 26, 104, '#eeb02c', 0) + p([86, 100, 114, 128, 142].map((y, i) => `M150 ${y} h${i % 2 ? 6 : 10}`).join(' ')) + p('M176 92 h22 v22 h-22', '#fffaf0') + txt(187, 107, 6, 'RULER') },
+  // ---- Not in the show. Just looking for the toilet.
+  derek: { skin: '#f2bd9a', coat: '#7a8a4a', legs: '#a9714b', nose: 14, big: 1.1, eyes: [8, 11],
+    body: p('M64 116 Q100 100 136 116 L142 212 Q100 224 58 212Z', '#7a8a4a') + p('M100 108 V214') + e(100, 140, 3, 3, INK) + e(100, 170, 3, 3, INK) + p('M66 116 Q100 140 134 116 L130 132 Q100 152 70 132Z', '#d1403a'),
+    hat: p('M58 44 Q60 14 104 14 Q148 14 152 42 L166 46 Q120 32 58 44Z', '#8f7a5a') + p('M70 30 H140 M88 18 V40 M116 16 V38'), over: p('M96 82 h34', '#7a3f24'),
+    hold: p('M136 150 H172 L166 196 H142Z', '#fffaf0') + e(147, 146, 8, 8, '#c98ab0') + e(161, 144, 9, 9, '#c98ab0') + txt(154, 178, 8, 'TURNIPS') },
 };
 
 /** One puppet as an SVG string. Any part can be left out. */

@@ -52,3 +52,5 @@ export const HECKLES = {
   good: ["OOOOH!", "That'll sting in the morning!", "Put THAT on a mug!", "I came for the opera, but this is better!", "Somebody fetch some cream for that burn!", "BRAVO! Also, UGH!", "My nan told that one!", "I just spat out my pie!", "Write that down, Derek!", "Terrible! MORE!"],
   bad: ["Get off!", "I want my turnip back!", "My DOG'S funnier!", "Boo! Do the one about the crabs!", "I've had funnier rashes!", "Is it the interval yet?", "Derek, get your coat!", "Has she started yet?", "I paid a whole goat for this!"],
 };
+/** Derek is not part of the show. */
+export const DEREK = ["Is this the toilet?", "'Scuse me. Pardon. 'Scuse me.", "Don't mind me. Dropped a turnip.", "Is it finished? Oh. Oh, no, carry on.", "Margaret? MARGARET? Not Margaret.", "They said the toilet was through here.", "Ooh, it's bigger from this side.", "Has anybody seen a small, angry goat?", "I'm with the band. What band? Exactly.", "It wasn't the toilet. Don't go in there."];
