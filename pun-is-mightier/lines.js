@@ -1,15 +1,24 @@
-// The jokes. Each comeback answers two insults: the everyday jab you can learn, and the one a boss springs on you.
+// The jokes. Each comeback answers two lines: the everyday jab you can learn, and the one a boss springs on you.
+// House style: short, rude, daft, and the punchline goes last.
 export const LINES = {
-  point:  { jab: "What use is a pen against a sword like mine?", boss: "I see no reason at all to be afraid of you!", back: "Give it a moment. You'll soon see my point." },
-  hook:   { jab: "Your last joke stank like old fish!", boss: "You only came because I forged that invitation!", back: "And yet you fell for it. Hook, line and stinker." },
-  park:   { jab: "I've sunk forty ships in this harbour!", boss: "I've flattened every wall from here to the castle!", back: "Impressive. Is it a hobby, or just how you park?" },
-  crab:   { jab: "I'll pinch that smile right off your face!", boss: "Step aside, worm! Now step aside again!", back: "I'd be crabby too, if I could only walk sideways." },
-  out:    { jab: "Even the tide is afraid of me!", boss: "When I enter a room, every candle trembles!", back: "I noticed. It took one look at you and went out." },
-  washed: { jab: "I was once the star of the Royal Navy!", boss: "I was the cleanest fighter in the kingdom!", back: "And look at you now. All washed up." },
-  cream:  { jab: "I've got barnacles tougher than you!", boss: "My hatred for you is an itch that never fades!", back: "Don't worry. They make a cream for that." },
-  mirror: { jab: "I've sailed seven seas and never met such a fool!", boss: "I'd cross the world to find a bigger idiot than you!", back: "Try a mirror. It's a much shorter trip." },
+  crabs:    { jab: "I'll have you know I'm quite a catch!", boss: "I am very hard to get rid of!", back: "So are crabs." },
+  trousers: { jab: "I'll have your guts for garters!", boss: "I am going to kick you. With my leg!", back: "With those legs? Stick to trousers." },
+  bottom:   { jab: "I've scraped nicer things than you off my bottom!", boss: "I have just sat on a lobster!", back: "That's the most action your bottom's had in years." },
+  poop:     { jab: "I've left my mark on this poop deck!", boss: "This brown bit here is the poop deck!", back: "Next time, use a toilet." },
+  wind:     { jab: "Smell that? There's a storm coming!", boss: "There is a strong wind behind me!", back: "That's not the weather. That's your lunch." },
+  sea:      { jab: "I've spent thirty years at sea!", boss: "That is the sea. I am often at sea!", back: "At C? Your teacher told me it was a D." },
+  two:      { jab: "I've got two words for you, and the second one's 'off'!", boss: "Boat. Water!", back: "Careful. That's half your vocabulary." },
+  escape:   { jab: "My face launched a thousand ships!", boss: "When I took my boots off, everyone ran outside!", back: "They were escaping." },
 };
-/** What you can say when you have nothing. None of these ever works. */
-export const LAME = ["Er... so's your face.", "I'm rubber, and you're... also here.", "Could you repeat the question?", "I'll have you know I'm very nearly funny.", "Ow.", "My mum says I'm hilarious."];
+/** What you can say when you have nothing. None of these ever works, but the foe always has a reaction. */
+export const LAME = [
+  ["Your mum's a harbour.", "...She IS very welcoming."], ["I need a wee.", "There's a whole sea there. Off you pop."],
+  ["I once ate a candle.", "And you're still not very bright."], ["Can I ask a friend?", "Have you got one?"],
+  ["Moo.", "...Bless you."], ["You've got lovely eyes.", "Oh! That's so kind. Now I feel awful about this."],
+  ["No, YOU'RE a pen.", "You're HOLDING the pen."], ["Do you smell toast?", "That's you, thinking."],
+  ["I know you are, but what am I?", "Losing."], ["Look! A distraction!", "Where? ...Oh, very good. No."],
+].map(([text, react]) => ({ text, react }));
+/** What a foe says when you use a real comeback on the wrong insult. */
+export const WRONG = ["That's a good line. Shame about the question.", "Was that meant for somebody else?", "You just read that off your hand.", "I don't think you were listening. Were you listening?"];
 /** What a foe says when your jab has no answer. */
-export const FLUBS = ["Well, you... your... I had something for this.", "I know you are, but... no, hang on.", "That's not... I'm telling my mother.", "Hah! I mean... ow.", "Give me an hour. I'll think of something."];
+export const FLUBS = ["I'm not crying. I'm leaking.", "I had a comeback. I think I've sat on it.", "Right, I'm telling my mum. And she BITES.", "Ow. Right in the feelings.", "You can't say that! There are gulls present!", "I'll think of something in the bath tonight, and you'll be SORRY."];

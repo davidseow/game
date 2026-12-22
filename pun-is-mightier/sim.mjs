@@ -6,7 +6,7 @@ const RUNS = 3000;
 for (const [name, slip] of [['careful (slips 5%)', .05], ['sloppy (slips 25%)', .25], ['guesser (picks at random)', 1]]) {
   const tries = {}, most = {}; let dead = 0;
   for (let i = 0; i < RUNS; i++) {
-    const book = { jabs: new Set(['point', 'crab']), backs: new Set(['point']) };
+    const book = { jabs: new Set(['crabs', 'trousers']), backs: new Set(['crabs']) };
     for (const id of AREAS.flatMap(a => a.foes)) {
       let n = 0, won = false; const parried = new Set();
       while (!won && n < 40) {

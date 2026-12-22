@@ -5,17 +5,17 @@ import { FOES, AREAS } from './foes.js';
 import { LINES } from './lines.js';
 import { fight, stage, say, choose } from './duel-view.js';
 
-const app = document.getElementById('app'), KEY = 'pun-is-mightier.save';
-let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a broken save starts afresh */ }
+const app = document.getElementById('app'), KEY = 'pun-is-mightier.save', V = 2; // raise V when the ids in lines.js change: older saves then start afresh
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; if (saved.v !== V) saved = {}; } catch { /* a broken save starts afresh */ }
 const G = { met: !!saved.met, beaten: saved.beaten || [], parried: saved.parried || {},
-  book: { jabs: new Set(saved.jabs || ['point', 'crab']), backs: new Set(saved.backs || ['point']) } };
+  book: { jabs: new Set(saved.jabs || ['crabs', 'trousers']), backs: new Set(saved.backs || ['crabs']) } };
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ met: G.met, beaten: G.beaten, parried: G.parried, jabs: [...G.book.jabs], backs: [...G.book.backs] })); } catch { /* private browsing: play on without saving */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ v: V, met: G.met, beaten: G.beaten, parried: G.parried, jabs: [...G.book.jabs], backs: [...G.book.backs] })); } catch { /* private browsing: play on without saving */ }
 }
 
 function title() {
   app.innerHTML = `<section class="stage">${scene('harbour')}
-    <div class="title"><h1>The <s>Pen</s> Pun Is Mightier</h1><p>A duelling game for people who think they're funny</p></div>
+    <div class="title"><h1>The <s>Pen</s> Pun Is Mightier</h1><p>An RPG about being rude to sailors</p></div>
     <div class="actor you idle"><div class="flip"><div class="act">${puppet('paige')}</div></div></div>
     <div class="actor foe idle"><div class="flip"><div class="act">${puppet('obvious')}</div></div></div>${crowd()}</section>
     <section class="panel"><button class="main" id="go">${G.met ? 'Resume the argument' : 'Pick a quarrel'}</button></section>`;
@@ -25,13 +25,14 @@ function title() {
 async function opening() {
   stage('quill', 'harbour');
   for (const [who, text] of [
-    ['foe', "Paige Turner! Thank goodness. Lord Literal has banned all wordplay. I asked him to lend me a hand, and he posted me a glove."],
-    ['you', "Then I'll fight him, Master Quillbert. With my sword!"],
-    ['foe', "He's banned swords too. Somebody told him to 'look sharp' and he had to lie down."],
-    ['foe', "So we duel with insults now. You already know one good comeback. Pinch the rest from people who are ruder than you."],
-    ['foe', "Hear a jab and it's yours. Use it on someone who knows the answer, and you'll learn the answer too."],
-    ['you', "So the plan is to be insulted until I improve?"],
-    ['foe', "That's what we call an education."],
+    ['foe', "Paige! It's a disaster. Lord Literal has banned puns."],
+    ['foe', "I told him to go and jump in a lake. He did. Now he's banned lakes."],
+    ['you', "Then I'll give him a piece of my mind!"],
+    ['foe', "Careful. You can't spare many."],
+    ['foe', "He's banned swords too, so everyone duels with insults. It's like Christmas at my sister's."],
+    ['foe', "Hear an insult and you can steal it. Use it on someone with a good comeback, and you can steal that as well."],
+    ['you', "So I just get insulted until I'm good at it?"],
+    ['foe', "It worked for my marriage."],
   ]) await say(who, text);
   G.met = true; save(); harbour();
 }
@@ -56,9 +57,10 @@ async function duel(id) {
   G.parried[id] = [...parried]; save();
   if (won && foe.boss && first) {
     stage(id, 'harbour');
-    await say('foe', "You have earned my greatest treasure. It is a spoon.");
+    await say('foe', "You win my greatest treasure. It is a spoon.");
     await say('you', "What does it do?");
-    await say('foe', "It is for spoonerisms. Cutlery Row is that way. I would point, but I am holding a sign.");
+    await say('foe', "Soup.");
+    await say('foe', "Also spoonerisms. Cutlery Row is that way. I would point, but I am holding a sign.");
   }
   const got = G.book.jabs.size + G.book.backs.size - before, learned = got ? `You learned ${got} new line${got > 1 ? 's' : ''}.` : '';
   const go = await choose(won ? `${foe.name} is lost for words! ${learned}` : `You've been out-witted. ${learned || 'Listen for the comeback that fits.'}`,

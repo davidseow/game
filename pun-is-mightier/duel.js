@@ -40,7 +40,7 @@ export class Duel {
     const isNew = !this.foe.boss && !this.book.jabs.has(id); if (isNew) this.book.jabs.add(id);
     const known = this.book.backs.has(id), others = this.shuffle([...this.book.backs].filter(x => x !== id)).slice(0, known ? 2 : 3);
     const replies = [...(known ? [id] : []), ...others].map(x => ({ id: x, text: LINES[x].back }));
-    for (const text of this.shuffle(LAME).slice(0, Math.max(1, 3 - replies.length))) replies.push({ id: null, text });
+    for (const x of this.shuffle(LAME).slice(0, Math.max(1, 3 - replies.length))) replies.push({ id: null, ...x });
     this.asked = id;
     return { id, isNew, text: this.foe.boss ? LINES[id].boss : LINES[id].jab, replies: this.shuffle(replies) };
   }

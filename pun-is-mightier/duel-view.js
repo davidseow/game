@@ -1,6 +1,6 @@
 // Plays one duel on screen: puppets, speech bubbles and the lines you can choose.
 import { Duel } from './duel.js';
-import { LINES, FLUBS } from './lines.js';
+import { LINES, FLUBS, WRONG } from './lines.js';
 import { puppet } from './puppets.js';
 import { scene, crowd } from './scenes.js';
 import { hit, knockout, dance } from './moves.js';
@@ -67,7 +67,7 @@ export async function fight(id, foe, area, book, parried) {
       const a = d.attack(); await say('foe', a.text); if (a.isNew) await note('New jab learned!');
       const pick = await choose(a.text, a.replies.map((x, i) => ({ value: i, text: x.text })));
       await say('you', a.replies[pick].text);
-      const r = d.reply(a.replies[pick].id); await land(r.hit ? 'foe' : 'you', r.roll);
+      const r = d.reply(a.replies[pick].id); if (!r.hit) await say('foe', a.replies[pick].react || d.pick(WRONG)); await land(r.hit ? 'foe' : 'you', r.roll);
     }
   }
   const won = d.over === 'you';
