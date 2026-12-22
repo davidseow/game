@@ -3,14 +3,15 @@ import { puppet } from './puppets.js';
 import { scene, crowd } from './scenes.js';
 import { FOES, AREAS } from './foes.js';
 import { LINES } from './lines.js';
+import { PERKS, rank, owed } from './perks.js';
 import { fight, stage, say, choose } from './duel-view.js';
 
 const app = document.getElementById('app'), KEY = 'pun-is-mightier.save', V = 2; // raise V when the ids in lines.js change: older saves then start afresh
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; if (saved.v !== V) saved = {}; } catch { /* a broken save starts afresh */ }
-const G = { met: !!saved.met, beaten: saved.beaten || [], parried: saved.parried || {},
+const G = { met: !!saved.met, beaten: saved.beaten || [], parried: saved.parried || {}, perks: saved.perks || {},
   book: { jabs: new Set(saved.jabs || ['crabs', 'trousers']), backs: new Set(saved.backs || ['crabs']) } };
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: V, met: G.met, beaten: G.beaten, parried: G.parried, jabs: [...G.book.jabs], backs: [...G.book.backs] })); } catch { /* private browsing: play on without saving */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ v: V, met: G.met, beaten: G.beaten, parried: G.parried, perks: G.perks, jabs: [...G.book.jabs], backs: [...G.book.backs] })); } catch { /* private browsing: play on without saving */ }
 }
 
 function title() {
@@ -40,7 +41,7 @@ async function opening() {
 function harbour() {
   const area = AREAS[0], crew = area.foes.filter(f => !FOES[f].boss), ready = crew.every(f => G.beaten.includes(f));
   const total = Object.keys(LINES).length * 2, known = G.book.jabs.size + G.book.backs.size;
-  app.innerHTML = `<header class="top"><h2>${area.name}</h2><p>You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div>`;
+  app.innerHTML = `<header class="top"><h2>${area.name}</h2><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div>`;
   for (const id of area.foes) {
     const f = FOES[id], locked = f.boss && !ready, b = document.createElement('button');
     const lessons = new Set(f.knows.filter(k => !G.book.backs.has(k))).size + (f.boss ? 0 : f.jabs.filter(k => !G.book.jabs.has(k)).length);
@@ -52,7 +53,7 @@ function harbour() {
 
 async function duel(id) {
   const foe = FOES[id], parried = new Set(G.parried[id]), before = G.book.jabs.size + G.book.backs.size, first = !G.beaten.includes(id);
-  const won = await fight(id, foe, 'harbour', G.book, parried);
+  const won = await fight(id, foe, 'harbour', G.book, parried, G.perks);
   if (won && first) G.beaten.push(id);
   G.parried[id] = [...parried]; save();
   if (won && foe.boss && first) {
@@ -65,6 +66,13 @@ async function duel(id) {
   const got = G.book.jabs.size + G.book.backs.size - before, learned = got ? `You learned ${got} new line${got > 1 ? 's' : ''}.` : '';
   const go = await choose(won ? `${foe.name} is lost for words! ${learned}` : `You've been out-witted. ${learned || 'Listen for the comeback that fits.'}`,
     [...(won ? [] : [{ text: 'Go again', value: 'again', main: true }]), { text: 'Back to the harbour', value: 'back', main: won }]);
+  while (owed(G.beaten.length, G.perks) > 0) await rankUp();
   go === 'again' ? duel(id) : harbour();
+}
+
+async function rankUp() {
+  const open = Object.keys(PERKS).filter(k => (G.perks[k] || 0) < PERKS[k].max).slice(0, 3);
+  const pick = await choose(`New rank: ${rank(G.beaten.length)}! Pick a talent:`, open.map(k => ({ value: k, text: PERKS[k].name + (G.perks[k] ? ` ${G.perks[k] + 1}` : ''), small: PERKS[k].text })));
+  G.perks[pick] = (G.perks[pick] || 0) + 1; save();
 }
 title();

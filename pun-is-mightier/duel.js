@@ -5,9 +5,9 @@ const START_POISE = 3, ROLL = 3; // three good lines in a row and you are on a r
 
 export class Duel {
   /** book: { jabs: Set, backs: Set }, the lines you know. The duel adds to it as you learn. */
-  constructor(foe, book, rnd = Math.random) {
-    Object.assign(this, { foe, book, rnd, turn: 'you', streak: 0, used: new Set(), said: new Set() });
-    this.you = { hp: START_POISE, max: START_POISE }; this.them = { hp: foe.poise, max: foe.poise };
+  constructor(foe, book, { perks = {}, rnd = Math.random } = {}) {
+    Object.assign(this, { perks, fresh: true, brolly: !!perks.brolly, foe, book, rnd, turn: 'you', streak: 0, used: new Set(), said: new Set() });
+    const poise = START_POISE + (perks.skin || 0); this.you = { hp: poise, max: poise }; this.them = { hp: foe.poise, max: foe.poise };
   }
   get over() { return this.you.hp <= 0 ? 'foe' : this.them.hp <= 0 ? 'you' : null; }
   pick(list) { return list[Math.floor(this.rnd() * list.length)]; }
@@ -15,10 +15,16 @@ export class Duel {
 
   hitThem() {
     this.streak++; this.turn = 'you';
-    const roll = this.streak >= ROLL; this.them.hp = Math.max(0, this.them.hp - (roll ? 2 : 1));
+    const roll = this.streak >= ROLL - (this.perks.silver || 0), low = this.fresh && this.perks.low; this.fresh = false;
+    this.them.hp = Math.max(0, this.them.hp - 1 - (roll ? 1 : 0) - (low ? 1 : 0));
     return roll;
   }
-  hitYou() { this.streak = 0; this.turn = 'foe'; this.you.hp = Math.max(0, this.you.hp - 1); }
+  /** Returns true if the bumbrella took it. */
+  hitYou() {
+    this.streak = 0; this.turn = 'foe';
+    if (this.brolly) { this.brolly = false; return true; }
+    this.you.hp = Math.max(0, this.you.hp - 1); return false;
+  }
 
   jabsLeft() { return [...this.book.jabs].filter(id => !this.used.has(id)); }
   /** Throw a jab. Being taught a new comeback costs no poise: that's a lesson, not a loss. */
@@ -26,8 +32,8 @@ export class Duel {
     this.used.add(id);
     if (!this.foe.knows.includes(id)) return { hit: true, roll: this.hitThem() };
     const learned = !this.book.backs.has(id);
-    if (learned) { this.book.backs.add(id); this.streak = 0; this.turn = 'foe'; } else this.hitYou();
-    return { hit: false, learned };
+    if (learned) { this.book.backs.add(id); this.streak = 0; this.turn = 'foe'; return { hit: false, learned }; }
+    return { hit: false, learned, blocked: this.hitYou() };
   }
   /** Let them talk: hand over the turn for free. Without this, a foe who can answer all your jabs is unbeatable. */
   pass() { this.turn = 'foe'; }
@@ -44,5 +50,5 @@ export class Duel {
     this.asked = id;
     return { id, isNew, text: this.foe.boss ? LINES[id].boss : LINES[id].jab, replies: this.shuffle(replies) };
   }
-  reply(id) { if (id === this.asked) return { hit: true, roll: this.hitThem() }; this.hitYou(); return { hit: false }; }
+  reply(id) { if (id === this.asked) return { hit: true, roll: this.hitThem() }; return { hit: false, blocked: this.hitYou() }; }
 }

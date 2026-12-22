@@ -49,10 +49,11 @@ function hud(d) {
 }
 
 /** Fight to the end. parried: jabs this foe has answered before. Returns true if you win. */
-export async function fight(id, foe, area, book, parried) {
-  const d = new Duel(foe, book); stage(id, area); hud(d);
+export async function fight(id, foe, area, book, parried, perks) {
+  const d = new Duel(foe, book, { perks }); stage(id, area); hud(d);
   await say('foe', foe.intro);
   const land = async (side, roll, line) => { if (roll) await note("You're on a roll! Double damage"); hud(d); await hit(side, roll, line); };
+  const ouch = r => r.blocked ? note('Boing! It bounced off your bumbrella') : land('you', false, r.line);
   while (!d.over) {
     if (d.turn === 'you') {
       const jabs = d.jabsLeft().sort((a, b) => parried.has(a) - parried.has(b));
@@ -62,12 +63,12 @@ export async function fight(id, foe, area, book, parried) {
       await say('you', LINES[pick].jab);
       const r = d.jab(pick);
       if (r.hit) { await say('foe', d.pick(FLUBS)); await land('foe', r.roll); }
-      else { parried.add(pick); await say('foe', LINES[pick].back); if (r.learned) await note("Ooh, that's good. You write it down. New comeback!", 1900); else await land('you', false, pick); }
+      else { parried.add(pick); await say('foe', LINES[pick].back); if (r.learned) await note("Ooh, that's good. You write it down. New comeback!", 1900); else await ouch({ ...r, line: pick }); }
     } else {
       const a = d.attack(); await say('foe', a.text); if (a.isNew) await note('New jab learned!');
       const pick = await choose(a.text, a.replies.map((x, i) => ({ value: i, text: x.text })));
       await say('you', a.replies[pick].text);
-      const r = d.reply(a.replies[pick].id); if (!r.hit) await say('foe', a.replies[pick].react || d.pick(WRONG)); await land(r.hit ? 'foe' : 'you', r.roll, r.hit && a.id);
+      const r = d.reply(a.replies[pick].id); if (!r.hit) await say('foe', a.replies[pick].react || d.pick(WRONG)); if (r.hit) await land('foe', r.roll, a.id); else await ouch(r);
     }
   }
   const won = d.over === 'you';
