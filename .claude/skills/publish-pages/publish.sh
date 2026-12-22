@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Publish one game folder, as committed at HEAD, to the gh-pages branch.
-# Usage: publish.sh <game-folder>
+# Also refreshes the front page of the site from site/.
+# Usage: publish.sh <game-folder>, or publish.sh site for the front page alone.
 # Prints the game's GitHub Pages URL on the last line.
 set -euo pipefail
 
@@ -18,7 +19,8 @@ sha="$(git rev-parse --short HEAD)"
 repo="$(gh api 'repos/{owner}/{repo}' -q .full_name)"
 owner="${repo%%/*}"
 name="${repo##*/}"
-url="https://${owner}.github.io/${name}/${game}/"
+url="https://${owner}.github.io/${name}/"
+[ "$game" = site ] || url="$url$game/"
 
 work="$(mktemp -d)"
 cleanup() {
@@ -39,38 +41,23 @@ else
 fi
 
 # Replace this game's folder with the committed version.
-rm -rf "${work:?}/$game"
-git archive HEAD "$game" | tar -x -C "$work"
+if [ "$game" != site ]; then
+  rm -rf "${work:?}/$game"
+  git archive HEAD "$game" | tar -x -C "$work"
+fi
 touch "$work/.nojekyll"
 
-# Root index: one link per published game, named from its <title>.
-{
-  cat <<'HTML'
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Games</title>
-<style>
-  body { margin: 0; padding: 32px 16px; background: #111; color: #ddd;
-         font-family: ui-monospace, Menlo, Consolas, monospace; }
-  h1 { font-size: 20px; }
-  a { display: block; padding: 12px 0; color: #ffd34d; font-size: 18px; }
-</style>
-</head>
-<body>
-<h1>Games</h1>
-HTML
-  for dir in "$work"/*/; do
-    folder="$(basename "$dir")"
-    [ -f "$dir/index.html" ] || continue
-    title="$(sed -n 's:.*<title>\(.*\)</title>.*:\1:p' "$dir/index.html" | head -1)"
-    echo "<a href=\"./$folder/\">${title:-$folder}</a>"
-  done
-  echo '</body>'
-  echo '</html>'
-} > "$work/index.html"
+# Front page: site/ at HEAD goes to the root. Check its cards against what is published.
+rm -rf "${work:?}/icons"
+git archive HEAD:site | tar -x -C "$work"
+for dir in "$work"/*/; do
+  folder="$(basename "$dir")"
+  [ -f "$dir/index.html" ] || continue
+  grep -q "href=\"./$folder/\"" "$work/index.html" || echo "warning: $folder has no card in site/index.html" >&2
+done
+for folder in $(sed -n 's:.*href="\./\([a-z0-9-]*\)/".*:\1:p' "$work/index.html"); do
+  [ -f "$work/$folder/index.html" ] || { echo "error: site/index.html links to $folder, which is not published" >&2; exit 1; }
+done
 
 git -C "$work" add -A
 if git -C "$work" diff --cached --quiet; then
@@ -78,7 +65,7 @@ if git -C "$work" diff --cached --quiet; then
 else
   git -C "$work" commit -q -m "publish $game @ $sha
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
   git -C "$work" push -q origin gh-pages
   echo "Pushed $game @ $sha to gh-pages."
 fi

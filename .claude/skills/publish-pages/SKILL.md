@@ -5,7 +5,7 @@ description: Publish one game folder from this repo to GitHub Pages, at https://
 
 # Publish a game to GitHub Pages
 
-Each game gets its own folder on the `gh-pages` branch, so publishing one game never touches the others. The root of the site is an index page that lists every published game.
+Each game gets its own folder on the `gh-pages` branch, so publishing one game never touches the others. The root of the site is a front page with a card for each game, kept in `site/`.
 
 ## Steps
 
@@ -16,12 +16,13 @@ Each game gets its own folder on the `gh-pages` branch, so publishing one game n
    ```bash
    .claude/skills/publish-pages/publish.sh <game>
    ```
-   The script copies `HEAD:<game>/` into the `gh-pages` branch (in a temporary worktree), rebuilds the root index, commits, pushes, and turns on Pages the first time. It prints the game's URL on the last line.
+   The script copies `HEAD:<game>/` into the `gh-pages` branch (in a temporary worktree), copies `site/` to the root as the front page, commits, pushes, and turns on Pages the first time. It prints the game's URL on the last line.
 5. **Wait for the site to build.** Check `gh api repos/<owner>/<repo>/pages/builds/latest -q .status`. When it says `built`, check the page with `curl -s -o /dev/null -w '%{http_code}' <url>` (expect `200`). A first publish can take a minute or two. Wait with the Monitor tool and an until-loop, not with `sleep`.
 6. **Report** the URL, the commit that was published, and the status code. Mention anything the user should test on their phone at that URL.
 
 ## Things to know
 
+- **Front page:** a new game needs a card in `site/index.html` (icon, name, one short line); the script warns if it is missing. To publish the front page alone, run `publish.sh site`.
 - **Paths:** games must use relative paths (`style.css`, not `/style.css`), because they are served from `/<repo>/<game>/`.
 - **Shared storage:** all games share one origin (`<owner>.github.io`), so their `localStorage` is shared. Keys must be namespaced per game (e.g. `pocket-dungeon.bestFloor`). Saves made on other hosts (local server, artifacts) don't carry over.
 - **Unpublishing:** to remove a game, delete its folder on `gh-pages` and push. Do that only when the user asks.
