@@ -51,16 +51,18 @@ function heckle(text) {
 export async function note(text, ms = 1300) {
   const n = document.createElement('div'); n.className = 'note'; n.textContent = text; $('.stage').append(n); await wait(ms); n.remove();
 }
+/** True for a moment after buttons appear, so a tap meant to hurry the talking can't pick an answer by accident. */
+const settling = () => { const shown = performance.now(); return () => !FAST && performance.now() - shown < 350; };
 /** Show buttons and wait for one. options: [{ text, small, value, main }]. secs: give up with undefined after this long. */
 export function choose(ask, options, secs, tip) {
   return new Promise(finish => {
     let fuse; const done = x => { fuse?.stop(); finish(x); };
-    const box = $('.choices'); box.innerHTML = ''; box.scrollTop = 0;
+    const box = $('.choices'), early = settling(); box.innerHTML = ''; box.scrollTop = 0;
     if (ask) { const h = document.createElement('p'); h.className = 'ask'; h.textContent = ask; box.append(h); }
     for (const o of options) {
       const b = document.createElement('button'); b.textContent = o.text; b.className = (o.main ? 'main' : '') + (o.stay ? ' stay' : '') + (o.trick ? ' trick' : '');
       if (o.small) { const s = document.createElement('small'); s.textContent = o.small; b.append(s); }
-      b.onclick = () => { sfx.tick(); box.innerHTML = ''; done(o.value); }; box.append(b);
+      b.onclick = () => { if (early()) return; sfx.tick(); box.innerHTML = ''; done(o.value); }; box.append(b);
     }
     if (tip) { const t = document.createElement('p'); t.className = 'tip'; t.textContent = tip; box.querySelector('.ask').after(t); }
     if (secs) { fuse = burn(secs, () => { box.innerHTML = ''; done(undefined); }); box.prepend(fuse.el); }
@@ -81,10 +83,11 @@ function weld(ask, bits, secs) {
   return new Promise(finish => {
     const box = $('.choices'); box.innerHTML = '<p class="ask"></p><p class="welded" aria-live="polite">_ + _</p><div class="chips"></div>';
     box.querySelector('.ask').textContent = ask;
-    const got = [], end = x => { fuse.stop(); box.innerHTML = ''; finish(x); }, fuse = burn(secs, () => end(undefined)); box.prepend(fuse.el);
+    const early = settling(), got = [], end = x => { fuse.stop(); box.innerHTML = ''; finish(x); }, fuse = burn(secs, () => end(undefined)); box.prepend(fuse.el);
     for (const { value } of bits) {
       const b = document.createElement('button'); b.className = 'chip'; b.textContent = value; box.querySelector('.chips').append(b);
       b.onclick = () => {
+        if (early()) return;
         const i = got.indexOf(value); if (i >= 0) got.splice(i, 1); else got.push(value); // tap again to take it back
         b.classList.toggle('on', i < 0); box.querySelector('.welded').textContent = `${got[0] || '_'} + _`;
         if (got.length === 2) end(got.join(''));

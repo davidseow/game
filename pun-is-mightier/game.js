@@ -107,10 +107,10 @@ async function duel(id) {
   track('duel_start', { foe: id, area: AREAS[at].id, attempt: G.tries[id], rematch: first ? 'no' : 'yes' });
   const { result } = await fight(id, foe, AREAS[at].id, G.book, parried, G.perks, skills(), G.beaten.length === 0), won = result === 'won';
   if (won && first) G.beaten.push(id);
-  G.parried[id] = [...parried]; save();
+  G.parried[id] = [...parried]; if (result === 'lost') G.losses++; save();
   track('duel_end', { foe: id, area: AREAS[at].id, attempt: G.tries[id], result, secs: Math.round((performance.now() - began) / 1000), learned: G.book.jabs.size + G.book.backs.size - before });
   if (result === 'ran') return map();
-  if (!won) G.losses++;
+
   if (won && foe.boss && first) track(id === 'literal' ? 'game_done' : 'area_done', { area: AREAS[at].id, lines: G.book.jabs.size + G.book.backs.size, duels: Object.values(G.tries).reduce((a, b) => a + b, 0) });
   if (won && foe.boss && first && AREAS[at].talk) { stage(id, AREAS[at].id); for (const [who, text] of AREAS[at].talk) await say(who, text); }
   if (won && id === 'literal') { stage('quill', 'harbour'); for (const [who, text] of ENDING) await say(who, text); await newHats(); return theEnd(); }
