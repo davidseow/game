@@ -30,6 +30,7 @@ Each game picks its own stack. Ask before you choose one for a new game, then re
 - **The Pun Is Mightier** (`pun-is-mightier/`): an insult-duelling RPG. Plain HTML, CSS and JS modules, no build step, no dependencies. Puppets are SVG drawn in code (`puppets.js`), slapstick is in `moves.js`, insults and comebacks in `lines.js`, wordplay puzzles in `tricks.js`, foes and areas in `foes.js`, the last boss in `finale.js`. Rules are in `duel.js`, with no drawing. Each comeback must answer both its everyday jab and its boss line. New files must also be added to the offline list in `sw.js`. Raise `V` in `game.js` if line ids change. Storage key: `pun-is-mightier.save`.
   - Run: `cd pun-is-mightier && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone. Add `?fast` to skip the waiting when testing.
   - Analytics: `analytics.js` sends GA4 events, all starting `pm_`, to the shared property. Only the published copy sends (or any copy with `?debug`). Bump `VERSION` there with each release.
+  - Music: `music.js` is a live band made in code, with one tune per area and per boss, keyed by their ids in `TUNES`. The user wants it to sound like a real band, never like an old console. `setMood` changes it with the duel.
   - Balance check after changing a foe or a line: `node sim.mjs` (it plays all 20 foes: a careful player should need one to three tries each, a guesser should struggle).
 
 Requirements in the README that affect design:
