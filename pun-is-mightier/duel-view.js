@@ -1,5 +1,5 @@
 // Plays one duel on screen: puppets, speech bubbles and the lines you can choose.
-import { Duel, TRICK_COST, MAX_INK } from './duel.js';
+import { Duel, MAX_INK } from './duel.js';
 import { TRICKS } from './tricks.js';
 import { LINES, FLUBS, WRONG, HECKLES } from './lines.js';
 import { puppet } from './puppets.js';
@@ -28,6 +28,11 @@ export async function say(side, text) {
   const seen = taps, until = performance.now() + (FAST ? 0 : 900 + text.length * 32);
   while (performance.now() < until && taps === seen) await wait(40);
   app.removeEventListener('pointerdown', tap); box.remove();
+}
+/** A boss gets a proper entrance. */
+async function bossCard(foe) {
+  const c = document.createElement('div'); c.className = 'boss-card'; for (const [tag, text] of [['small', 'Now insulting:'], ['b', foe.name], ['span', foe.job]]) { const el = document.createElement(tag); el.textContent = text; c.append(el); }
+  $('.stage').append(c); sfx.rimshot(); await wait(2100); c.remove();
 }
 /** Somebody in the front row has an opinion. Nobody waits for them. */
 function heckle(text) {
@@ -70,9 +75,9 @@ function weld(ask, bits, secs) {
   });
 }
 /** Put a wordplay puzzle to the player. True if they solve it in time. */
-async function solve({ kind, item, choices }, yours) {
+async function solve({ kind, item, choices }, yours, secs) {
   const t = TRICKS[kind], right = item.weld ? item.weld.join('') : item.right;
-  const pick = await (item.weld ? weld : choose)(yours ? `${t.verb} "${item.ask}"` : `"${item.ask}" ${t.foeVerb}`, choices.map(c => ({ text: c, value: c })), SECS);
+  const pick = await (item.weld ? weld : choose)(yours ? `${t.verb} "${item.ask}"` : `"${item.ask}" ${t.foeVerb}`, choices.map(c => ({ text: c, value: c })), secs);
   if (pick === right) { await say('you', item.say || (yours ? `${item.ask.replace('...', ',')} ${pick[0].toLowerCase()}${pick.slice(1)}` : pick)); return true; }
   await say('you', pick ? item.weld ? `A... ${pick.toLowerCase()}!` : `${pick[0].toUpperCase() + pick.slice(1).replace(/!$/, '')}!` : 'Um. Er. Hang on. Um.');
   await say('foe', pick ? 'What? No. What?' : "Take your time. I'll just stand here and win.");
@@ -91,7 +96,7 @@ async function pickAttack(d, book, parried) {
   const left = d.shuffle(d.jabsLeft()), worth = j => parried.has(j) ? 2 : book.backs.has(j) ? 1 : 0; // ones that might teach you something go first
   left.sort((a, b) => worth(a) - worth(b));
   const jab = j => ({ value: j, text: LINES[j].jab, small: parried.has(j) ? `${d.foe.name} knows the answer to this` : book.backs.has(j) ? '' : "You don't know the answer to this yet" });
-  const tricks = d.tricks().map(k => ({ value: { trick: k }, text: TRICKS[k].name, small: `Uses ${TRICK_COST} ink. Double damage if you get it right`, trick: true }));
+  const tricks = d.tricks().map(k => ({ value: { trick: k }, text: TRICKS[k].name, small: `Uses ${d.cost} ink. Double damage if you get it right`, trick: true }));
   const talk = { value: null, text: 'Let them talk', stay: true, small: 'They attack first. Costs you nothing' }, first = left.filter(j => !parried.has(j)).slice(0, SHOWN);
   const pick = await choose('Your turn. Say something hurtful:', [...tricks, ...first.map(jab), { value: 'more', text: 'Something else...', small: first.length < left.length ? 'More insults, or run away' : 'Or run away' }, talk]);
   if (pick !== 'more') return pick;
@@ -100,9 +105,10 @@ async function pickAttack(d, book, parried) {
 
 /** Fight to the end. parried: jabs this foe has answered before. Returns true if you win, null if you run away. */
 export async function fight(id, foe, area, book, parried, perks, skills) {
-  const d = new Duel(foe, book, { perks, skills }); stage(id, area); hud(d);
+  const d = new Duel(foe, book, { perks, skills }), secs = SECS + (perks.slow ? 10 : 0); stage(id, area); hud(d);
+  if (foe.boss) await bossCard(foe);
   await say('foe', foe.intro);
-  const land = async (side, roll, line) => { if (Math.random() < .45) heckle(d.pick(HECKLES[side === 'foe' ? 'good' : 'bad'])); if (roll) await note("You're on a roll! Double damage"); hud(d); await hit(side, roll, line); };
+  const land = async (side, roll, line) => { if (Math.random() < .45) heckle(d.pick(HECKLES[side === 'foe' ? 'good' : 'bad'])); if (roll) await note("You're on a roll! Double damage"); hud(d); await hit(side, roll, line); if (d.muttered) { d.muttered = false; await say('you', '...and ANOTHER thing.'); await note('The Last Word! You refuse to lie down'); } };
   const ouch = r => r.blocked ? (sfx.boing(), note('Boing! It bounced off your bumbrella')) : land('you', false, r.line);
   while (!d.over) {
     if (d.turn === 'you') {
@@ -110,7 +116,7 @@ export async function fight(id, foe, area, book, parried, perks, skills) {
       if (pick === 'run') { await say('you', 'Look! A distraction!'); await legIt(); await say('foe', 'Where? ...Every single time.'); return null; }
       if (!pick) { d.pass(); continue; }
       if (pick.trick) {
-        const q = d.trick(pick.trick); hud(d); const r = d.trickDone(await solve(q, true), true);
+        const q = d.trick(pick.trick); hud(d); const r = d.trickDone(await solve(q, true, secs), true);
         if (r.hit) await land('foe', r.roll, pick.trick); else await ouch(r); continue;
       }
       await say('you', LINES[pick].jab);
@@ -119,7 +125,7 @@ export async function fight(id, foe, area, book, parried, perks, skills) {
       else { parried.add(pick); await say('foe', LINES[pick].back); if (r.learned) { sfx.learn(); await note("Ooh, that's good. You write it down. New comeback!", 1900); } else await ouch({ ...r, line: pick }); }
     } else {
       const a = d.attack();
-      if (a.item) { await say('foe', a.item.ask); const r = d.trickDone(await solve(a)); if (r.hit) await land('foe', r.roll, a.kind); else await ouch(r); continue; }
+      if (a.item) { await say('foe', a.item.ask); const r = d.trickDone(await solve(a, false, secs)); if (r.hit) await land('foe', r.roll, a.kind); else await ouch(r); continue; }
       await say('foe', a.text); if (a.isNew) { sfx.learn(); await note('New jab learned!'); }
       const pick = await choose(a.text, a.replies.map((x, i) => ({ value: i, text: x.text })));
       await say('you', a.replies[pick].text);

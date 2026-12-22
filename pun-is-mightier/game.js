@@ -19,9 +19,10 @@ function save() {
 }
 
 function title() {
+  const faces = G.beaten.length ? G.beaten : ['obvious'];
   app.innerHTML = `<section class="stage">${scene('harbour')}
     <div class="title"><h1>The <s>Pen</s> Pun Is Mightier</h1><p>An RPG about being rude to sailors</p></div>
-    ${actor('you', 'paige')}${actor('foe', 'obvious')}${crowd()}</section>
+    ${actor('you', 'paige')}${actor('foe', faces[Math.floor(Math.random() * faces.length)])}${crowd()}</section>
     <section class="panel"><button class="main" id="go">${G.met ? 'Resume the argument' : 'Pick a quarrel'}</button></section>`;
   app.querySelector('#go').onclick = () => G.met ? map() : opening();
 }
@@ -99,7 +100,7 @@ function theEnd() {
 }
 
 async function rankUp() {
-  const open = Object.keys(PERKS).filter(k => (G.perks[k] || 0) < PERKS[k].max).slice(0, 3);
+  const open = Object.keys(PERKS).filter(k => (G.perks[k] || 0) < PERKS[k].max).sort((a, b) => (b === 'skin') - (a === 'skin') || Math.random() - .5).slice(0, 3); // extra poise is always on offer, so bad luck can't sink you
   const pick = await choose(`New rank: ${rank(G.beaten.length)}! Pick a talent:`, open.map(k => ({ value: k, text: PERKS[k].name + (G.perks[k] ? ` ${G.perks[k] + 1}` : ''), small: PERKS[k].text })));
   G.perks[pick] = (G.perks[pick] || 0) + 1; save();
 }

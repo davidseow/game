@@ -76,6 +76,10 @@ export function cheer() { sfx.crowd(); stage().querySelectorAll('.crowd svg').fo
 /** line: the comeback that landed, if there was one, so the right thing gets thrown. */
 export async function hit(side, roll, line) {
   if (CALM) return;
+  if (side === 'foe') { // Paige makes her point
+    go(part('you', '.p-front'), [{ transform: 'none' }, { transform: 'rotate(-50deg)' }, { transform: 'rotate(55deg)' }, { transform: 'none' }], 520);
+    go(part('you', '.act'), [{ transform: 'none' }, { transform: 'translateX(-6%)' }, { transform: 'translateX(16%) rotate(7deg)' }, { transform: 'none' }], 520);
+  }
   await hurl(side, roll ? 'roll' : THINGS[line] ? line : side === 'you' ? any(['tomato', 'boot']) : any(['tomato', 'pie', 'fish', 'boot']));
   face(side, true); cheer(); await any(REACTIONS)(side); face(side, false);
 }

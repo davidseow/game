@@ -8,7 +8,7 @@ export const TRICK_COST = 3, MAX_INK = 5; // ink fills by one every exchange; a 
 export class Duel {
   /** book: { jabs: Set, backs: Set }, the lines you know. The duel adds to it as you learn. */
   constructor(foe, book, { perks = {}, skills = [], rnd = Math.random } = {}) {
-    Object.assign(this, { perks, skills, ink: 1, done: new Set(), fresh: true, brolly: !!perks.brolly, foe, book, rnd, turn: 'you', streak: 0, used: new Set(), said: new Set() });
+    Object.assign(this, { perks, skills, ink: perks.bladder ? 3 : 1, last: !!perks.last, done: new Set(), fresh: true, brolly: !!perks.brolly, foe, book, rnd, turn: 'you', streak: 0, used: new Set(), said: new Set() });
     const poise = START_POISE + (perks.skin || 0); this.you = { hp: poise, max: poise }; this.them = { hp: foe.poise, max: foe.poise };
   }
   get over() { return this.you.hp <= 0 ? 'foe' : this.them.hp <= 0 ? 'you' : null; }
@@ -26,7 +26,9 @@ export class Duel {
   hitYou() {
     this.inkUp(); this.streak = 0; this.turn = 'foe';
     if (this.brolly) { this.brolly = false; return true; }
-    this.you.hp = Math.max(0, this.you.hp - 1); return false;
+    this.you.hp = Math.max(0, this.you.hp - 1);
+    if (!this.you.hp && this.last) { this.last = false; this.you.hp = 1; this.muttered = true; }
+    return false;
   }
 
   jabsLeft() { return [...this.book.jabs].filter(id => !this.used.has(id)); }
@@ -47,9 +49,10 @@ export class Duel {
     const item = this.pick(left); this.done.add(item);
     return { kind, item, choices: this.shuffle(item.weld ? [...item.weld, ...item.decoys] : [item.right, ...item.wrong]) };
   }
-  tricks() { return this.ink >= TRICK_COST ? this.skills : []; }
+  get cost() { return TRICK_COST - (this.perks.nib || 0); }
+  tricks() { return this.ink >= this.cost ? this.skills : []; }
   /** Your special: spend the ink, solve the puzzle, then call trickDone. */
-  trick(kind) { this.ink -= TRICK_COST; return this.puzzle(kind, 'atk'); }
+  trick(kind) { this.ink -= this.cost; return this.puzzle(kind, 'atk'); }
   trickDone(ok, yours) { return ok ? { hit: true, roll: this.hitThem(yours ? 1 : 0) } : { hit: false, blocked: this.hitYou() }; }
 
   /** The foe's jab, and up to four replies. The right one is only there if you have learned it. */
