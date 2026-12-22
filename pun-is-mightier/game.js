@@ -80,7 +80,7 @@ async function duel(id) {
   const foe = FOES[id], parried = new Set(G.parried[id]), before = G.book.jabs.size + G.book.backs.size, first = !G.beaten.includes(id);
   const won = await fight(id, foe, AREAS[at].id, G.book, parried, G.perks, skills());
   if (won && first) G.beaten.push(id);
-  G.parried[id] = [...parried]; save();
+  G.parried[id] = [...parried]; save(); if (won === null) return map();
   if (won && foe.boss && first && AREAS[at].talk) { stage(id, AREAS[at].id); for (const [who, text] of AREAS[at].talk) await say(who, text); }
   if (won && id === 'literal') { stage('quill', 'harbour'); for (const [who, text] of ENDING) await say(who, text); return theEnd(); }
   const got = G.book.jabs.size + G.book.backs.size - before, learned = got ? `You learned ${got} new line${got > 1 ? 's' : ''}.` : '';

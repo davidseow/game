@@ -213,6 +213,12 @@ const KO = {
 export async function knockout(side, id) {
   stage().querySelector('.actor.' + side).classList.remove('idle'); face(side, true); if (!CALM) { cheer(); if (side === 'foe') sfx.fall(); await KO[id](); }
 }
+/** Paige leaves, at speed. */
+export async function legIt() {
+  if (CALM) return; sfx.boing();
+  for (const [leg, a] of [['.p-legl', 45], ['.p-legr', -45]]) go(part('you', leg), [{ transform: `rotate(${a}deg)` }, { transform: `rotate(${-a}deg)` }], 90, { iterations: FAST ? 1 : 14, direction: 'alternate' });
+  await go(part('you', '.act'), [{ transform: 'scaleX(-1)' }, { transform: 'scaleX(-1)', offset: .35 }, { transform: 'translateX(-190%) scaleX(-1) rotate(10deg)' }], 1100, { easing: 'ease-in', stay: true });
+}
 /** The winner celebrates, without dignity. */
 export function dance(side) {
   if (CALM) return;

@@ -5,7 +5,7 @@ import { LINES, FLUBS, WRONG } from './lines.js';
 import { puppet } from './puppets.js';
 import { scene, crowd } from './scenes.js';
 import { sfx } from './sound.js';
-import { hit, knockout, dance } from './moves.js';
+import { hit, knockout, dance, legIt } from './moves.js';
 
 const FAST = new URLSearchParams(location.search).has('fast'); // for testing: no waiting
 const app = document.getElementById('app');
@@ -81,7 +81,20 @@ function hud(d) {
   h.innerHTML = `<div>Paige ${pips(d.you)}${ink}</div><div>${d.foe.name} ${pips(d.them)}</div>`;
 }
 
-/** Fight to the end. parried: jabs this foe has answered before. Returns true if you win. */
+const SHOWN = 4; // insults on the first page: enough to choose from without scrolling
+/** Your turn: a trick, an insult, null to let them talk, or 'run'. */
+async function pickAttack(d, book, parried) {
+  const left = d.shuffle(d.jabsLeft()), worth = j => parried.has(j) ? 2 : book.backs.has(j) ? 1 : 0; // ones that might teach you something go first
+  left.sort((a, b) => worth(a) - worth(b));
+  const jab = j => ({ value: j, text: LINES[j].jab, small: parried.has(j) ? `${d.foe.name} knows the answer to this` : book.backs.has(j) ? '' : "You don't know the answer to this yet" });
+  const tricks = d.tricks().map(k => ({ value: { trick: k }, text: TRICKS[k].name, small: `Uses ${TRICK_COST} ink. Double damage if you get it right`, trick: true }));
+  const talk = { value: null, text: 'Let them talk', stay: true, small: 'They attack first. Costs you nothing' }, first = left.filter(j => !parried.has(j)).slice(0, SHOWN);
+  const pick = await choose('Your turn. Say something hurtful:', [...tricks, ...first.map(jab), { value: 'more', text: 'Something else...', small: first.length < left.length ? 'More insults, or run away' : 'Or run away' }, talk]);
+  if (pick !== 'more') return pick;
+  return choose('Dig deep:', [...left.filter(j => !first.includes(j)).map(jab), { value: 'run', text: 'Leg it!', small: 'Leave the duel. You keep every line you learned' }, talk]);
+}
+
+/** Fight to the end. parried: jabs this foe has answered before. Returns true if you win, null if you run away. */
 export async function fight(id, foe, area, book, parried, perks, skills) {
   const d = new Duel(foe, book, { perks, skills }); stage(id, area); hud(d);
   await say('foe', foe.intro);
@@ -89,9 +102,8 @@ export async function fight(id, foe, area, book, parried, perks, skills) {
   const ouch = r => r.blocked ? (sfx.boing(), note('Boing! It bounced off your bumbrella')) : land('you', false, r.line);
   while (!d.over) {
     if (d.turn === 'you') {
-      const jabs = d.jabsLeft().sort((a, b) => parried.has(a) - parried.has(b));
-      const pick = await choose('Your turn. Say something hurtful:', [...d.tricks().map(k => ({ value: { trick: k }, text: TRICKS[k].name, small: `Uses ${TRICK_COST} ink. Double damage if you get it right`, trick: true })), ...jabs.map(j => ({ value: j, text: LINES[j].jab,
-        small: parried.has(j) ? `${foe.name} knows the answer to this` : book.backs.has(j) ? '' : "You don't know the answer to this yet" })), { value: null, text: 'Let them talk', stay: true, small: 'They attack first. Costs you nothing' }]);
+      const pick = await pickAttack(d, book, parried);
+      if (pick === 'run') { await say('you', 'Look! A distraction!'); await legIt(); await say('foe', 'Where? ...Every single time.'); return null; }
       if (!pick) { d.pass(); continue; }
       if (pick.trick) {
         const q = d.trick(pick.trick); hud(d); const r = d.trickDone(await solve(q, true), true);
