@@ -5,7 +5,7 @@ import { LINES, FLUBS, WRONG, HECKLES, DEREK } from './lines.js';
 import { puppet } from './puppets.js';
 import { scene, crowd } from './scenes.js';
 import { track } from './analytics.js';
-import { sfx } from './sound.js';
+import { sfx, music, mood, ending, duck } from './sound.js';
 import { hit, knockout, dance, legIt, stroll } from './moves.js';
 
 const FAST = new URLSearchParams(location.search).has('fast'); // for testing: no waiting
@@ -25,10 +25,10 @@ export async function say(side, text) {
   // It goes above the heads if the whole line fits there, and otherwise below the stage, clear of the faces.
   const eyes = Math.min(...[...app.querySelectorAll('.actor .p-eyes')].map(x => x.getBoundingClientRect().top).filter(y => y > 0));
   if (box.getBoundingClientRect().bottom > eyes - 4) box.classList.add('low');
-  who.classList.add('talk');
+  who.classList.add('talk'); duck(true);
   let taps = 0; const tap = () => { taps++; }; app.addEventListener('pointerdown', tap);
   for (let i = 1; i <= text.length && !taps && !FAST; i++) { box.textContent = text.slice(0, i); if (i % 3 === 1 && text[i - 1] !== ' ') sfx.babble(side === 'you' ? 'paige' : speaker, text[i - 1]); await wait(24); }
-  box.textContent = text; who.classList.remove('talk');
+  box.textContent = text; who.classList.remove('talk'); duck(false);
   const seen = taps, until = performance.now() + (FAST ? 0 : 900 + text.length * 32);
   while (performance.now() < until && taps === seen) await wait(40);
   app.removeEventListener('pointerdown', tap); box.remove();
@@ -98,7 +98,7 @@ function weld(ask, bits, secs) {
 /** Put a wordplay puzzle to the player. True if they solve it in time. */
 async function solve({ kind, item, choices }, yours, secs) {
   const t = TRICKS[kind], right = item.weld ? item.weld.join('') : item.right;
-  const pick = await (item.weld ? weld : choose)(yours ? `${t.verb} "${item.ask}"` : `"${item.ask}" ${t.foeVerb}`, choices.map(c => ({ text: c, value: c })), secs);
+  mood({ think: true }); const pick = await (item.weld ? weld : choose)(yours ? `${t.verb} "${item.ask}"` : `"${item.ask}" ${t.foeVerb}`, choices.map(c => ({ text: c, value: c })), secs); mood({ think: false });
   track('puzzle', { kind, side: yours ? 'attack' : 'defence', result: pick === right ? 'right' : pick ? 'wrong' : 'timeout' });
   if (pick === right) { await say('you', item.say || (yours ? `${item.ask.replace('...', ',')} ${pick[0].toLowerCase()}${pick.slice(1)}` : pick)); return true; }
   await say('you', pick ? item.weld ? `A... ${pick.toLowerCase()}!` : `${pick[0].toUpperCase() + pick.slice(1).replace(/!$/, '')}!` : 'Um. Er. Hang on. Um.');
@@ -106,6 +106,7 @@ async function solve({ kind, item, choices }, yours, secs) {
   return false;
 }
 function hud(d) {
+  mood({ roll: d.hot, danger: d.you.hp === 1, close: d.them.hp <= 2 });
   const pips = x => `<span class="pips" aria-label="${x.hp} of ${x.max} poise">${'●'.repeat(x.hp)}<i>${'●'.repeat(x.max - x.hp)}</i></span>`;
   const ink = d.skills.length ? `<span class="ink" aria-label="${d.ink} of ${MAX_INK} ink">${'◆'.repeat(d.ink)}<i>${'◆'.repeat(MAX_INK - d.ink)}</i></span>` : '';
   let h = $('.hud'); if (!h) { h = document.createElement('div'); h.className = 'hud'; $('.stage').append(h); }
@@ -128,7 +129,7 @@ async function pickAttack(d, book, parried, tip) {
 /** Fight to the end. parried: jabs this foe has answered before. special: { title, hp, ink, secs } for a duel with its own rules. Returns { result: 'won', 'lost' or 'ran', hp }. */
 export async function fight(id, foe, area, book, parried, perks, skills, tips, special) {
   const d = new Duel(foe, book, { perks, skills }), secs = (special?.secs || SECS) + (perks.slow ? 10 : 0); if (special?.hp) d.you.hp = Math.min(d.you.max, special.hp); if (special?.ink) d.ink = special.ink;
-  stage(id, area); hud(d);
+  stage(id, area); hud(d); if (foe.boss) music(id, 2); // quiet for the entrance, then their own tune
   if (special) await note(special.title, 1900); else { if (foe.boss) await bossCard(foe); await say('foe', foe.intro); }
   const land = async (side, roll, line) => { if (Math.random() < .45) heckle(d.pick(HECKLES[side === 'foe' ? 'good' : 'bad'])); if (roll) await note("You're on a roll! Double damage"); hud(d); await hit(side, roll, line); if (d.muttered) { d.muttered = false; await say('you', '...and ANOTHER thing.'); await note('The Last Word! You refuse to lie down'); } };
   // A comeback has landed: sometimes they have something to say about it.
@@ -141,7 +142,7 @@ export async function fight(id, foe, area, book, parried, perks, skills, tips, s
     if (visit && !--visit) await derek(d.pick(DEREK));
     if (d.turn === 'you') {
       const pick = await pickAttack(d, book, parried, once('you'));
-      if (pick === 'run') { await say('you', 'Look! A distraction!'); await legIt(); await say('foe', 'Where? ...Every single time.'); return { result: 'ran', hp: d.you.hp }; }
+      if (pick === 'run') { await say('you', 'Look! A distraction!'); mood(); await legIt(); await say('foe', 'Where? ...Every single time.'); music(area); return { result: 'ran', hp: d.you.hp }; }
       if (!pick) { d.pass(); continue; }
       if (pick.trick) {
         const q = d.trick(pick.trick); hud(d); const r = d.trickDone(await solve(q, true, secs), true);
@@ -160,10 +161,10 @@ export async function fight(id, foe, area, book, parried, perks, skills, tips, s
       const r = d.reply(a.replies[pick].id); track('reply', { line: a.id, result: r.hit ? 'right' : book.backs.has(a.id) ? 'wrong' : 'not_learned' }); if (!r.hit) await say('foe', a.replies[pick].react || d.pick(WRONG)); if (r.hit) { await land('foe', r.roll, a.id); await sulk(); } else await ouch(r);
     }
   }
-  const won = d.over === 'you';
+  const won = d.over === 'you'; mood();
   // Losers get their last words in before they fall apart.
-  if (won && foe.ending) await foe.ending();
-  else if (won) { await say('foe', foe.lose); sfx.rimshot(); dance('you'); await knockout('foe', id); }
-  else { sfx.trombone(); await knockout('you', 'paige'); dance('foe'); await say('foe', foe.win); }
-  return { result: won ? 'won' : 'lost', hp: d.you.hp };
+  if (won && foe.ending) { await foe.ending(); ending(true); }
+  else if (won) { await say('foe', foe.lose); sfx.rimshot(); ending(true); dance('you'); await knockout('foe', id); }
+  else { ending(false); sfx.trombone(); await knockout('you', 'paige'); dance('foe'); await say('foe', foe.win); }
+  music(area); return { result: won ? 'won' : 'lost', hp: d.you.hp };
 }
