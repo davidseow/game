@@ -16,11 +16,22 @@ export const FOES = {
     intro: "Nobody slam a door. I rose at five, and I can fall at any moment.", win: "Light, airy, and absolutely ruthless.", lose: "Who shut that door? WHO SHUT THAT DOOR?" },
   ladle: { name: 'Ladle Macbeth', job: 'Queen of the dinner ladies', boss: true, poise: 9, jabs: ['toilet', 'burnt', 'crumbs', 'onion', 'crack', 'crabs', 'wind'], knows: ['toilet', 'burnt', 'crumbs', 'crack', 'sea', 'escape'], tricks: ['spoon'],
     intro: "Double, double, toil and trouble! That is the bill. Service is not included.", win: "Out, out, brief customer!", lose: "Is this a ladle I see before me? No. It is the soup. I am in the soup." },
+  barry: { name: 'Barry Tone', job: 'Late, great opera singer. Mostly late', poise: 7, jabs: ['mother', 'soap', 'sea'], knows: ['mother', 'soap', 'onion', 'escape', 'crabs', 'wind'], tricks: ['spoon', 'rhyme'],
+    intro: "BOO! ...That's not me being scary. That's what they shouted when I sang.", win: "I've died on this stage before. Tonight, it's YOUR turn.", lose: "I can feel a high note coming. Everybody get DOWN!" },
+  viola: { name: 'Viola Lent', job: 'Plays the violin like it owes her money', poise: 7, jabs: ['village', 'armpits', 'onion'], knows: ['village', 'armpits', 'burnt', 'trousers', 'poop', 'crumbs'], tricks: ['rhyme'],
+    intro: "I'm highly strung, and so is this. Want to hear 'Flight of the Bumblebee'? With a REAL one?", win: "And that's what we call fiddling the result.", lose: "My G string! It's SNAPPED!" },
+  otto: { name: 'Otto Tune', job: 'Boy band. All five of them', poise: 8, jabs: ['organ', 'armpits', 'mother'], knows: ['organ', 'village', 'soap', 'two', 'toilet', 'crack'], tricks: ['rhyme'],
+    intro: "Baby, baby, oh baby. Baby. ERROR. BABY NOT FOUND.", win: "You just got dropped. Like a beat. Beep.", lose: "My fans will catch me! They always catch me! Won't you? ...Girls?" },
+  rhymula: { name: 'Count Rhymula', job: 'Vampire poet. Sucks at both', boss: true, poise: 12, jabs: ['mother', 'village', 'soap', 'armpits', 'organ', 'toilet', 'onion'], knows: ['mother', 'soap', 'organ', 'crack', 'burnt', 'trousers', 'bottom'], tricks: ['rhyme', 'spoon'],
+    intro: "I am the Count, I rule the dark! I also count. One bat! Two bat! ...Bark?", win: "Your neck looks nice, your blood is rich! Now lie down in that handy ditch!", lose: "Is that the sun? Oh dear. Oh bat. I really should have brought a h-" },
 };
 // Beat the boss and you win a skill (see tricks.js) and the road to the next area. talk: the prize-giving.
 export const AREAS = [
   { id: 'harbour', name: 'Groan Harbour', foes: ['anne', 'bill', 'marina', 'obvious'], skill: 'spoon', talk: [
     ['foe', "You win my greatest treasure. It is a spoon."], ['you', "What does it do?"], ['foe', "Soup."],
     ['foe', "Also spoonerisms. You swap the starts of two words, and people get upset. It uses ink. Cutlery Row is that way. I would point, but I am holding a sign."]] },
-  { id: 'kitchen', name: 'Cutlery Row', foes: ['al', 'barbie', 'sue', 'ladle'] },
+  { id: 'kitchen', name: 'Cutlery Row', foes: ['al', 'barbie', 'sue', 'ladle'], skill: 'rhyme', talk: [
+    ['foe', "Glub. You have bested me. Take my rhyming dictionary. It is only slightly soup."], ['you', "What rhymes with 'soup'?"], ['foe', "Poop."], ['you', "I'll take it."],
+    ['foe', "Then climb Mount Rhymemore, and finish their verses before they finish YOU!"]] },
+  { id: 'mountain', name: 'Mount Rhymemore', foes: ['barry', 'viola', 'otto', 'rhymula'] },
 ];

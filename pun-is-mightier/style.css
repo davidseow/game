@@ -88,3 +88,4 @@ h1, h2, p { margin: 0; }
 .fuse { flex: none; height: 8px; border-radius: 4px; background: var(--red); transform-origin: left; animation: burn linear forwards; } @keyframes burn { to { transform: scaleX(0); } }
 .nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .nav h2 { flex: 1; text-align: center; } .nav button { padding: 6px 14px; font-size: 22px; }
 .pot { position: absolute; right: 5%; bottom: 6%; width: 40%; max-width: min(190px, 23dvh); z-index: 3; }
+.sun { position: absolute; inset: 0; background: radial-gradient(circle at 60% 75%, #fff3b0 0 14%, #f7b84a 15% 40%, #f0875a); }

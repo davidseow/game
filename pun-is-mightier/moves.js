@@ -30,6 +30,12 @@ const THINGS = {
   onion: { fly: p('M0 -40 Q4 -24 20 -16 Q38 0 26 22 Q0 40 -26 22 Q-38 0 -20 -16 Q-4 -24 0 -40Z', '#c98ab0') + p('M0 -30 Q-20 0 0 30 M0 -30 Q20 0 0 30'), splat: '' },
   crack: { fly: e(-16, 4, 24, 22, '#eec06a') + e(16, 4, 24, 22, '#eec06a'), splat: '' },
   spoon: { fly: p('M-6 -8 L-3 42 H3 L6 -8Z', '#b9c4cc') + e(0, -24, 17, 22, '#b9c4cc'), splat: '' },
+  mother: { fly: p('M-6 26 V-34 L26 -42 V16', 'none') + e(-16, 28, 13, 10, INK) + e(16, 18, 13, 10, INK), splat: '' },
+  village: { fly: p('M-30 34 V-2 L0 -32 L30 -2 V34Z', '#f0d27a') + p('M-38 2 L0 -36 L38 2', 'none') + r(-8, 10, 16, 24, '#7a3f24', 1), splat: '' },
+  soap: { fly: r(-32, -18, 64, 36, '#f2a7c3', 14) + txt(0, 6, 17, 'SOAP') + e(-28, -26, 8, 8, '#fffaf0') + e(-10, -34, 5, 5, '#fffaf0'), splat: '' },
+  armpits: { fly: r(-14, -14, 28, 46, '#8fb7c9', 6) + r(-10, -34, 20, 20, '#fffaf0', 8) + txt(0, 14, 11, 'PONG'), splat: '' },
+  organ: { fly: [-24, -12, 0, 12, 24].map((x, i) => r(x - 5, -20 - 16 * (2 - Math.abs(i - 2)), 10, 40 + 16 * (2 - Math.abs(i - 2)), '#eeb02c', 2)).join('') + r(-34, 18, 68, 16, '#7a3f24'), splat: '' },
+  rhyme: { fly: r(-28, -34, 56, 68, '#8a2030', 5) + p('M-18 -34 V34') + txt(5, 0, 12, 'RHYMES') + txt(5, 14, 12, 'ETC'), splat: '' },
   roll: { fly: e(0, 0, 36, 22, '#c79a55') + p('M-18 -12 L-8 4 M-2 -16 L8 4 M14 -14 L22 0'), splat: '' },
 };
 THINGS.bottom = THINGS.boot; // straight up it
@@ -118,6 +124,31 @@ const KO = {
     await go(act, [...Array(7).keys()].map(i => ({ transform: `translateY(${34 + i * 3}%) rotate(${180 + (i % 2 ? 9 : -9)}deg) scale(.7)` })), 1200, { stay: true });
     await go(act, [{ transform: 'translateY(52%) rotate(180deg) scale(.7)' }, { transform: 'translateY(60%) rotate(180deg) scale(.3)', opacity: 0 }], 400, { stay: true });
     await go(pot, [{ transform: 'none' }, { transform: 'scale(1.1, .85)' }, { transform: 'scale(.95, 1.1)' }, { transform: 'none' }], 400);
+  },
+  // One high note too many: swells, trembles, pops like a bubble.
+  async barry() {
+    const act = part('foe', '.act'); await go(act, [...Array(12).keys()].map(i => ({ transform: `translateY(-${i}%) scale(${1 + i * .03}) rotate(${i % 2 ? 3 : -3}deg)` })), 1300, { stay: true });
+    for (const [q, x, y] of [['.p-head', -80, -240], ['.p-front', -230, -90], ['.p-back', 220, -60], ['.p-body', 60, 260]]) go(part('foe', q), [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) rotate(${x * 3}deg)` }], 900, { stay: true });
+    await go(act, [{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }], 900, { stay: true });
+  },
+  // The string goes, and so does she: twang, wall, wall, floor.
+  async viola() {
+    const act = part('foe', '.act'); await go(act, [{ transform: 'none' }, { transform: 'scale(.5, 1.6)' }, { transform: 'scale(1.5, .6)' }, { transform: 'scale(.4, 1.8)' }], 700, { stay: true });
+    await go(act, [{ transform: 'scale(.4, 1.8)' }, { transform: 'translate(110%, -80%) rotate(300deg) scale(.8)' }, { transform: 'translate(-20%, -130%) rotate(700deg) scale(.8)' }, { transform: 'translate(115%, -30%) rotate(1000deg) scale(.8)' }, { transform: 'translate(20%, 170%) rotate(1500deg) scale(.8)' }], 1500, { easing: 'linear', stay: true });
+  },
+  // Dives into the crowd. The crowd moves.
+  async otto() {
+    const act = part('foe', '.act'), heads = [...stage().querySelectorAll('.crowd svg')].slice(2);
+    await go(act, [{ transform: 'none' }, { transform: 'scaleY(.8)' }, { transform: 'translate(20%, -70%) rotate(-60deg)' }, { transform: 'translate(20%, -60%) rotate(-88deg)' }], 900, { stay: true });
+    heads.forEach((h, i) => go(h, [{ transform: 'none' }, { transform: `translateX(${i < 2 ? -70 : 160}px)` }], 350, { stay: true })); await go(act, [{ transform: 'translate(20%, -60%) rotate(-88deg)' }, { transform: 'translate(20%, -56%) rotate(-92deg)' }], 600, { stay: true });
+    await go(act, [{ transform: 'translate(20%, -56%) rotate(-92deg)' }, { transform: 'translate(20%, 90%) rotate(-92deg)' }], 420, { easing: 'ease-in', stay: true }); cheer();
+  },
+  // Sunrise. He goes bat-shaped, bumps the moon, and leaves.
+  async rhymula() {
+    const act = part('foe', '.act'), sun = document.createElement('div'); sun.className = 'sun'; stage().prepend(sun); stage().querySelector('.scene').style.mixBlendMode = 'multiply';
+    await go(sun, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 900, { stay: true });
+    await go(act, [...Array(10).keys()].map(i => ({ transform: `scale(${1 - i * .08}) rotate(${i * 80}deg)` })), 800, { stay: true });
+    await go(act, [{ transform: 'scale(.28)' }, { transform: 'translate(-60%, -60%) scale(.28, .14)' }, { transform: 'translate(10%, -90%) scale(.28)' }, { transform: 'translate(30%, -100%) scale(.12, .34)' }, { transform: 'translate(-40%, -80%) scale(.28, .12) rotate(180deg)' }, { transform: 'translate(-60%, 60%) scale(.28) rotate(180deg)', opacity: 1 }, { transform: 'translate(-60%, 70%) scale(.28) rotate(180deg)', opacity: 0 }], 2100, { stay: true });
   },
   // Goes stiff, tips over, one leg twitches.
   async paige() {

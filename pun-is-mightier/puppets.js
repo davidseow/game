@@ -63,14 +63,32 @@ export const CAST = {
     body: p('M72 110 Q100 100 128 110 L156 236 L138 226 L122 240 L100 228 L78 240 L62 226 L44 236Z', '#4a2c5e') + p('M84 134 L116 134 L122 206 L78 206Z', '#fffaf0') + e(94, 160, 5, 7, '#d1403a') + e(108, 184, 7, 5, '#d1403a') + p('M86 188 q4 6 0 10', '#d1403a'),
     hat: p('M66 36 L62 -4 L82 12 L104 -16 L126 12 L146 -4 L142 36 Q104 24 66 36Z', '#b9c4cc') + p('M62 -4 v-14 m-5 0 v-8 m5 8 v-8 m5 8 v-8 M104 -16 v-14 m-5 0 v-8 m5 8 v-8 m5 8 v-8 M146 -4 v-14 m-5 0 v-8 m5 8 v-8 m5 8 v-8'), over: e(130, 92, 4, 4, '#7a9a5a'),
     hold: `<g class="p-pet">${p('M150 200 L170 40')}${p('M142 30 H200 Q196 66 170 66 Q146 66 142 30Z', '#b9c4cc')}${p('M150 30 q6 -12 12 0 q8 -14 14 0 q6 -10 14 0', '#ee8a2a')}</g>` },
+  // ---- Mount Rhymemore
+  barry: { skin: '#dcecf2', coat: '#dcecf2', legs: 'none', ghost: true, nose: 10, head: 'wide', big: 1.2, eyes: [14, 9],
+    body: p('M60 116 Q100 98 140 116 Q170 190 150 250 Q138 236 128 252 Q114 236 100 252 Q86 236 74 252 Q62 236 50 250 Q30 190 60 116Z', '#dcecf2') + p('M70 128 Q100 146 130 128 L136 160 Q100 176 64 160Z', '#b9c4cc') + e(84, 146, 7, 7, '#eeb02c') + e(116, 146, 7, 7, '#eeb02c'),
+    behind: p('M60 70 Q44 110 54 140 l14 -8 M148 70 Q160 110 152 140 l-12 -8', '#eeb02c'), hat: p('M62 46 Q64 8 104 8 Q144 8 146 46 Q104 34 62 46Z', '#b9c4cc') + p('M66 28 Q36 24 38 -10 Q56 0 72 14Z', '#fffaf0') + p('M142 28 Q172 24 170 -10 Q152 0 136 14Z', '#fffaf0'),
+    hold: p('M150 176 V120 M138 182 H162') + e(150, 108, 10, 13, INK) },
+  viola: { skin: '#c98f6b', coat: '#8a2030', legs: INK, nose: 7, big: 1.12, eyes: [12, 15],
+    behind: p('M70 90 L42 96 L58 74 L30 62 L58 52 L38 26 L68 32 L66 2 L90 20 L104 -10 L118 18 L142 0 L142 30 L170 24 L152 50 L176 62 L150 72 L162 94 L138 88Z', INK),
+    body: p('M74 112 Q100 104 126 112 L132 160 L156 236 Q100 250 44 236 L68 160Z', '#8a2030') + p('M68 160 Q100 170 132 160') + p('M86 108 L100 126 L114 108'), over: p('M86 36 l12 12 M96 32 l-6 18 M128 40 q8 4 4 12'),
+    hold: `<g class="p-pet">${p('M126 200 Q108 182 126 166 Q134 156 126 146 Q134 122 156 130 Q178 124 180 150 Q170 160 180 170 Q190 196 164 204 Q142 214 126 200Z', '#b4502a')}${p('M154 130 L158 76 M150 84 h14 M150 94 h14')}${p('M148 156 h14 M146 180 q8 -6 16 0')}${p('M110 190 L200 120', '#fffaf0')}</g>` },
+  otto: { skin: '#b9c4cc', coat: '#e07ab0', legs: '#3a3a5c', head: 'square', nose: 6, big: 1.1, eyes: [13, 13], sleeve: '#b9c4cc',
+    body: r(66, 110, 68, 94, '#e07ab0', 8) + r(78, 124, 44, 26, INK, 4) + p('M82 138 h6 l4 -8 l6 16 l6 -14 l4 6 h10', 'none').replace(INK, '#7ae0a0') + e(84, 168, 6, 6, '#d1403a') + e(102, 168, 6, 6, '#eeb02c') + e(118, 168, 6, 6, '#20766e') + txt(100, 194, 10, '1 OF 5'),
+    hair: p('M66 44 Q60 0 110 -8 Q160 -14 152 30 Q138 14 124 34 Q104 20 66 44Z', '#eeb02c'), hat: p('M60 74 h-12 M54 66 v16 M140 74 h12 M150 66 v16') + e(46, 74, 6, 6, '#d1403a'),
+    hold: `<g class="p-pet">${p('M150 200 Q120 190 134 164 L166 150 Q184 176 150 200Z', '#eeb02c')}${p('M156 160 L186 96 M178 92 l16 8')}${p('M140 186 L176 116')}</g>` },
+  rhymula: { skin: '#dfe6ee', coat: INK, legs: INK, head: 'wide', nose: 8, big: 1.3, eyes: [12, 16],
+    behind: p('M52 116 L36 60 L74 92 L134 92 L172 60 L156 116Z', '#d1403a'),
+    body: p('M66 112 Q100 104 134 112 L170 246 Q150 234 138 248 Q120 236 100 250 Q80 236 62 248 Q48 234 30 246Z', INK) + p('M86 114 L100 210 L114 114Z', '#fffaf0') + p('M88 116 l12 8 l12 -8 v16 l-12 -8 l-12 8Z', '#d1403a'),
+    hair: p('M58 74 Q56 36 104 38 Q152 36 150 74 Q134 48 116 52 L106 66 L94 52 Q72 48 58 74Z', INK), over: p('M104 90 l4 12 l5 -12 M118 90 l4 12 l5 -12', '#fff'),
+    hold: p('M142 176 L190 62', '#fffaf0') + `<g class="p-pet">${p('M178 60 Q160 44 148 58 Q150 40 166 38 Q176 38 182 46 Q188 36 200 36 Q214 40 214 58 Q202 46 190 62Z', '#5b4a7d')}</g>` },
 };
 
 /** One puppet as an SVG string. Any part can be left out. */
 export function puppet(id) {
   const c = CAST[id], skin = c.skin, boots = c.boots || INK, n = c.nose || 7, k = c.big || 1, [a, b] = c.eyes || [11, 9];
   return `<svg class="puppet" viewBox="0 0 200 270" aria-hidden="true">
-<g class="p-legl">${limb('M86 188 L84 244', c.legs)}${p('M74 256 Q72 240 86 240 Q104 244 104 256Z', boots)}</g>
-<g class="p-legr">${limb('M114 188 L116 244', c.legs)}${p('M106 256 Q104 240 118 240 Q138 244 138 256Z', boots)}</g>
+${c.ghost ? '<g class="p-legl"></g><g class="p-legr"></g>' : `<g class="p-legl">${limb('M86 188 L84 244', c.legs)}${p('M74 256 Q72 240 86 240 Q104 244 104 256Z', boots)}</g>
+<g class="p-legr">${limb('M114 188 L116 244', c.legs)}${p('M106 256 Q104 240 118 240 Q138 244 138 256Z', boots)}</g>`}
 <g class="p-top"><g class="p-back">${limb('M76 126 Q52 146 58 172', c.sleeve || c.coat)}${e(58, 176, 9, 9, skin)}</g>
 <g class="p-body">${c.body || r(66, 108, 68, 92, c.coat, 16)}</g>
 <g class="p-head"><g transform="translate(${100 - 100 * k} ${104 - 104 * k}) scale(${k})">${c.behind || ''}${HEADS[c.head || 'round'](skin)}${c.hair || ''}

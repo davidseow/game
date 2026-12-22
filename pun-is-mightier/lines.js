@@ -15,6 +15,12 @@ export const LINES = {
   crumbs:   { jab: "My family are the upper crust round here!", boss: "My army stands ten thousand strong, and well paid!", back: "A load of old crumbs, held together with dough." },
   onion:    { jab: "I make grown men weep!", boss: "I have many hidden layers!", back: "So does an onion, and it smells better." },
   crack:    { jab: "Feast your eyes on my buns!", boss: "Behold the ancient hall of my ancestors!", back: "Big, old, and there's a crack down the middle." },
+  // Mount Rhymemore
+  mother:   { jab: "I've got my mother's singing voice!", boss: "I drank the blood of an opera singer!", back: "Give it back. She sounds awful without it." },
+  village:  { jab: "My songs always move people!", boss: "My very shadow makes the peasants run!", back: "Yes. As far as the next village, I heard." },
+  soap:     { jab: "I sing in the bath every night!", boss: "I sleep in a box of old dirt every night!", back: "Have you tried it with soap?" },
+  armpits:  { jab: "My fans faint when I take off my shirt!", boss: "My victims swoon when I lift my cape!", back: "That'll be the armpits." },
+  organ:    { jab: "Everybody's talking about my enormous organ!", boss: "I keep a gigantic organ in my crypt!", back: "And nobody wants to hear you play with it." },
 };
 /** What you can say when you have nothing. None of these ever works, but the foe always has a reaction. */
 export const LAME = [

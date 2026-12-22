@@ -50,8 +50,8 @@ const SECS = 20;
 /** Put a wordplay puzzle to the player. True if they solve it in time. */
 async function solve({ kind, item, choices }, yours) {
   const t = TRICKS[kind], pick = await choose(yours ? `${t.verb} "${item.ask}"` : `"${item.ask}" ${t.foeVerb}`, choices.map(c => ({ text: c, value: c })), SECS);
-  if (pick === item.right) { await say('you', item.say); return true; }
-  await say('you', pick ? `${pick[0].toUpperCase() + pick.slice(1)}!` : 'Um. Er. Hang on. Um.');
+  if (pick === item.right) { await say('you', item.say || (yours ? `${item.ask.replace('...', ',')} ${pick[0].toLowerCase()}${pick.slice(1)}` : pick)); return true; }
+  await say('you', pick ? `${pick[0].toUpperCase() + pick.slice(1).replace(/!$/, '')}!` : 'Um. Er. Hang on. Um.');
   await say('foe', pick ? 'What? No. What?' : "Take your time. I'll just stand here and win.");
   return false;
 }
