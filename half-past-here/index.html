@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#141232">
+  <title>Half Past Here</title>
+  <meta name="description" content="It is morning on the left and midnight on the right. Bend the day with your thumbs so Dawn and Dusk can finally meet.">
+  <meta property="og:title" content="Half Past Here">
+  <meta property="og:description" content="It is morning on the left and midnight on the right. Bend the day so Dawn and Dusk can finally meet.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="world"></canvas><canvas id="over" aria-label="The valley, and a map of its day"></canvas>
+    <header id="hud"><button id="back" aria-label="Back to the title">‹</button><b id="name"></b><button id="mute" aria-label="Sound"></button></header>
+    <p id="tip"></p>
+    <footer id="bar"><button id="walk">Walk</button></footer>
+    <section id="sheet"></section>
+  </main>
+  <script type="module" src="game.js"></script>
+</body>
+</html>

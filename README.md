@@ -14,6 +14,7 @@
 - [ ] **Hole Foods** (in progress): a 3D game where you are a hole in a supermarket floor. Drag to swallow groceries, grow, then swallow bigger ones.
 - [x] **Beast Intentions**: a bitmap RPG with 30 monsters, each with its own secret. Read its moves, work out the trick, and fill in the beast journal.
 - [ ] **The Pun Is Mightier** (in progress): an RPG where you duel with insults and puns. Learn jabs by being insulted, learn comebacks from people who out-wit you, then take on the bosses. Five areas, each teaching a new kind of wordplay.
+- [ ] **Half Past Here** (in progress): time is a place. Each thumb sets the hour at one side of the valley, and every column in between shows its own time of day. Bend the day so Dawn and Dusk can walk to each other.
 - [ ] **Hawker Rush**: a time-management game where you run a food stall, take orders, cook dishes in the right order and keep a queue moving. It has a Malaysian street-food theme, and your recipes unlock over time.
 
 ## Bigger (if you want something to keep growing)
