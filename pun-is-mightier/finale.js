@@ -2,6 +2,7 @@
 // Wrong choices are safe: he just takes them literally, which is worse.
 import { say, choose, note, wait } from './duel-view.js';
 import { literal, dance } from './moves.js';
+import { mood } from './sound.js';
 const ROUNDS = [
   { says: "You have run out of insults. Your words cannot hurt me. They have no arms.", right: 'Oh, put a sock in it!', act: 'sock', after: "Mmf. Mmmf mmf MMMF.",
     wrong: { 'Shut your mouth!': "It IS shut. In between the words.", "You're an idiot!": "I have a certificate that says otherwise. It is laminated." } },
@@ -14,6 +15,7 @@ const ROUNDS = [
 ];
 export async function finale() {
   await note("He won't fall for an ordinary insult. Use your Literal Licence!", 2600);
+  let loose = 0;
   for (const r of ROUNDS) {
     await say('foe', r.says); const tried = new Set();
     for (;;) {
@@ -22,6 +24,7 @@ export async function finale() {
       await say('you', pick); if (pick === r.right) break;
       tried.add(pick); await say('foe', r.wrong[pick]);
     }
+    mood({ loose: ++loose }); // his band starts to swing, against his will
     if (r.act === 'hike') { await say('foe', r.after); await literal(r.act); } else { await literal(r.act); await say('foe', r.after); }
   }
   dance('you'); await wait(1600);

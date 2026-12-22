@@ -138,9 +138,9 @@ const TUNES = {
     }
   } },
 };
-/** The boss line-up: stamping drums, a bass that never rests, and the whole band on the tune. square: no swing at all. */
-const brawl = square => ({ i, k, bar, chord, fifth, note, play }) => {
-  const middle = bar >= 8 && bar < 12, stop = bar === 11 && k >= 9, swung = k % 3;
+/** The boss line-up: stamping drums, a bass that never rests, and the whole band on the tune. stiff: no swing at all, unless he has been loosened up. */
+const brawl = stiff => ({ i, k, bar, chord, fifth, note, play }) => {
+  const middle = bar >= 8 && bar < 12, stop = bar === 11 && k >= 9, swung = k % 3, square = stiff && !mood.loose;
   if (swung && square) return;
   if (!swung && !stop) play('bass', above(38, k === 6 ? fifth : k === 9 ? chord[2] : chord[0]), 2.4, .6, 0, .05);
   if (k === 0 || k === 6 || (k === 5 && !middle)) play('kick', 0, 3, k === 5 ? .3 : .5, 0, .08);
@@ -244,7 +244,7 @@ function hit(ctx, name, midi, t, len, vol, pan, wet) {
   s.connect(v).connect(p); p.connect(kit.mix); p.connect(w).connect(kit.send); s.start(t); s.stop(t + len + .08);
 }
 let mood = {};
-/** How the duel is going. roll: the next good line does double damage. danger: one poise left. close: the foe is nearly beaten. think: a puzzle's fuse is burning. */
+/** How the duel is going. roll: the next good line does double damage. danger: one poise left. close: the foe is nearly beaten. think: a puzzle's fuse is burning. loose: how many figures of speech have got to Lord Literal. */
 export const setMood = m => { mood = m; };
 /** What the band adds for the mood, on top of any tune. */
 function react({ i, k, chord, play }) {
@@ -254,7 +254,7 @@ function react({ i, k, chord, play }) {
 }
 /** Schedule one tick of a tune for the whole band. Kept apart from the clock so a test can render it. */
 export function step(ctx, out, tune, i, t) {
-  const tick = 60 / tune.bpm / 3 / (mood.close ? 1.07 : 1); if (!tuneUp(ctx, out)) return tick;
+  const tick = 60 / tune.bpm / 3 / (mood.close ? 1.07 : 1) / (1 + (mood.loose || 0) * .04); if (!tuneUp(ctx, out)) return tick;
   const at = i % tune.score.length, bar = Math.floor(at / tune.bar), k = at % tune.bar, here = tune.chords[bar], chord = here[Math.floor(k * here.length / tune.bar)], after = tune.chords[(bar + 1) % tune.chords.length][0];
   const now = { i, k, bar, chord, after, note: tune.score[at], fifth: here.length < 2 || here[0] + '' === here[1] + '' ? chord[2] : chord[0],
     play: (name, midi, ticks, vol, pan = 0, wet = .15) => hit(ctx, name, midi, t, ticks * tick, vol * (mood.danger && name !== 'kick' && name !== 'bass' ? .7 : 1), pan, wet) };
