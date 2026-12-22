@@ -18,6 +18,9 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ v: V, met: G.met, beaten: G.beaten, parried: G.parried, perks: G.perks, jabs: [...G.book.jabs], backs: [...G.book.backs] })); } catch { /* private browsing: play on without saving */ }
 }
 
+// Lines are learned mid-duel, so save if the app is closed or switched away from.
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.met) save(); });
+
 function title() {
   const faces = G.beaten.length ? G.beaten : ['obvious'];
   app.innerHTML = `<section class="stage">${scene('harbour')}
