@@ -104,3 +104,4 @@ async function rankUp() {
   G.perks[pick] = (G.perks[pick] || 0) + 1; save();
 }
 title();
+if ('serviceWorker' in navigator && location.hostname !== '127.0.0.1') navigator.serviceWorker.register('sw.js').catch(() => { /* no offline copy, but the game still plays */ });
