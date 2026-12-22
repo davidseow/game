@@ -4,6 +4,7 @@ import { TRICKS } from './tricks.js';
 import { LINES, FLUBS, WRONG, HECKLES } from './lines.js';
 import { puppet } from './puppets.js';
 import { scene, crowd } from './scenes.js';
+import { track } from './analytics.js';
 import { sfx } from './sound.js';
 import { hit, knockout, dance, legIt } from './moves.js';
 
@@ -78,6 +79,7 @@ function weld(ask, bits, secs) {
 async function solve({ kind, item, choices }, yours, secs) {
   const t = TRICKS[kind], right = item.weld ? item.weld.join('') : item.right;
   const pick = await (item.weld ? weld : choose)(yours ? `${t.verb} "${item.ask}"` : `"${item.ask}" ${t.foeVerb}`, choices.map(c => ({ text: c, value: c })), secs);
+  track('puzzle', { kind, side: yours ? 'attack' : 'defence', result: pick === right ? 'right' : pick ? 'wrong' : 'timeout' });
   if (pick === right) { await say('you', item.say || (yours ? `${item.ask.replace('...', ',')} ${pick[0].toLowerCase()}${pick.slice(1)}` : pick)); return true; }
   await say('you', pick ? item.weld ? `A... ${pick.toLowerCase()}!` : `${pick[0].toUpperCase() + pick.slice(1).replace(/!$/, '')}!` : 'Um. Er. Hang on. Um.');
   await say('foe', pick ? 'What? No. What?' : "Take your time. I'll just stand here and win.");
@@ -131,7 +133,7 @@ export async function fight(id, foe, area, book, parried, perks, skills) {
       await say('foe', a.text); if (a.isNew) { sfx.learn(); await note('New jab learned!'); }
       const pick = await choose(a.text, a.replies.map((x, i) => ({ value: i, text: x.text })));
       await say('you', a.replies[pick].text);
-      const r = d.reply(a.replies[pick].id); if (!r.hit) await say('foe', a.replies[pick].react || d.pick(WRONG)); if (r.hit) { await land('foe', r.roll, a.id); await sulk(); } else await ouch(r);
+      const r = d.reply(a.replies[pick].id); track('reply', { line: a.id, result: r.hit ? 'right' : book.backs.has(a.id) ? 'wrong' : 'not_learned' }); if (!r.hit) await say('foe', a.replies[pick].react || d.pick(WRONG)); if (r.hit) { await land('foe', r.roll, a.id); await sulk(); } else await ouch(r);
     }
   }
   const won = d.over === 'you';

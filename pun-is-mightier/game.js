@@ -6,16 +6,17 @@ import { LINES } from './lines.js';
 import { PERKS, rank, owed } from './perks.js';
 import { finale, ENDING } from './finale.js';
 import { isMuted, setMuted } from './sound.js';
+import { track } from './analytics.js';
 import { dance } from './moves.js';
 import { fight, stage, say, choose, actor } from './duel-view.js';
 
 FOES.literal.ending = finale;
 const app = document.getElementById('app'), KEY = 'pun-is-mightier.save', V = 2; // raise V when the ids in lines.js change: older saves then start afresh
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; if (saved.v !== V) saved = {}; } catch { /* a broken save starts afresh */ }
-const G = { met: !!saved.met, beaten: saved.beaten || [], parried: saved.parried || {}, perks: saved.perks || {},
+const G = { met: !!saved.met, beaten: saved.beaten || [], parried: saved.parried || {}, perks: saved.perks || {}, tries: saved.tries || {},
   book: { jabs: new Set(saved.jabs || ['crabs', 'trousers']), backs: new Set(saved.backs || ['crabs']) } };
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: V, met: G.met, beaten: G.beaten, parried: G.parried, perks: G.perks, jabs: [...G.book.jabs], backs: [...G.book.backs] })); } catch { /* private browsing: play on without saving */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ v: V, met: G.met, beaten: G.beaten, parried: G.parried, perks: G.perks, tries: G.tries, jabs: [...G.book.jabs], backs: [...G.book.backs] })); } catch { /* private browsing: play on without saving */ }
 }
 
 // Lines are learned mid-duel, so save if the app is closed or switched away from.
@@ -42,7 +43,7 @@ async function opening() {
     ['you', "So I just get insulted until I'm good at it?"],
     ['foe', "It worked for my marriage."],
   ]) await say(who, text);
-  G.met = true; save(); map();
+  G.met = true; save(); track('intro_done'); map();
 }
 
 const openAreas = () => AREAS.filter((a, i) => !i || AREAS[i - 1].foes.every(f => G.beaten.includes(f))).length;
@@ -54,7 +55,7 @@ function map() {
   const total = Object.keys(LINES).length * 2, known = G.book.jabs.size + G.book.backs.size;
   app.innerHTML = `<header class="top"><div class="nav"><button id="prev" aria-label="Previous area"${at ? '' : ' disabled'}>‹</button><h2>${area.name}</h2><button id="next" aria-label="Next area"${at < openAreas() - 1 ? '' : ' disabled'}>›</button></div><p><b>${rank(G.beaten.length)}.</b> You know ${known} of ${total} lines. Who's asking for it?</p></header><div class="foes"></div><footer class="foot"><button id="quips">Quip book</button><button id="mute">Sound: ${isMuted() ? 'off' : 'on'}</button></footer>`;
   app.querySelector('#quips').onclick = quips;
-  app.querySelector('#mute').onclick = ev => { setMuted(!isMuted()); ev.target.textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; };
+  app.querySelector('#mute').onclick = ev => { setMuted(!isMuted()); track('sound', { on: isMuted() ? 'no' : 'yes' }); ev.target.textContent = `Sound: ${isMuted() ? 'off' : 'on'}`; };
   app.querySelector('#prev').onclick = () => { at--; map(); }; app.querySelector('#next').onclick = () => { at++; map(); };
   for (const id of area.foes) {
     const f = FOES[id], locked = f.boss && !ready, b = document.createElement('button');
@@ -67,6 +68,7 @@ function map() {
 
 /** Every line you have heard. A missing half says who to go and argue with. */
 function quips() {
+  track('quips_open');
   const { jabs, backs } = G.book, ids = Object.keys(LINES), known = ids.filter(id => jabs.has(id) || backs.has(id));
   const reachable = AREAS.slice(0, openAreas()).flatMap(a => a.foes);
   app.innerHTML = `<header class="top"><h2>Quip book</h2><p>${known.filter(id => jabs.has(id) && backs.has(id)).length} of ${ids.length} complete. Bosses twist the insult, but the comeback still fits.</p></header><div class="foes"></div><footer class="foot"><button class="main">Shut the book</button></footer>`;
@@ -82,9 +84,14 @@ function quips() {
 
 async function duel(id) {
   const foe = FOES[id], parried = new Set(G.parried[id]), before = G.book.jabs.size + G.book.backs.size, first = !G.beaten.includes(id);
+  G.tries[id] = (G.tries[id] || 0) + 1; const began = performance.now();
+  track('duel_start', { foe: id, area: AREAS[at].id, attempt: G.tries[id], rematch: first ? 'no' : 'yes' });
   const won = await fight(id, foe, AREAS[at].id, G.book, parried, G.perks, skills());
   if (won && first) G.beaten.push(id);
-  G.parried[id] = [...parried]; save(); if (won === null) return map();
+  G.parried[id] = [...parried]; save();
+  track('duel_end', { foe: id, area: AREAS[at].id, attempt: G.tries[id], result: won ? 'won' : won === null ? 'ran' : 'lost', secs: Math.round((performance.now() - began) / 1000), learned: G.book.jabs.size + G.book.backs.size - before });
+  if (won === null) return map();
+  if (won && foe.boss && first) track(id === 'literal' ? 'game_done' : 'area_done', { area: AREAS[at].id, lines: G.book.jabs.size + G.book.backs.size, duels: Object.values(G.tries).reduce((a, b) => a + b, 0) });
   if (won && foe.boss && first && AREAS[at].talk) { stage(id, AREAS[at].id); for (const [who, text] of AREAS[at].talk) await say(who, text); }
   if (won && id === 'literal') { stage('quill', 'harbour'); for (const [who, text] of ENDING) await say(who, text); return theEnd(); }
   const got = G.book.jabs.size + G.book.backs.size - before, learned = got ? `You learned ${got} new line${got > 1 ? 's' : ''}.` : '';
@@ -105,7 +112,7 @@ function theEnd() {
 async function rankUp() {
   const open = Object.keys(PERKS).filter(k => (G.perks[k] || 0) < PERKS[k].max).sort((a, b) => (b === 'skin') - (a === 'skin') || Math.random() - .5).slice(0, 3); // extra poise is always on offer, so bad luck can't sink you
   const pick = await choose(`New rank: ${rank(G.beaten.length)}! Pick a talent:`, open.map(k => ({ value: k, text: PERKS[k].name + (G.perks[k] ? ` ${G.perks[k] + 1}` : ''), small: PERKS[k].text })));
-  G.perks[pick] = (G.perks[pick] || 0) + 1; save();
+  G.perks[pick] = (G.perks[pick] || 0) + 1; save(); track('perk', { perk: pick, rank: Math.floor(G.beaten.length / 2) });
 }
 title();
 if ('serviceWorker' in navigator && location.hostname !== '127.0.0.1') navigator.serviceWorker.register('sw.js').catch(() => { /* no offline copy, but the game still plays */ });
