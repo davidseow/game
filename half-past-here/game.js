@@ -169,5 +169,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 title(); requestAnimationFrame(frame);
-if (test) window.hp = { begin: i => begin(DAYS[i], i), set: (a, b) => { hours = [a, b]; }, walk, auto(r = 4, l = true) { walk(); auto = solve(day, r, l); }, get state() { return { mode, s, hours, got, tries, sharp, fate, day: day.id }; }, days, title };
+if (test) window.hp = { begin: i => begin(DAYS[i], i), set: (a, b) => { hours = [a, b]; }, walk, auto(r = 3, l = true) { walk(); auto = solve(day, r, l); }, get state() { return { mode, s, hours, got, tries, sharp, fate, day: day.id }; }, days, title };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

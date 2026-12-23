@@ -14,7 +14,7 @@ const ALL = [BRIDGE, BEAR, TIDE, GHOST, GEYSER, STORM];
 /** The same day for everyone, all day. */
 export function daily(date) {
   const n = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 864e5), weekday = date.getDay();
-  return { ...makeDay(n * 31, { count: weekday % 6 ? 4 : 5, kinds: ALL, r: weekday % 6 ? 1 : 2 }), a: 12, b: 12, id: 'daily', name: date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) };
+  return { ...makeDay(n * 31, { count: weekday % 6 ? 4 : 5, kinds: ALL, pace: weekday % 6 ? 1 : 2 }), a: 12, b: 12, id: 'daily', name: date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) };
 }
 /** After the story: new days for ever. */
-export const overtime = n => ({ ...makeDay(90000 + n * 53, { count: 4 + n % 2, kinds: ALL, r: n % 3 ? 2 : 1 }), a: 12, b: 12, id: 'overtime', name: 'Overtime ' + n });
+export const overtime = n => ({ ...makeDay(90000 + n * 53, { count: 4 + n % 2, kinds: ALL, pace: n % 3 ? 2 : 1 }), a: 12, b: 12, id: 'overtime', name: 'Overtime ' + n });
