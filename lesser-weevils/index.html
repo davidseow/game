@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#2a1636">
+  <title>The Lesser of Two Weevils</title>
+  <meta name="description" content="A platform RPG for two twins and one player. Every power you turn down goes to your twin, and your twin is the last boss.">
+  <meta property="og:title" content="The Lesser of Two Weevils">
+  <meta property="og:description" content="Every power you turn down goes to your twin. Your twin is the last boss.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="world"></canvas><canvas id="over" aria-hidden="true"></canvas>
+  <div id="hud" hidden>
+    <div id="me"><div class="lv"><b id="lv">1</b></div><div class="bars"><div class="bar hp"><i id="hpGhost"></i><i id="hpFill"></i><span id="hpText"></span></div><div class="bar sap"><i id="sapFill"></i></div><div class="bar xp"><i id="xpFill"></i></div></div></div>
+    <div id="purse"><span id="dew">💧 0</span><span id="seeds"></span><button id="pause" aria-label="Pause">❚❚</button></div>
+    <div id="boss" hidden><b id="bossName"></b><div class="bar"><i id="bossGhost"></i><i id="bossFill"></i></div><small id="bossPowers"></small></div>
+    <p id="tip"></p>
+    <div id="track"><i id="trackFill"></i></div>
+  </div>
+  <div id="pad" hidden>
+    <div id="stick"><span>◀</span><span>▶</span></div>
+    <button id="bJump">Jump</button><button id="bPoke">Poke</button><button id="bHop">Hop</button><button id="b1" class="pw"></button><button id="b2" class="pw"></button>
+  </div>
+  <div id="toast"></div>
+  <section id="sheet" hidden></section>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
