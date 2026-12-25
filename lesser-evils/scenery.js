@@ -1,6 +1,6 @@
 // Turns a stage into meshes: ground, props, and a backdrop for each area.
 import * as THREE from './lib/three.module.min.js';
-import { part, merge, rod, G } from './models.js';
+import { part, merge, rod, G, toon, ink } from './models.js';
 import { rng } from './level.js';
 
 const { S, S2, CY, CO, BX, TO, HALF } = G, mixc = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex(), SEG = 26;
@@ -8,10 +8,10 @@ export const DEPTH = 2.5;
 const zOf = mask => mask === 3 ? [0, DEPTH * 2] : mask === 1 ? [DEPTH / 2, DEPTH] : [-DEPTH / 2, DEPTH];
 
 export const LOOK = {
-  garden: { cap: 0x6cc443, cap2: 0x8fdc58, far: 0x57ab3a, soil: 0x9a6338, deep: 0x4a2c1c, stone: 0xc49a6c, block: [0xe0523f, 0x9c2c2a], shelf: [0x86d850, 0x3f9a3a], petal: 0xff9ecb, spring: 0xf0553f, haze: .3 },
+  garden: { cap: 0x6cc443, cap2: 0x8fdc58, far: 0x57ab3a, soil: 0x9a6338, deep: 0x4a2c1c, stone: 0xc49a6c, block: [0x9a93a8, 0x5f586e], shelf: [0x86d850, 0x3f9a3a], petal: 0xff9ecb, spring: 0xf0553f, haze: .3 },
   cellar: { cap: 0x46b08f, cap2: 0x73d8ae, far: 0x388f78, soil: 0x5a3b58, deep: 0x1f1428, stone: 0x8a6a94, block: [0xb98552, 0x6d4630], shelf: [0xd46bd8, 0x7f3a95], petal: 0xffd27a, spring: 0x5cc8ff, haze: .35 },
-  pantry: { cap: 0xfff2d6, cap2: 0xffffff, far: 0xf0dbb4, soil: 0xc4854a, deep: 0x6d3f22, stone: 0xe0aa6c, block: [0xffffff, 0xd9d2e6], shelf: [0xe9b168, 0xa86a34], petal: 0xffe08a, spring: 0xf2b632, haze: .3 },
-  night: { cap: 0x4a9a86, cap2: 0x78c9a8, far: 0x3a7d74, soil: 0x4c3f6d, deep: 0x181433, stone: 0x7a6fa8, block: [0xf08a35, 0xa8501f], shelf: [0x6fb0a0, 0x2f5f66], petal: 0xc9b2ff, spring: 0xff7ac0, haze: .35 },
+  pantry: { cap: 0xd9b88a, cap2: 0xf0d6a8, far: 0xc4a074, soil: 0x9a7a66, deep: 0x4a3440, stone: 0xb99a82, block: [0xc9b7a6, 0xa8968c], shelf: [0xb0693a, 0x7a4426], petal: 0xffe08a, spring: 0xf2b632, haze: .3 },
+  night: { cap: 0x4a9a86, cap2: 0x78c9a8, far: 0x3a7d74, soil: 0x4c3f6d, deep: 0x181433, stone: 0x7a6fa8, block: [0x6d668c, 0x3a3558], shelf: [0x6fb0a0, 0x2f5f66], petal: 0xc9b2ff, spring: 0xff7ac0, haze: .35 },
 };
 
 class Bins { constructor() { this.bins = new Map(); } add(x, ...g) { const k = Math.floor(x / SEG); if (!this.bins.has(k)) this.bins.set(k, []); this.bins.get(k).push(...g); } meshes(mat, o = {}) { return [...this.bins.values()].map(l => { const m = new THREE.Mesh(merge(l), mat); m.receiveShadow = !!o.receive; m.castShadow = !!o.cast; return m; }); } }
@@ -45,7 +45,7 @@ export function buildStage(level) {
   }
   for (const s of level.spikes) { const [z, d] = zOf(s.mask); for (let x = s.x0 + .2; x < s.x1; x += .42) for (let q = -d / 2 + .3; q < d / 2 - .1; q += .55) props.add(s.x0, part(CO, 0xf6e7c8, x + r(-.08, .08), s.y + .24, z + q + r(-.08, .08), { s: [.12, r(.45, .62), .12], to: deco === 'night' ? 0x9a3f8f : 0xb5364a, r: [r(-.15, .15), 0, r(-.15, .15)] })); }
   backdrop(back, level, L, deco, r, R);
-  const worldMat = new THREE.MeshLambertMaterial({ vertexColors: true }), propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 }), backMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const worldMat = toon(), propMat = toon(), backMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   group.add(...ground.meshes(worldMat, { receive: true }), ...props.meshes(propMat, { receive: true, cast: true }), ...back.meshes(backMat));
   return group;
 }
@@ -53,37 +53,41 @@ export function buildStage(level) {
 function tufts(bin, L, deco, x0, x1, y, mask, r, R) {
   for (let x = x0 + r(.2, 1); x < x1 - .2; x += r(.5, 1.5)) {
     const rear = mask & 2 && R() < .75, z = rear ? -DEPTH + r(-.05, .25) : mask & 1 ? DEPTH - r(0, .15) : -.1, k = R(), tall = rear ? 1 : .5;
-    if (deco === 'pantry') { if (k < .35) bin.add(x0, part(BX, 0xffffff, x, y + .1, z, { s: .2, r: [r(0, 1), r(0, 1), 0] })); else if (k < .6) bin.add(x0, part(S2, 0xd9893f, x, y + .06, z, { s: [r(.1, .22), .1, .14] })); else if (k < .7 && rear) bin.add(x0, part(CY, 0xcfd6e2, x, y + .5, z - .3, { s: [.05, 1.1, .05], r: [0, 0, r(-.4, .4)] }), part(S2, 0xe4e9f1, x, y + 1.1, z - .3, { s: [.2, .3, .08] })); continue; }
+    if (deco === 'pantry') { if (k < .4) bin.add(x0, part(BX, 0xb99a82, x, y + .08, z, { s: [r(.15, .3), .18, .2], r: [0, r(0, 1), 0] })); else if (k < .5 && rear) bin.add(x0, rod(0x7a4426, [x, y, z], [x, y + 1.1, z], .05), part(CO, 0xffb02e, x, y + 1.35, z, { s: [.14, .45, .14] }), part(S2, 0xfff0a0, x, y + 1.22, z + .05, { s: .08 })); continue; }
     const n = 2 + Math.floor(R() * 3); for (let i = 0; i < n; i++) { const h = r(.3, .9) * tall; bin.add(x0, part(CO, i % 2 ? L.cap : L.cap2, x + (i - n / 2) * .11, y + h / 2 - .03, z + r(-.06, .06), { s: [.05, h, .035], r: [0, 0, (n / 2 - i) * .16] })); }
     if (rear && k < .3) { if (deco === 'garden' || deco === 'night') { const c = deco === 'night' ? [0xb9a2ff, 0x8fd6ff][k * 7 | 0 && 1] : [0xffffff, 0xffd24a, 0xff8fb8, 0xb98cff][Math.floor(k * 13.3) % 4], h = r(.7, 1.4); bin.add(x0, rod(L.shelf[1], [x, y, z], [x + .05, y + h, z], .025), part(S2, 0xffc62e, x + .05, y + h, z + .05, { s: [.1, .1, .08] }), ...[0, 1, 2, 3, 4].map(i => part(S2, c, x + .05 + Math.cos(i * 1.257) * .15, y + h + Math.sin(i * 1.257) * .15, z, { s: [.1, .1, .04] }))); } else { const h = r(.3, .8); bin.add(x0, part(CY, 0xe9dff0, x, y + h / 2, z, { s: [.06, h, .06] }), part(HALF, k < .15 ? 0x5cc8ff : 0xd46bd8, x, y + h - .05, z, { s: [.22, .18, .22] })); } }
   }
 }
 
+const tower = (c, roof, h, w = 1) => [part(CY, c, 0, h / 2, 0, { s: [w, h, w], to: mixc(c, 0x2a1b2e, .35) }), part(CY, c, 0, h + .1, 0, { s: [w * 1.2, .5, w * 1.2] }), ...(roof ? [part(CO, roof, 0, h + 1.3, 0, { s: [w * 1.35, 2, w * 1.35] }), rod(0xffe27a, [0, h + 2.2, 0], [0, h + 3, 0], .05), part(BX, 0xe8452c, .3, h + 2.8, 0, { s: [.55, .3, .04] })] : [0, 1, 2, 3, 4, 5].map(i => part(BX, c, Math.cos(i * 1.047) * w, h + .55, Math.sin(i * 1.047) * w, { s: [.35, .45, .35] }))), ...[.4, .72].map(k => part(BX, 0xffe27a, 0, h * k, w * .96, { s: [.28, .5, .12] }))];
 const THINGS = {
   garden: [
-    (r) => { const o = [], c = 0x7ccb4a; for (let i = 0; i < 9; i++) { const a = i * 2.4, q = .4 + i * .11; o.push(part(S2, i % 2 ? 0x9ade62 : c, Math.cos(a) * q, 1 + (9 - i) * .13, Math.sin(a) * q, { s: [.75, .8, .22], r: [0, -a + 1.57, 0], to: 0x4b9a3a })); } return o; }, // lettuce
-    (r) => [part(HALF, 0xf58a2e, 0, 0, 0, { s: [.6, .7, .6], to: 0xd9661a }), ...[0, 1, 2, 3, 4, 5].map(i => rod(0x4aa53a, [0, .6, 0], [Math.cos(i) * .9, 2.6 + (i % 3) * .5, Math.sin(i) * .5], .07, .02)), ...[0, 1, 2, 3, 4, 5].map(i => part(S2, 0x64bf48, Math.cos(i) * .8, 2.4 + (i % 3) * .5, Math.sin(i) * .4, { s: [.35, .55, .2] }))], // carrot
-    (r) => [part(HALF, 0xa82a5c, 0, 0, 0, { s: [.95, 1.1, .95], to: 0x701a48 }), ...[-1, 0, 1].flatMap(i => [rod(0xc43a68, [0, 1, 0], [i * .8, 2.7, 0], .08, .05), part(S2, 0x4fa53f, i * .9, 3.1, 0, { s: [.45, .75, .12], r: [0, 0, -i * .3] })])], // beet
-    (r) => [rod(0x4d9a38, [0, 0, 0], [.2, 5.2, 0], .14, .09), part(S2, 0x7a4a22, .25, 5.3, .15, { s: [.62, .62, .2] }), ...Array.from({ length: 12 }, (_, i) => part(S2, 0xffcb2e, .25 + Math.cos(i * .524) * .95, 5.3 + Math.sin(i * .524) * .95, .05, { s: [.42, .17, .06], r: [0, 0, i * .524] })), part(S2, 0x5cae44, .7, 2.6, 0, { s: [.7, .25, .1], r: [0, 0, .5] })], // sunflower
-    (r) => [rod(0x3f8a34, [0, 0, 0], [0, 3.6, 0], .08), ...[[.4, 2.8], [-.45, 2.1], [.35, 1.3]].map(([x, y]) => part(S, 0xf0452f, x, y, .1, { s: [.5, .45, .5], to: 0xb82a22 })), part(S2, 0x5cb344, -.4, 3.1, 0, { s: [.6, .2, .3], r: [0, 0, .4] }), part(S2, 0x5cb344, .4, 3.6, 0, { s: [.6, .2, .3], r: [0, 0, -.4] })], // tomatoes
+    r => { const h = r(1, 1.7); return [part(CY, 0x7a4a2a, 0, h / 2, 0, { s: [.2, h, .2] }), ...[0, 1, 2].map(i => part(CO, [0x2f7a4a, 0x3a9452, 0x4bb05f][i], 0, h + .5 + i * .8, 0, { s: [1.15 - i * .28, 1.4, 1.15 - i * .28], to: 0x1f5c3f }))]; }, // pine
+    r => { const h = r(1.4, 2.2); return [rod(0x8a5a35, [0, 0, 0], [0, h, 0], .26, .18), ...[[0, .9, 0, 1.05], [-.8, .4, .1, .75], [.8, .45, .1, .8], [.2, .3, .6, .7]].map(([x, y, z, k], i) => part(S2, i ? 0x5cb344 : 0x7ccb4a, x, h + y, z, { s: k, to: 0x2f7a3a }))]; }, // oak
+    r => [part(S2, 0x5cb344, 0, .4, 0, { s: [1, .75, .7], to: 0x2f7a3a }), part(S2, 0x7ccb4a, .7, .3, .2, { s: [.65, .5, .6], to: 0x3a8a3f }), ...[[.2, .9, .6], [-.4, .7, .6], [.8, .6, .7]].map(([x, y, z]) => part(S2, 0xff6a7a, x, y, z, { s: .1 }))],
+    r => [part(new THREE.IcosahedronGeometry(1, 0), 0xa59db5, 0, .5, 0, { s: [1, .9, .8], to: 0x5f586e }), part(BX, 0x6fae4f, -.1, 1.25, 0, { s: [.8, .14, .6] })],
+    r => r(0, 1) < .4 ? tower(0xc9c0d6, 0xe8574a, r(2.6, 4)) : [part(CY, 0x7a4a2a, 0, .8, 0, { s: [.1, 1.6, .1] }), part(BX, 0xc98a4b, .3, 1.4, .1, { s: [1.1, .4, .1] }), part(CO, 0xc98a4b, 1, 1.4, .1, { s: [.2, .3, .05], r: [0, 0, -1.571] })],
   ],
   cellar: [
-    (r) => { const h = r(1.6, 4.4), c = [0xc75be0, 0x5b8ff0, 0x46c7a8][Math.floor(r(0, 3))]; return [part(CY, 0xe3d2ea, 0, h / 2, 0, { s: [.3, h, .3], to: 0x6a4a7c }), part(HALF, c, 0, h - .1, 0, { s: [1.5, 1.05, 1.5], to: mixc(c, 0x20103a, .45) }), ...[0, 1, 2, 3].map(i => part(S2, 0xffe9ff, Math.cos(i * 1.7) * .9, h + .5, Math.sin(i * 1.7) * .9 + .2, { s: [.2, .16, .2] }))]; },
-    (r) => [part(HALF, 0xf3e8d8, 0, .8, 0, { s: [1.1, .9, 1.1], r: [Math.PI + .35, 0, .3], to: 0xc9b49c })], // eggshell
-    (r) => [part(CY, 0xf0dfae, 0, 1.1, 0, { s: [.35, 1.6, .35] }), part(HALF, 0xc94a3a, 0, 1.75, 0, { s: [.85, .55, .85] }), part(HALF, 0xc94a3a, 0, .5, 0, { s: [.85, .5, .85], r: [Math.PI, 0, 0] }), rod(0x6d4630, [0, 2.2, 0], [.2, 2.8, 0], .06)], // apple core
-    (r) => { const h = r(4, 8); return [part(CO, 0x4b3350, 0, 13 - h / 2, 0, { s: [.4, h, .4], r: [Math.PI, 0, 0], to: 0x8a5f7f })]; }, // roots from above
-    (r) => [part(TO, 0xd98a35, 0, .9, 0, { s: [.9, .9, 1.4], r: [.2, .5, 0], to: 0x8a4c1c })],
+    r => { const h = r(1.6, 4.4), c = [0xc75be0, 0x5b8ff0, 0x46c7a8][Math.floor(r(0, 3))]; return [part(CY, 0xe3d2ea, 0, h / 2, 0, { s: [.3, h, .3], to: 0x6a4a7c }), part(HALF, c, 0, h - .1, 0, { s: [1.5, 1.05, 1.5], to: mixc(c, 0x20103a, .45) }), ...[0, 1, 2, 3].map(i => part(S2, 0xffe9ff, Math.cos(i * 1.7) * .9, h + .5, Math.sin(i * 1.7) * .9 + .2, { s: [.2, .16, .2] }))]; },
+    r => { const c = [0x6fe0ff, 0xc98aff, 0x7dffb0][Math.floor(r(0, 3))]; return [0, 1, 2, 3].map(i => part(new THREE.OctahedronGeometry(1), c, (i - 1.5) * .5, .7 + (i % 2) * .5, (i % 2) * .3, { s: [.3, 1 + (i % 2) * .7, .3], r: [0, 0, (1.5 - i) * .25], to: mixc(c, 0x2b1d4f, .6) })); }, // crystals
+    r => { const h = r(4, 8); return [part(CO, 0x6d5080, 0, 13 - h / 2, 0, { s: [.7, h, .7], r: [Math.PI, 0, 0], to: 0x9a78ac })]; }, // stalactite
+    r => { const h = r(1.5, 3.4); return [part(CO, 0x5f4672, 0, h / 2, 0, { s: [.8, h, .8], to: 0x3a2850 }), part(CO, 0x6d5080, .8, h * .3, .2, { s: [.45, h * .6, .45] })]; },
+    r => [part(S2, 0xf3ead8, 0, .7, 0, { s: [.75, .7, .65], to: 0xb9a890 }), part(BX, 0xf3ead8, .1, .15, .2, { s: [.7, .3, .7] }), part(S2, 0x2a1b2e, -.25, .75, .55, { s: [.19, .22, .14] }), part(S2, 0x2a1b2e, .3, .75, .55, { s: [.19, .22, .14] })], // giant skull
   ],
   pantry: [
-    (r) => { const h = r(2.4, 4.2), c = [0xd9483f, 0xf0a63a, 0x8a4fb8, 0x6fae3f][Math.floor(r(0, 4))]; return [part(CY, c, 0, h / 2, 0, { s: [1.15, h, 1.15], to: mixc(c, 0x3a1a10, .4) }), part(CY, 0xfff3dc, 0, h * .5, 0, { s: [1.18, h * .4, 1.18] }), part(CY, 0xd8b45a, 0, h + .16, 0, { s: [1.05, .4, 1.05] })]; }, // jar
-    (r) => { const n = Math.floor(r(3, 8)); return Array.from({ length: n }, (_, i) => part(CY, i % 2 ? 0xd99a52 : 0xe9b56c, r(-.12, .12), .2 + i * .42, 0, { s: [1.1, .36, 1.1], to: 0xa8682f })); }, // biscuits
-    (r) => [part(S, 0xf0e2c4, 0, 1.4, 0, { s: [1.5, 1.7, 1.1], to: 0xc7ad80 }), part(CO, 0xe0cda6, 0, 3.2, 0, { s: [.7, .9, .6], r: [Math.PI, 0, 0] }), part(TO, 0xb5473a, 0, 2.95, 0, { s: [.36, .36, .4], r: [Math.PI / 2, 0, 0] })], // flour sack
-    (r) => [part(CY, 0xb9c3d1, 0, 1.3, 0, { s: [.95, 2.6, .95] }), part(CY, 0x3f8fc7, 0, 1.3, 0, { s: [.98, 1.7, .98] }), part(CY, 0xe4eaf2, 0, 2.6, 0, { s: [1, .1, 1] })], // tin
+    r => tower(0xb9a59c, r(0, 1) < .6 ? 0x4a6fc4 : 0, r(2.6, 5)),
+    r => [part(BX, 0xb9a59c, 0, 1.2, 0, { s: [3.4, 2.4, .8], to: 0x7a675f }), ...[-1.4, -.7, 0, .7, 1.4].map(x => part(BX, 0xc9b7a6, x, 2.6, 0, { s: [.42, .5, .84] })), part(BX, 0x8a2f3f, 0, 1.4, .43, { s: [.8, 1.5, .05] }), part(CO, 0x8a2f3f, 0, .52, .43, { s: [.4, .4, .03], r: [Math.PI, 0, 0] }), part(new THREE.OctahedronGeometry(1), 0xffd24a, 0, 1.5, .47, { s: [.2, .3, .04] })], // wall with a banner
+    r => [0, 1, 2].flatMap(i => { const x = [-.55, .55, 0][i], y = i === 2 ? 1.65 : .55; return [part(CY, 0xa8683a, x, y, 0, { s: [.5, 1.1, .5], to: 0x7a4426 }), ...[-.3, .3].map(k => part(CY, 0x5f586e, x, y + k, 0, { s: [.53, .1, .53] }))]; }), // barrels
+    r => { const h = r(3, 4.5); return [part(CY, 0xd9c8b8, 0, h / 2, 0, { s: [.4, h, .4], to: 0x9a857a }), part(BX, 0xe9dcd0, 0, h, 0, { s: [1.1, .3, 1.1] }), part(BX, 0xb9a59c, 0, .2, 0, { s: [1.1, .4, 1.1] }), part(CO, 0xffb02e, 0, h + .5, 0, { s: [.3, .8, .3] }), part(CO, 0xfff0a0, 0, h + .4, .1, { s: [.15, .5, .15] })]; }, // brazier
+    r => [part(S2, 0xffc93d, 0, .1, 0, { s: [1.4, .6, .9], to: 0xc98a1f }), part(BX, 0x8a4a2a, .3, .7, 0, { s: [.9, .55, .6] }), part(BX, 0xffd94d, .3, .75, .31, { s: [.16, .2, .05] })], // treasure
   ],
   night: [
-    (r) => { const k = r(.8, 1.7), o = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; o.push(part(S2, i % 2 ? 0xf08a35 : 0xd9732a, Math.cos(a) * .55 * k, .8 * k, Math.sin(a) * .55 * k, { s: [.6 * k, .82 * k, .6 * k], to: 0x8a3a1a })); } o.push(rod(0x4f7a3a, [0, 1.5 * k, 0], [.15, 2 * k, 0], .12, .08)); if (r(0, 1) < .6) for (const [x, y, s] of [[-.35, 1, .16], [.35, 1, .16], [-.25, .55, .11], [0, .5, .13], [.25, .55, .11]]) o.push(part(S2, 0xfff08a, x * k, y * k, 1.1 * k, { s: [s * k, s * k, .08] })); return o; }, // pumpkin
-    (r) => { const h = r(4, 6.5); return [rod(0x3f6f5a, [0, 0, 0], [0, h, 0], .13, .07), ...[1, 2, 3, 4].map(i => part(S2, 0x4f8a6a, (i % 2 ? .6 : -.6), h * i / 5, 0, { s: [.85, .13, .16], r: [0, 0, i % 2 ? .7 : -.7] })), part(S2, 0xd8b84a, .22, h * .62, .1, { s: [.2, .55, .2] }), part(CO, 0xc9a86a, 0, h + .3, 0, { s: [.2, .8, .2] })]; }, // corn
-    (r) => [part(S, 0x6b5a8f, 0, .8, 0, { s: [1.3, .95, 1], to: 0x2c2450 })],
+    r => { const k = r(.7, 1.4), o = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; o.push(part(S2, i % 2 ? 0xf08a35 : 0xd9732a, Math.cos(a) * .55 * k, .8 * k, Math.sin(a) * .55 * k, { s: [.6 * k, .82 * k, .6 * k], to: 0x8a3a1a })); } o.push(rod(0x4f7a3a, [0, 1.5 * k, 0], [.15, 2 * k, 0], .12, .08)); for (const [x, y, s] of [[-.35, 1, .16], [.35, 1, .16], [-.25, .55, .11], [0, .5, .13], [.25, .55, .11]]) o.push(part(BX, 0xfff08a, x * k, y * k, 1.1 * k, { s: [s * 2 * k, s * 2 * k, .16] })); return o; },
+    r => [part(slab(1, 1.5, .3, .45), 0x8a83a8, 0, .7, 0, { to: 0x4a4468 }), part(BX, 0x4a4468, 0, .95, .17, { s: [.5, .1, .04] }), part(BX, 0x4a4468, 0, .95, .17, { s: [.1, .5, .04] })], // gravestone
+    r => { const h = r(2.4, 4); return [rod(0x3a2f58, [0, 0, 0], [.1, h, 0], .28, .12), ...[[-1, .8, .55], [1.1, .7, .7], [-.7, .5, .85], [.6, .6, 1]].map(([x, y, k]) => rod(0x3a2f58, [.06, h * k, 0], [x, h * k + y, .1], .12, .03))]; }, // bare tree
+    r => tower(0x5a5280, 0x8a3f8f, r(3, 5.4)),
+    r => [part(S2, 0x4a4078, 0, .5, 0, { s: [1.5, .9, 1], to: 0x2c2450 })],
   ],
 };
 function backdrop(bin, level, L, deco, r, R) {
