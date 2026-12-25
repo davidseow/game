@@ -10,4 +10,4 @@ if (on) {
   const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID; document.head.append(s);
 }
 /** Record an event. Does nothing on a local copy; never breaks the game if GA is blocked or offline. */
-export function track(name, params = {}) { if (on) gtag('event', 'lw_' + name, { ...params, game: 'lesser-weevils', app_version: VERSION }); }
+export function track(name, params = {}) { if (on) gtag('event', 'lw_' + name, { ...params, game: 'lesser-evils', app_version: VERSION }); }

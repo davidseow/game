@@ -8,7 +8,7 @@ import { creature } from './models.js';
 import * as snd from './sound.js';
 import { track } from './analytics.js';
 
-const KEY = 'lesser-weevils.save', $ = id => document.getElementById(id), esc = s => String(s), pick = l => l[Math.floor(Math.random() * l.length)];
+const KEY = 'lesser-evils.save', $ = id => document.getElementById(id), esc = s => String(s), pick = l => l[Math.floor(Math.random() * l.length)];
 const view = new View($('world'), $('over')), sheetEl = $('sheet'), test = new URLSearchParams(location.search).has('test');
 let S = null, W = null, mode = 'title', tab = 'map', stageId = 0, inp = { move: 0 }, last = 0, acc = 0, run = null, tipFor = '', ghost = 1;
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 1) S = { ...freshSave(s.hero), ...s }; } catch { /* start fresh */ }

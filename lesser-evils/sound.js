@@ -1,5 +1,5 @@
 // A garden band made with Web Audio: ukulele, marimba, upright bass, shaker and hand drums. Every string is worked out once, then replayed.
-let ac, out, band, wet, mode = 0, tune = null, next = 0, i = 0, timer, fight = 0; const KEY = 'lesser-weevils.sound', bufs = {};
+let ac, out, band, wet, mode = 0, tune = null, next = 0, i = 0, timer, fight = 0; const KEY = 'lesser-evils.sound', bufs = {};
 try { mode = +localStorage.getItem(KEY) || 0; } catch { /* fine */ }
 const hz = m => 440 * 2 ** ((m - 69) / 12), N = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 const midi = s => N[s.slice(0, -1)] + 12 * (+s.slice(-1) + 1), chordOf = c => { const r = N[c.match(/^[A-G]#?/)[0]], m = c.endsWith('m') ? 3 : 4; return [r, r + m, r + 7].map(x => x % 12); }, above = (p, pc) => p + ((pc - p) % 12 + 12) % 12;
