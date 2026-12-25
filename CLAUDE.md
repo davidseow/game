@@ -36,6 +36,11 @@ Each game picks its own stack. Ask before you choose one for a new game, then re
   - Run: `cd half-past-here && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone. Add `?test` to unlock every day and get `hp.auto()`, which plays the current day.
   - Analytics: `analytics.js` sends GA4 events, all starting `hp_`, to the shared property. Only the published copy sends (or any copy with `?debug`). Bump `VERSION` there with each release.
   - After changing a rule or a day: `node check.mjs` (about 10 seconds) proves every day and its letter can be won. `days.js` is written by `node bake.mjs`.
+- **The Lesser of Two Evils** (`lesser-evils/`): a 2.5D platform RPG with two lanes. Plain HTML, CSS and JS modules plus Three.js r180, bundled in `lesser-evils/lib/`. No build step. Every shrine offers two powers: you take one, and your twin, the last boss, keeps the other. So each power in `data.js` needs both a `cast()` or `sheet()` effect for you and a `MOVES` or `dressTwin()` effect for the twin. Rules are in `world.js` and `foes.js` (no drawing), stages in `level.js`, your numbers in `stats.js`, drawing in `view.js`, `models.js` and `scenery.js`. The user wants a bitmap look and fantasy characters, not insects; ids like `snout`, `dew` and `aphid` are left over from an insect theme. New files must also be added to the offline list in `sw.js`. Storage key: `lesser-evils.save`.
+  - Run: `cd lesser-evils && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone. Add `?test` to unlock every stage and get `lw.bot()`, which plays for you.
+  - Look: `PIXELS` in `view.js` sets how chunky the picture is. `pixel.ttf` is written by `node font.mjs`; `icons.js` turns emoji into bitmaps.
+  - Analytics: `analytics.js` sends GA4 events, all starting `le_`, to the shared property. Only the published copy sends (or any copy with `?debug`). Bump `VERSION` there with each release.
+  - After changing a rule, foe or stage: `node sim.mjs 24 .35` plays 24 whole runs with a clumsy player. Every stage should be done 24/24.
 
 Requirements in the README that affect design:
 - Daily Word Ladder must work offline, with the word list bundled in the app and a seeded puzzle each day.
