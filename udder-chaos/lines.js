@@ -1,22 +1,20 @@
-// Everything the cow says. She never names who slipped: that is for the table to argue about.
+// Everything the cow says, and the names farmers can pick.
+export const NAMES = ['Sir Loin', 'Patty Melt', 'Moo-dini', 'Skim Reaper', 'Butter Cup', 'Moo-chacho', 'Dairy Godmother', 'T. Bone', 'Curd Nerd', 'Holy Cow', 'Moo-na Lisa', 'Chuck Roast', 'Cud-dles', 'Whey Jay', 'Steer Crazy', 'Al Dairy', 'Cow-ard', 'Milk Dud', 'Brisket Jones', 'Heifer Clue', 'Moo Lagoon', 'Lacto Fierce', 'Bull Boy', 'Cream Puff', 'Angus Beef', 'Cattle Lina', 'Ghee Whiz', 'Udder Fool'];
 export const LINES = {
-  lobby: ['Warm your hands first.', 'Four of you? I charge by the thumb.', 'Get a grip. A gentle one.', 'I’ve herd all about you lot.'],
-  good: ['Ooh. You’ve done this before.', 'Now that’s dairy good.', 'You’re really milking it.', 'Smooth. Like butter.', 'I’m udderly impressed.', 'Keep it up, I’m on a roll. A cheese roll.'],
-  all: ['MOO-NISON!', 'The whole herd!', 'Four-part har-moo-ny!', 'Tit for tat for tit for tat!'],
-  slip: ['Somebody has cold hands.', 'One of you is a butter fingers.', 'That’s not a doorbell.', 'Ow. Who was that?', 'I felt that. Somebody owes me dinner.', 'Is one of you even looking?'],
-  cross: ['I’ve had better from a machine.', 'I’m not in the moo-d for this.', 'You’re skating on thin milk.', 'My hoof is getting itchy.', 'This is a moo point. Stop it.'],
-  fury: ['LAST WARNING. HOOF INCOMING.', 'I WILL KICK THIS BUCKET.', 'HAVE A COW? I AM THE COW.'],
+  lobby: ['Warm your hands first.', 'I charge by the thumb.', 'Get a grip. A gentle one.', 'I’ve herd all about you lot.'],
+  good: ['Ooh. You’ve done this before.', 'Now that’s dairy good.', 'You’re really milking it.', 'Smooth. Like butter.', 'I’m udderly impressed.', 'I’m on a roll. A cheese roll.'],
+  all: ['MOO-NISON!', 'What a herd!', 'Perfect har-moo-ny!', 'Tit for tat!'],
+  slip: ['Somebody has cold hands.', 'Who’s the butter fingers?', 'That’s not a doorbell.', 'Ow. Who was that?', 'Somebody owes me dinner.', 'Are you even looking?'],
+  cross: ['I’ve had better from a machine.', 'I’m not in the moo-d for this.', 'You’re skating on thin milk.', 'My hoof is getting itchy.', 'I’ve got a boot with your name on.'],
+  fury: ['LAST WARNING. HOOF INCOMING.', 'I WILL KICK THE BUCKET.', 'HAVE A COW? I AM THE COW.'],
   swish: ['Oops. Tail.', 'Fly. Don’t mind me.', 'Swish you were here.'],
-  dark: ['Lights out!', 'Children of the night. What moo-sic.', 'Fangs for waiting.'],
-  full: ['That’s the whole bucket!', 'Pour decisions? Not today.', 'I feel ten pounds lighter.'],
+  dark: ['Lights out!', 'What moo-sic they make.', 'Fangs for waiting.'],
+  last: ['This is the last straw.', 'Two farmers. One big cheese.', 'It’s butter or worse now.'],
+  heckle: ['Boo! Moo! Boo!', 'I was robbed!', 'My nan milks faster!', 'Moo-ve over!', 'Ref!'],
 };
-export const END = {
-  full: { head: 'Bucket’s full!', sub: 'You are the crème de la crème.' },
-  kick: { head: 'She kicked the bucket!', sub: 'No use crying over it. Though you may.' },
-  time: { head: 'Out of time!', sub: 'The glass is half full. That’s the problem.' },
-};
-export const VERDICT = {
-  caught: ['Caught red-uddered!', 'Your alibi has gone off.'], escaped: ['Got a-whey with it!', 'The real one is laughing at you.'],
-  paranoid: ['There was no bad moo-d!', 'You blamed an innocent farmer. Awkward.'], calm: ['There was no bad moo-d!', 'And you worked it out. Very cultured.'],
-};
-export const CAPTIONS = ['The Dairy Air Four', 'Moo-tual Friends', 'Herd Mentality', 'Legends of the Pull', 'Past-Your-Eyes Milk Co.', 'In It For the Moo-ney', 'Best Friends For Heifer'];
+/** Said about whoever is kicked out. */
+export const OUT = ['is put out to pasture.', 'has been moo-ved on.', 'is past their sell-by date.', 'got the boot. Technically, the hoof.', 'is no longer in the herd.', 'has turned sour.'];
+export const WIN = ['Outstanding in their field.', 'The crème de la crème.', 'Legen-dairy.', 'Simply un-brie-lievable.'];
+/** Titles for the photo, best first. */
+export const PLACES = ['The Big Cheese', 'Second Grater', 'Curd Be Better', 'Out to Pasture'];
+export const CAPTIONS = ['Herd Mentality', 'Moo-tual Friends', 'The Dairy Airs', 'Legends of the Pull', 'Past-Your-Eyes Milk Co.', 'In It For the Moo-ney', 'Best Friends For Heifer'];
