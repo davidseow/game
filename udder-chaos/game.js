@@ -1,0 +1,250 @@
+// Screens, thumbs and drawing. The rules are in core.js.
+import { CORNERS, Round, makeChart, seats, herd, accuracy, pick, COWS } from './core.js';
+import { cowHead, belly, udder, teatPath, hoof, tail } from './cow.js';
+import { NAMES, LINES, OUT, WIN, PLACES, CAPTIONS } from './lines.js';
+import { sfx, beat as band, wake, suspend, isMuted, setMuted } from './sound.js';
+import { track } from './analytics.js';
+import * as cam from './photo.js';
+
+const $ = id => document.getElementById(id), app = $('app'), sheet = $('sheet'), barn = $('barn'), cv = $('splash'), cx2 = cv.getContext('2d');
+const test = new URLSearchParams(location.search).has('test'), INK = '#2a1a22';
+const headSvg = (cow, mood, cls = '') => `<svg class="head ${cls}" viewBox="-78 -88 156 160">${cowHead(cow, mood)}</svg>`;
+
+let screen = 'title', cow = COWS[0], round = null, chart = null, t0 = 0, last = null, timers = [];
+// names: who sits in each corner ('' for an empty one). crew: who is still in. out: who has been kicked, first to go first.
+let names = ['', '', '', ''], crew = seats(4), out = [], wins = [0, 0, 0, 0], cows = [], games = 0;
+const bots = new Set(), later = (ms, f) => timers.push(setTimeout(f, ms)), clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+// ---- The udder and the bowls -------------------------------------------------------------------------------------
+let W = 390, H = 844, S = 1, el = {};
+const teats = CORNERS.map(c => ({ ...c, x: 0, y: 0, vx: 0, vy: 0, held: null, pull: 0, glow: 0, tint: '#fff', word: '', wordT: 0, botAt: 0, fill: 0, fillTo: 0, swell: 0, puff: 0, pv: 0 }));
+function layout() {
+  W = innerWidth; H = innerHeight; S = Math.min(W / 390, H / 720, 1.6);
+  for (const q of teats) { // the same reach for everyone; the bowls sit out in the corners
+    q.bx = q.ux * 104 * S; q.by = q.uy * 104 * S; q.rx = q.ux * 160 * S; q.ry = q.uy * 160 * S; q.max = 66 * S; q.rest = 56 * S; if (q.held === null) { q.x = q.rx; q.y = q.ry; }
+    q.wx = q.sx * (Math.min(W / 2, 290 * S) - 60 * S); q.wy = q.sy * Math.min(H / 2 - 74 * S, 330 * S);
+  }
+  const d = Math.min(devicePixelRatio || 1, 2); cv.width = W * d; cv.height = H * d; cx2.setTransform(d, 0, 0, d, 0, 0);
+  app.style.setProperty('--sy', `${Math.round(Math.min(240 * S, H / 2 - 62))}px`); app.style.setProperty('--sw', `${Math.round(Math.min(176 * S, W - 226 * S))}px`); build();
+}
+function build() {
+  barn.setAttribute('viewBox', `${-W / 2} ${-H / 2} ${W} ${H}`); app.style.setProperty('--ground', cow.ground);
+  const grass = Array.from({ length: 26 }, (_, i) => { const x = ((i * 83) % 100 / 100 - .5) * W, y = ((i * 47 + 13) % 100 / 100 - .5) * H; return `<path d="M${x} ${y} q5 -13 1 -20 M${x + 5} ${y} q3 -9 10 -13" stroke="#fff" stroke-opacity=".2" stroke-width="3.5" fill="none" stroke-linecap="round"/>`; }).join('');
+  const label = (q, i, y, s, size) => `<text text-anchor="middle" y="${y * S}" font-size="${Math.min(size, 186 / Math.max(6, names[i].length)) * S}" font-weight="900" fill="#fff" stroke="${INK}" stroke-width="4" paint-order="stroke">${s}</text>`;
+  const bowl = (q, i) => { const turn = q.sy < 0 ? 180 : 0;
+    if (!names[i]) return ''; if (out.includes(i)) return `<g opacity=".75" transform="translate(${q.wx} ${q.wy}) rotate(${turn})"><text text-anchor="middle" y="${12 * S}" font-size="${40 * S}">🥾</text>${label(q, i, 40, names[i], 15)}</g>`;
+    return `<g id="w${i}" transform="translate(${q.wx} ${q.wy})"><circle r="${48 * S}" fill="${q.color}" stroke="${INK}" stroke-width="4"/><circle r="${39 * S}" fill="${INK}" fill-opacity=".45"/><circle id="m${i}" r="0" fill="#fff"/><path d="M${-41 * S} ${-14 * S} A${43.5 * S} ${43.5 * S} 0 0 1 ${-10 * S} ${-42 * S}" stroke="#fff" stroke-opacity=".7" stroke-width="${5 * S}" fill="none" stroke-linecap="round"/><g transform="rotate(${turn})">${label(q, i, 66, names[i], 16)}<text id="k${i}" text-anchor="middle" y="${11 * S}" font-size="${30 * S}"></text></g></g>`; };
+  barn.innerHTML = `<rect x="${-W}" y="${-H}" width="${W * 2}" height="${H * 2}" fill="${cow.ground}"/>${grass}
+    <g id="rig">${belly(cow, W, S)}</g><g id="bowls">${teats.map(bowl).join('')}</g>
+    <g id="hoof">${hoof}</g><g id="rig2"><g id="bag">${udder(CORNERS, S)}</g>
+    ${crew.map(i => { const q = teats[i]; return `<path id="t${i}" fill="url(#tip)" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path id="s${i}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${6 * S}" stroke-linecap="round"/><circle id="b${i}" cx="${q.bx}" cy="${q.by}" r="${17 * S}" fill="${q.color}" stroke="#fff" stroke-width="4"/><circle id="d${i}" r="0" fill="#fff" stroke="${INK}" stroke-width="2.5"/>`; }).join('')}</g>
+    <g id="peek" transform="translate(${W / 2 - 42 * S} 0)"><circle r="${39 * S}" fill="#fff" stroke="${INK}" stroke-width="4"/><circle id="rage" r="${35 * S}" fill="none" stroke="#e5262f" stroke-width="${7 * S}" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90)"/><g id="face"></g></g>
+    <g id="tail"></g><rect id="night" x="${-W}" y="${-H}" width="${W * 2}" height="${H * 2}" fill="#0b0613" opacity="0"/>
+    <g id="rings">${crew.map(i => { const q = teats[i]; return `<circle id="r${i}" cx="${q.bx}" cy="${q.by}" fill="none" stroke="#fff" stroke-width="6"/><text id="g${i}" text-anchor="middle" font-size="${17 * S}" font-weight="900" stroke="${INK}" stroke-width="4" paint-order="stroke" transform="rotate(${q.rot}) translate(0 ${66 * S})"/>`; }).join('')}</g>`;
+  el = {}; for (const n of barn.querySelectorAll('[id]')) el[n.id] = n; el.tail.innerHTML = tail(cow); el.tail.style.display = el.hoof.style.display = 'none'; shownMood = -1;
+}
+let shownMood = -1, look = 0, lookTo = 0, rageBar = 0, rageTo = 0, swishAt = -1e9, darkFrom = -1e9, darkTo = -1e9, kickAt = -1e9, kicked = -1, beatN = -1;
+const drops = [];
+/** Milk flies from the teat to that player's bowl, or splashes on the grass around it. */
+function squirt(i, hit = true) {
+  const q = teats[i]; q.swell = 0; q.pv -= 1.3; const ox = W / 2 + q.x, oy = H / 2 + q.y;
+  for (let k = 0; k < 24; k++) { const a = Math.random() * 7, d = (hit ? Math.sqrt(Math.random()) * 26 : 54 + Math.random() * 26) * S; drops.push({ x: ox, y: oy, ox, oy, tx: W / 2 + q.wx + Math.cos(a) * d, ty: H / 2 + q.wy + Math.sin(a) * d, t: -k * .006, d: .2 + Math.random() * .12, r: (2.5 + Math.random() * 5) * S, hit, splat: 0 }); }
+  sfx.squirt(i);
+}
+function flood(x = 0, y = 0) { for (let k = 0; k < 130; k++) { const a = Math.random() * 7, v = (60 + Math.random() * 420) * S, ox = W / 2 + x, oy = H / 2 + y; drops.push({ x: ox, y: oy, ox, oy, tx: ox + Math.cos(a) * v, ty: oy + Math.sin(a) * v, t: 0, d: .25 + Math.random() * .35, r: (5 + Math.random() * 15) * S, hit: false, splat: 0 }); } }
+
+// ---- Thumbs ----------------------------------------------------------------------------------------------------
+const thumbs = new Map(), active = () => screen === 'lobby' || screen === 'play';
+const cornerOf = e => teats.findIndex(q => (e.clientX >= W / 2) === (q.sx > 0) && (e.clientY >= H / 2) === (q.sy > 0));
+let heckled = 0;
+addEventListener('pointerdown', e => {
+  if (!active() || e.target.closest('button')) return; const i = cornerOf(e), q = teats[i];
+  if (out.includes(i) && performance.now() - heckled > 2500) { heckled = performance.now(); wake(); sfx.moo(1); say(`${names[i]}: ${pick(LINES.heckle)}`, 1100); } // kicked out, but not silenced
+  if (q.held !== null || bots.has(i) || !crew.includes(i)) return;
+  q.held = e.pointerId; q.px = e.clientX; q.py = e.clientY; thumbs.set(e.pointerId, i); if (screen === 'lobby') wake(); sfx.grab(i);
+});
+addEventListener('pointermove', e => { const q = teats[thumbs.get(e.pointerId)]; if (q) drag(q, e.clientX - q.px, e.clientY - q.py); });
+function drag(q, dx, dy) { // the teat follows the thumb, but only so far
+  const out = dx * q.ux + dy * q.uy, side = -dx * q.uy + dy * q.ux, o = Math.max(-14, Math.min(q.max, out)), s = Math.max(-34, Math.min(34, side));
+  q.pull = Math.max(0, o); q.x = q.rx + q.ux * o - q.uy * s; q.y = q.ry + q.uy * o + q.ux * s; q.vx = q.vy = 0;
+}
+const enough = q => q.pull >= 26 * S;
+addEventListener('pointerup', e => { const i = thumbs.get(e.pointerId); if (i === undefined) return; thumbs.delete(e.pointerId); wake(); letGo(i, e.timeStamp || performance.now()); });
+addEventListener('pointercancel', e => { // a palm or a fifth finger: the phone drops everyone, so nobody is blamed
+  const i = thumbs.get(e.pointerId); if (i === undefined) return; thumbs.delete(e.pointerId); teats[i].held = null; teats[i].pull = 0; round?.forgive(performance.now() - t0);
+});
+for (const n of ['touchstart', 'touchmove']) document.addEventListener(n, e => { if (active() && !e.target.closest?.('button')) e.preventDefault(); }, { passive: false });
+for (const n of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
+function dropAll() { thumbs.clear(); for (const q of teats) { q.held = null; q.pull = 0; } }
+function letGo(i, at) {
+  const q = teats[i], ok = enough(q); q.held = null; q.pull = 0; q.vx = -q.ux * 700; q.vy = -q.uy * 700; if (!active()) return;
+  if (!ok) return sfx.boing(); const r = screen === 'play' && round ? round.release(i, at - t0) : null; squirt(i, !r || r.grade === 'perfect' || r.grade === 'good'); graded(i, r);
+}
+let slips = 0, spoke = 0;
+const WORDS = { perfect: 'Perfect!', good: 'Good', early: 'Too soon', late: 'Too late', miss: 'Missed!', dry: 'Spilt!' }, TINT = { perfect: '#ffe14d', good: '#9df08a', early: '#ff8379', late: '#ff8379', miss: '#ff8379', dry: '#ff8379' };
+function graded(i, r) {
+  if (!r) return; const q = teats[i]; q.word = WORDS[r.grade]; q.wordT = 1; q.tint = TINT[r.grade]; q.glow = 1; q.fillTo = round.bowl(i);
+  if (r.grade !== 'perfect' && r.grade !== 'good') slips++;
+  if (r.together) { say(pick(LINES.all), 1100, true); sfx.together(); }
+}
+
+// ---- The cow speaks, to both ends of the phone -------------------------------------------------------------------
+let sayTimer;
+function say(s, ms = 1900, big = false) { for (const n of app.querySelectorAll('.say')) { n.textContent = s; n.classList.toggle('big', big); n.classList.add('on'); } clearTimeout(sayTimer); sayTimer = setTimeout(hush, ms); spoke = performance.now(); }
+function hush() { for (const n of app.querySelectorAll('.say')) n.classList.remove('on'); }
+
+// ---- Every frame -------------------------------------------------------------------------------------------------
+let before = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.033, (now - before) / 1000); before = now;
+  if (screen === 'photo') return cameraFrame(); if (!active() && screen !== 'over') return;
+  const t = now - t0;
+  if (screen === 'play') step(t, now);
+  for (const i of crew) {
+    const q = teats[i];
+    if (bots.has(i) && screen === 'play') bot(i, q, t);
+    else if (q.held === null) for (let k = 0; k < 2; k++) { const h = dt / 2; q.vx += (-(q.x - q.rx) * 900 - q.vx * 15) * h; q.vy += (-(q.y - q.ry) * 900 - q.vy * 15) * h; q.x += q.vx * h; q.y += q.vy * h; }
+    el['t' + i].setAttribute('d', teatPath(q.bx, q.by, q.x, q.y, q.rest, S));
+    const mx = q.x - q.bx, my = q.y - q.by, l = Math.hypot(mx, my) || 1, nx = -my / l, ny = mx / l, side = (nx + ny < 0 ? 9 : -9) * S * Math.min(1, q.rest / l); // a wet shine along the lit side
+    el['s' + i].setAttribute('d', `M${q.bx + mx * .52 + nx * side} ${q.by + my * .52 + ny * side} L${q.bx + mx * .86 + nx * side} ${q.by + my * .86 + ny * side}`);
+    q.swell = Math.min(1, q.swell + dt * 1.1); q.pv += ((q.swell * .075 - q.pull / q.max * .05 - q.puff) * 260 - q.pv * 9) * dt; q.puff += q.pv * dt; // each quarter fills up between pulls, and wobbles when it is squeezed
+    const lobe = `translate(${q.sx * 24 * S * q.puff} ${q.sy * 24 * S * q.puff}) scale(${1 + q.puff})`; el['q' + i].setAttribute('transform', lobe); el['o' + i].setAttribute('transform', lobe);
+    const bead = q.held === null ? Math.max(0, q.swell - .45) * 13 * S : 0; el['d' + i].setAttribute('r', bead); el['d' + i].setAttribute('cx', q.x + mx / l * (11 * S + bead * .5)); el['d' + i].setAttribute('cy', q.y + my / l * (11 * S + bead * .5)); // a bead of milk that cannot wait
+    q.glow = Math.max(0, q.glow - dt * 2.6); q.wordT = Math.max(0, q.wordT - dt * 1.3); q.fill += (q.fillTo - q.fill) * Math.min(1, dt * 5);
+    el['b' + i].setAttribute('fill', q.glow > .05 ? q.tint : q.color); el['b' + i].setAttribute('r', (17 + q.glow * 5) * S); el['m' + i].setAttribute('r', 38 * S * Math.sqrt(Math.max(0, q.fill)));
+    el['g' + i].textContent = q.wordT > 0 ? q.word : ''; el['g' + i].setAttribute('fill', q.tint);
+    const c = screen === 'play' && round && !round.result ? round.next(i) : null, left = c ? (c.t - t) / (chart.ms * 2) : 2, ring = el['r' + i]; // the ring closes on the beat
+    if (left < 1 && left > -.25) { ring.setAttribute('r', (17 + 28 * Math.max(0, left)) * S); ring.setAttribute('opacity', Math.min(1, (1 - left) * 4)); ring.setAttribute('stroke', c.all ? '#ffe14d' : '#fff'); ring.setAttribute('stroke-width', left < .06 ? 10 : 6); } else ring.setAttribute('opacity', 0);
+  }
+  const mood = screen === 'lobby' ? 0 : screen === 'over' ? 3 : rageBar < .3 ? 0 : rageBar < .55 ? 1 : rageBar < .8 ? 2 : 3;
+  if (mood !== shownMood) { el.face.innerHTML = cowHead(cow, mood); if (shownMood >= 0 && mood > shownMood && screen === 'play') sfx.moo(mood); shownMood = mood; }
+  look += (lookTo - look) * Math.min(1, dt * 5); const shake = mood === 3 ? Math.sin(now / 22) * 2.5 : 0;
+  el.face.setAttribute('transform', `translate(${shake} 0) rotate(${look}) scale(${.5 * S * (1 + .03 * Math.max(0, Math.cos(t / (chart?.ms ?? 600) * Math.PI * 2)))})`);
+  rageBar += (rageTo - rageBar) * Math.min(1, dt * 3); el.rage.setAttribute('stroke-dasharray', `${100 * rageBar} 100`);
+  const drift = cow.quirk === 'drift' && screen === 'play' ? 1 : 0, dx = Math.sin(t / 1300) * 11 * S * drift, dy = Math.sin(t / 1900) * 18 * S * drift; for (const n of [el.rig, el.rig2, el.rings]) n.setAttribute('transform', `translate(${dx} ${dy}) rotate(${Math.sin(t / 1700) * 4 * drift})`);
+  const w = (now - swishAt) / 2400; el.tail.style.display = w < 1 ? '' : 'none'; if (w < 1) el.tail.setAttribute('transform', `translate(${W * .62} ${-H * .06}) scale(${S * .85}) rotate(${40 + 100 * Math.sin(Math.min(1, w * 1.15) * Math.PI) * (1 + .1 * Math.sin(now / 90))})`);
+  el.night.setAttribute('opacity', t > darkFrom && t < darkTo ? Math.min(.93, (t - darkFrom) / 250, (darkTo - t) / 250) : 0);
+  if (kicked >= 0) boot((now - kickAt) / 1000); splash(dt);
+}
+/** Her leg shoots out from the middle and sends the loser's bowl off the phone. */
+function boot(k) {
+  const q = teats[kicked], far = Math.hypot(q.wx, q.wy), nx = q.wx / far, ny = q.wy / far, reach = k < 0 ? 0 : k < .14 ? k / .14 : k < .55 ? 1 : Math.max(0, 1 - (k - .55) / .4);
+  el.hoof.style.display = reach > 0 ? '' : 'none'; const d = far * reach - 40 * S; el.hoof.setAttribute('transform', `translate(${nx * d} ${ny * d}) rotate(${Math.atan2(-nx, ny) * 180 / Math.PI}) scale(${.72 * S})`);
+  const f = Math.max(0, k - .12); el['w' + kicked]?.setAttribute('transform', `translate(${q.wx + nx * f * 1500} ${q.wy + ny * f * 1500}) rotate(${f * 1100})`);
+}
+function splash(dt) {
+  cx2.clearRect(0, 0, W, H); if (!drops.length) return;
+  for (const o of [6, 0]) for (const d of drops) { if (d.t < 0) continue; cx2.globalAlpha = d.splat ? Math.max(0, Math.min(1, 3 - d.splat)) : 1; cx2.fillStyle = o ? 'rgba(42,26,34,.75)' : '#fff'; cx2.beginPath(); cx2.arc(d.x, d.y, d.r * (d.splat ? 1.25 : 1) + o / 3, 0, 7); cx2.fill(); }
+  cx2.globalAlpha = 1;
+  for (const d of drops) if (d.splat) d.splat += dt * 1.6; else { d.t += dt; const u = Math.max(0, Math.min(1, d.t / d.d)); d.x = d.ox + (d.tx - d.ox) * u; d.y = d.oy + (d.ty - d.oy) * u; if (u >= 1) d.splat = d.hit ? 2.75 : .01; }
+  let n = 0; for (const d of drops) if (d.splat < 3) drops[n++] = d; drops.length = n; if (n > 420) drops.splice(0, n - 420);
+}
+function bot(i, q, t) { // only for testing (?test): steady, not perfect
+  const c = round && !round.result ? round.next(i) : null; if (!c) { q.x += (q.rx - q.x) * .2; q.y += (q.ry - q.y) * .2; return; }
+  if (q.cue !== c) { q.cue = c; q.botAt = c.t + (Math.random() + Math.random() - 1) * (120 + i * 70); }
+  const left = q.botAt - t; if (left <= 0) { drag(q, q.ux * q.max * .8, q.uy * q.max * .8); q.cue = null; letGo(i, t0 + q.botAt); } else if (left < 420) { const o = q.max * .8 * (1 - left / 420); drag(q, q.ux * o, q.uy * o); }
+}
+/** One frame of a round: the band, missed pulls, tricks, and the end. */
+function step(t, now) {
+  const n = Math.floor((t + 140) / chart.ms); // book each beat a little early so the band never stumbles
+  while (beatN < n) { beatN++; if (beatN * chart.ms < chart.end - 500) band(cow, beatN, beatN * chart.ms - t, chart.ms, chart.cues.filter(c => c.beat === beatN)); onBeat(beatN, now, t); }
+  for (const m of round.tick(t)) graded(m.p, m);
+  if (round.result) finish();
+}
+function badges() { const r = round.ranking(); for (const p of crew) el['k' + p].textContent = p === r[0] ? '👑' : p === r.at(-1) ? '🥾' : ''; } // who leads, and who is about to get the boot
+function onBeat(n, now, t) {
+  if (n < 4) { say(n < 3 ? String(3 - n) : 'MILK!', chart.ms * .8, true); return; }
+  rageTo = Math.min(1, round.anger / 100); if (n % 4) return; const bar = n / 4, quiet = now - spoke > 2600;
+  if (bar > 2) badges(); if (bar % 2 === 0) lookTo = teats[bar > 2 && Math.random() < .6 ? round.ranking().at(-1) : pick(crew)].rot;
+  if ((cow.quirk === 'swish' && bar % 4 === 2) || (rageTo > .6 && bar % 5 === 0)) { swishAt = now; sfx.swish(); if (quiet) return say(pick(LINES.swish)); }
+  if (cow.quirk === 'dark' && bar % 4 === 0) { darkFrom = t + 140; darkTo = darkFrom + chart.ms * 6; return say(pick(LINES.dark), 1300); }
+  if (quiet) { if (rageTo > .8) say(pick(LINES.fury), 1500, true); else if (slips) say(pick(rageTo > .45 ? LINES.cross : LINES.slip)); else if (bar % 2) say(pick(LINES.good)); }
+  slips = 0;
+}
+
+// ---- Screens -----------------------------------------------------------------------------------------------------
+function show(html, wire = {}) { sheet.innerHTML = html; sheet.classList.add('on'); sheet.scrollTop = 0; for (const [id, f] of Object.entries(wire)) sheet.querySelector('#' + id)?.addEventListener('click', e => { wake(); sfx.tick(1); f(e); }); }
+function go(name) { clearTimers(); hush(); dropAll(); screen = name; $('photo').hidden = name !== 'photo'; sheet.classList.toggle('on', !['lobby', 'play', 'over', 'photo'].includes(name)); $('quit').hidden = !active(); }
+function title() {
+  go('title'); cow = COWS[0]; build();
+  show(`<h1>Udder<br>Chaos</h1>${headSvg(cow, 0)}<p>Fill your bowl. The emptiest one gets kicked out, until one farmer is left.</p>
+    <h2>How many farmers?</h2><div class="row">${[2, 3, 4].map(n => `<button class="go hot num" id="n${n}">${n}</button>`).join('')}</div><button class="soft" id="mute">${isMuted() ? 'Sound is off' : 'Sound is on'}</button>`,
+  { n2: () => setup(2), n3: () => setup(3), n4: () => setup(4), mute: () => { setMuted(!isMuted()); $('mute').textContent = isMuted() ? 'Sound is off' : 'Sound is on'; } });
+}
+function setup(n) { names = ['', '', '', '']; wins = [0, 0, 0, 0]; games = 0; track('setup', { players: n }); choose(seats(n), 0); }
+/** Each farmer picks a name in turn. Names already taken are not offered. */
+function choose(who, k) {
+  go('names'); const p = who[k], c = CORNERS[p]; let offer;
+  const deal = () => { const old = offer ?? []; offer = NAMES.filter(n => !names.includes(n) && !old.includes(n)).sort(() => Math.random() - .5).slice(0, 6);
+    show(`<p class="where" style="background:${c.color}">Farmer ${k + 1} of ${who.length} · ${c.corner} corner</p><h2>Pick your name</h2><div class="grid">${offer.map((n, i) => `<button class="who" id="c${i}" style="--c:${c.color}"><b>${n}</b></button>`).join('')}</div>
+      <button class="go" id="more">None of these. Moo-re!</button><button class="soft" id="back">${k ? 'Back one farmer' : 'Back to the barn'}</button>`,
+    { ...Object.fromEntries(offer.map((n, i) => ['c' + i, () => { names[p] = n; k + 1 < who.length ? choose(who, k + 1) : newGame(); }])), more: deal, back: () => { if (!k) return title(); names[who[k - 1]] = ''; choose(who, k - 1); } }); };
+  deal();
+}
+function newGame() { crew = seats(names.filter(Boolean).length); out = []; cows = herd(crew.length); games++; track('game_start', { players: crew.length, game_number: games }); lobby(); }
+let heldSince = 0;
+function lobby(note = '') {
+  cow = cows[out.length]; round = null; chart = null; kicked = -1; rageTo = rageBar = 0; for (const q of teats) q.fill = q.fillTo = q.wordT = q.glow = 0; build(); go('lobby'); darkTo = swishAt = -1e9; heldSince = 0; lookTo = 0;
+  const tips = [note || (crew.length === 2 ? pick(LINES.last) : `I’m ${cow.name}. ${cow.line}`), 'Phone flat. Thumbs on your teats!', 'Pull to your bowl. Let go when your ring closes.', ...LINES.lobby]; let i = 0; const talk = () => { say(tips[i++ % tips.length], 3400); later(3700, talk); }; talk();
+  const check = () => { if (crew.every(p => teats[p].held !== null || bots.has(p))) { heldSince ||= performance.now(); if (performance.now() - heldSince > 900) return start(); } else heldSince = 0; later(100, check); }; check();
+}
+function start() {
+  clearTimers(); screen = 'play'; chart = makeChart(cow.bpm, crew); round = new Round(chart, cow.fuss); t0 = performance.now() + 500; beatN = -1; slips = 0;
+  track('round_start', { cow: cow.id, players: crew.length, round: out.length + 1, game_number: games });
+}
+function finish() {
+  const now = performance.now(), secs = Math.round((now - t0) / 1000), rank = round.ranking(), loser = rank.at(-1), acc = crew.map(p => accuracy(round.stats[p])); go('over'); rageTo = 1; for (const p of crew) { teats[p].fillTo = round.bowl(p); el['k' + p].textContent = ''; }
+  track('round_end', { cow: cow.id, outcome: round.result, seconds: secs, accuracy: Math.round(100 * acc.reduce((a, b) => a + b, 0) / acc.length), best_bowl: Math.round(100 * round.bowl(rank[0])), worst_bowl: Math.round(100 * round.bowl(loser)), players: crew.length, round: out.length + 1, game_number: games });
+  say(round.result === 'kick' ? 'RIGHT. THAT’S IT!' : 'And the emptiest bowl is…', 1700, true); sfx.drum(); lookTo = teats[loser].rot;
+  later(1900, () => { kicked = loser; kickAt = performance.now(); say(`${names[loser]}!`, 1900, true); later(110, () => { sfx.kick(); flood(teats[loser].wx, teats[loser].wy); app.classList.add('shake'); navigator.vibrate?.([60, 40, 160]); }); later(800, () => app.classList.remove('shake')); });
+  later(4300, () => { const bowls = Object.fromEntries(rank.map(p => [p, round.bowl(p)])); out.push(loser); crew = crew.filter(p => p !== loser); crew.length === 1 ? champion() : knockedOut(loser, rank, bowls); });
+}
+const card = (p, extra, cls = '') => `<div class="who ${cls}" style="--c:${CORNERS[p].color}"><b>${names[p]}</b>${extra}</div>`;
+function knockedOut(loser, rank, bowls) {
+  go('results'); show(`${headSvg(cow, 3, 'small')}<h2>${names[loser]} ${pick(OUT)}</h2><div class="grid">${rank.map(p => card(p, `<i>${p === loser ? '🥾 Kicked out' : `Bowl ${Math.round(bowls[p] * 100)}% full`}</i>`, p === loser ? 'gone' : '')).join('')}</div>
+    <p>${crew.length} farmers left. Next up: ${cows[out.length].name}.</p><button class="go hot" id="on">Moo-ve on</button><p class="tiny">Kicked out? Tap your corner to heckle.</p>`, { on: () => lobby() });
+}
+function champion() {
+  const w = crew[0], order = [w, ...[...out].reverse()]; wins[w]++; go('results'); sfx.win(); track('game_end', { players: order.length, game_number: games });
+  last = { tags: order.map((p, i) => ({ p, name: names[p], title: i === order.length - 1 ? PLACES[3] : PLACES[i] })), captions: [...CAPTIONS].sort(() => Math.random() - .5).slice(0, 2) }; const quip = pick(WIN);
+  back = () => { go('results'); show(`${headSvg(cow, 0, 'small')}<p>The Big Cheese is</p><h2>${names[w]}! 🧀</h2><p>${quip}</p><div class="grid">${order.map((p, i) => card(p, `${last.tags[i].title}<i>${wins[p]} ${wins[p] === 1 ? 'win' : 'wins'}${i ? '' : ' 👑'}</i>`)).join('')}</div>
+    <button class="go hot" id="cheese">Say cheese 📸<small>Group photo, phone stays flat</small></button><button class="go" id="again">Same farmers, new cows</button><button class="soft" id="home">Change farmers</button>`, { cheese: photo, again: () => { track('again', { players: order.length, game_number: games }); newGame(); }, home: title }); }; back();
+}
+
+// ---- Say cheese ----------------------------------------------------------------------------------------------------
+const video = $('cam'), shot = $('shot'), g = shot.getContext('2d'), raw = document.createElement('canvas'); raw.width = cam.W; raw.height = cam.H;
+let back = title, info = null, frameN = 0, state = '', why = '';
+async function photo() {
+  go('photo'); state = 'wait'; info = null; g.fillStyle = '#17131a'; g.fillRect(0, 0, cam.W, cam.H); $('note').textContent = 'Say yes to the camera. Photos stay on this phone.'; tools();
+  const [i, w] = await Promise.all([cam.prepare({ cow, tags: last.tags, captions: last.captions }), cam.openCamera(video)]);
+  if (screen !== 'photo') return cam.closeCamera(video); if (w === 'closed') return; info = i; why = w; track('photo_open', { result: w || 'ok' });
+  if (w) { snap(); $('note').textContent = w === 'denied' ? 'The camera is blocked, so the cow sat for you. Allow it in your browser settings, then try again.' : 'No camera here, so the cow sat for you. Opening the game in Safari or Chrome may help.'; }
+  else { state = 'live'; $('note').textContent = 'Phone flat. Everyone lean in and look at the lens.'; tools(); }
+}
+function paint() { g.drawImage(raw, 0, 0); cam.drawFrame(g, frameN, info); }
+function cameraFrame() { if (state !== 'live' && state !== 'count') return; cam.drawScene(g, video, video.videoWidth, video.videoHeight, true, info); cam.drawFrame(g, frameN, info); }
+function snap() { cam.drawScene(raw.getContext('2d'), why ? null : video, video.videoWidth, video.videoHeight, true, info); state = 'done'; paint(); tools(); }
+function countdown() {
+  state = 'count'; tools(); const c = $('count'); let n = 3;
+  const tick = () => { if (n) { c.className = ''; c.textContent = n--; sfx.tick(0); later(900, tick); } else { c.className = 'word'; c.textContent = 'Say cheese!'; sfx.moo(0); later(650, () => { c.textContent = ''; $('flash').className = 'on'; later(420, () => { sfx.shutter(); snap(); $('flash').className = ''; $('note').textContent = 'Un-brie-lievable. No way up is the wrong way up.'; track('photo_taken', { frame: cam.FRAMES[frameN], players: names.filter(Boolean).length }); }); }); } }; tick(); // the white screen lights up faces
+}
+function tools() {
+  const b = state === 'done' ? [['frame', 'Frame'], why ? ['retry', 'Try camera'] : ['retry', 'Retake'], ['keep', 'Save or share', 1], ['done', 'Done']] : [['frame', 'Frame'], ['snap', 'Say cheese!', 1], ['done', 'Back']];
+  $('tools').innerHTML = b.map(([id, s, hot]) => `<button id="p-${id}" class="${hot ? 'hot' : ''}" ${state === 'count' || (state === 'wait' && id !== 'done') ? 'disabled' : ''}>${s}</button>`).join('');
+  const on = (id, f) => $('p-' + id)?.addEventListener('click', () => { wake(); f(); });
+  on('frame', () => { frameN = (frameN + 1) % cam.FRAMES.length; if (state === 'done') paint(); }); on('snap', countdown);
+  on('retry', () => { if (why) return photo(); state = 'live'; $('note').textContent = 'Again! This time with feeling.'; tools(); });
+  on('keep', async () => { const r = await cam.keep(shot); track('photo_keep', { result: r, frame: cam.FRAMES[frameN] }); if (r === 'downloaded') $('note').textContent = 'Saved to your downloads.'; if (r === 'failed') $('note').textContent = 'That didn’t save. Take a screenshot instead.'; });
+  on('done', leavePhoto);
+}
+function leavePhoto() { cam.closeCamera(video); $('count').textContent = ''; $('flash').className = ''; back(); }
+
+// ---- Start ---------------------------------------------------------------------------------------------------------
+$('quit').addEventListener('click', () => { track('quit', { screen, cow: cow.id, players: crew.length }); title(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return; suspend();
+  if (screen === 'play') lobby('You wandered off. Thumbs back on!'); else if (screen === 'photo' && state !== 'done') leavePhoto(); // never leave the camera running behind other apps
+});
+addEventListener('resize', layout); layout(); title(); requestAnimationFrame(frame);
+if (test) window.uc = { bots: () => [0, 1, 2, 3].forEach(i => bots.add(i)), quick: n => { names = ['', '', '', '']; const l = [...NAMES].sort((a, b) => b.length - a.length); seats(n).forEach((p, i) => { names[p] = l[i]; }); newGame(); }, cow: n => { cows = cows.map(() => COWS[n]); lobby(); }, end: r => { round.result = r; }, get state() { return { screen, crew, out, names, wins, cow: cow.id, bowls: round && crew.map(p => +round.bowl(p).toFixed(2)), stats: round?.stats, photo: state }; }, get round() { return round; }, get chart() { return chart; }, get t0() { return t0; }, teats };
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || test)) navigator.serviceWorker.register('sw.js').catch(() => {});
