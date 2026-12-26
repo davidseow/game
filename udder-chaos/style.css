@@ -50,4 +50,5 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 #tools .hot { flex: 1.5; background: #ffe14d; color: #2a1a22; font-size: 19px; }
 #tools button[disabled] { opacity: .4; }
 @media (max-height: 640px) { .head { width: 130px; height: 130px; } .head.small { width: 80px; height: 80px; } #sheet { gap: 9px; justify-content: flex-start; } }
+@media (max-width: 350px) { .who { font-size: 15px; padding: 8px 4px; } .who b { font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { #app.shake { animation: none; } }
