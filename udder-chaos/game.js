@@ -1,7 +1,7 @@
 // Screens, thumbs and drawing. The rules are in core.js.
 import { CORNERS, Round, makeChart, seats, herd, accuracy, verdict, pick, COWS } from './core.js';
 import { cowHead, GLASS, milkPath, belly, udder, teatPath, hoof, tail } from './cow.js';
-import { NAMES, LINES, BLIND, OUT, WIN, PLACES, CAPTIONS, REVIEWS } from './lines.js';
+import { NAMES, LINES, BLIND, EXITS, WIN, PLACES, CAPTIONS, REVIEWS } from './lines.js';
 import { sfx, beat as band, wake, suspend, inRound, isMuted, setMuted } from './sound.js';
 import { track } from './analytics.js';
 import * as cam from './photo.js';
@@ -241,12 +241,12 @@ function finish() {
   }
   if (tie) later(1900, () => say(round.bowl(loser) ? `Dead heat! ${names[rank.at(-2)]} got there first.` : pick(BLIND), level ? 2500 : 1800, true));
   later(kick - 1500, () => sfx.drum());
-  later(kick, () => { kicked = loser; lookTo = teats[loser].sx * -14; kickAt = performance.now(); say(`${names[loser]}, OUT!`, 1900, true); later(110, () => { sfx.kick(); moo(3, 0); flood(teats[loser].wx, teats[loser].wy); app.classList.add('shake'); navigator.vibrate?.([60, 40, 160]); }); later(800, () => app.classList.remove('shake')); });
-  later(kick + 2400, () => { const bowls = Object.fromEntries(rank.map(p => [p, round.bowl(p)])); out.push(loser); crew = crew.filter(p => p !== loser); crew.length === 1 ? champion() : knockedOut(loser, rank, bowls); });
+  later(kick, () => { kicked = loser; lookTo = teats[loser].sx * -14; kickAt = performance.now(); say(`${names[loser]}, OUT!`, 1200, true); later(1100, () => say(EXITS[names[loser]], 2200, true)); later(110, () => { sfx.kick(); moo(3, 0); flood(teats[loser].wx, teats[loser].wy); app.classList.add('shake'); navigator.vibrate?.([60, 40, 160]); }); later(800, () => app.classList.remove('shake')); });
+  later(kick + 3200, () => { const bowls = Object.fromEntries(rank.map(p => [p, round.bowl(p)])); out.push(loser); crew = crew.filter(p => p !== loser); crew.length === 1 ? champion() : knockedOut(loser, rank, bowls); });
 }
 const card = (p, extra, cls = '') => `<div class="who ${cls}" style="--c:${CORNERS[p].color}"><b>${names[p]}</b>${extra}</div>`;
 function knockedOut(loser, rank, bowls) {
-  go('results'); show(`${headSvg(cow, 3, 'small')}<h2>${names[loser]} ${pick(OUT)}</h2><div class="grid">${rank.map(p => card(p, `<i>${p === loser ? '🥾 Kicked out' : `Bowl ${Math.round(bowls[p] * 100)}% full`}</i>`, p === loser ? 'gone' : '')).join('')}</div>
+  go('results'); show(`${headSvg(cow, 3, 'small')}<h2>${EXITS[names[loser]]}</h2><div class="grid">${rank.map(p => card(p, `<i>${p === loser ? '🥾 Kicked out' : `Bowl ${Math.round(bowls[p] * 100)}% full`}</i>`, p === loser ? 'gone' : '')).join('')}</div>
     <p>${crew.length} farmers left. Next up: ${cows[out.length].name}.</p><button class="go hot" id="on">Moo-ve on</button><p class="tiny">Kicked out? Tap your corner to heckle.</p>`, { on: () => lobby() });
 }
 /** What the cow thinks of each farmer. No joke is told twice in one game. */

@@ -1,5 +1,36 @@
 // Everything the cow says, and the names farmers can pick.
-export const NAMES = ['Sir Loin', 'Patty Melt', 'Moo-dini', 'Skim Reaper', 'Butter Cup', 'Moo-chacho', 'Dairy Godmother', 'T. Bone', 'Curd Nerd', 'Holy Cow', 'Moo-na Lisa', 'Chuck Roast', 'Cud-dles', 'Whey Jay', 'Steer Crazy', 'Al Dairy', 'Cow-ard', 'Milk Dud', 'Brisket Jones', 'Heifer Clue', 'Moo Lagoon', 'Lacto Fierce', 'Bull Boy', 'Cream Puff', 'Angus Beef', 'Cattle Lina', 'Ghee Whiz', 'Udder Fool'];
+/** What the cow says when each farmer is kicked out. */
+export const EXITS = {
+  'Sir Loin': 'Arise, Sir Loin. Now get out.',
+  'Patty Melt': 'Patty Melt has had a meltdown.',
+  'Moo-dini': 'Moo-dini has vanished.',
+  'Skim Reaper': 'Skim Reaper has reaped what they skimmed.',
+  'Butter Cup': 'Butter luck next time, Butter Cup.',
+  'Moo-chacho': 'Adiós, Moo-chacho.',
+  'Dairy Godmother': 'It’s midnight, Dairy Godmother. Out.',
+  'T. Bone': 'T. Bone has been tenderised.',
+  'Curd Nerd': 'Curd Nerd failed the practical.',
+  'Holy Cow': 'Holy Cow has gone to a better field.',
+  'Moo-na Lisa': 'Wipe that smile off, Moo-na Lisa.',
+  'Chuck Roast': 'Chuck Roast has been chucked.',
+  'Cud-dles': 'It’s not you, Cud-dles. It’s your hands.',
+  'Whey Jay': 'No whey, Whey Jay.',
+  'Steer Crazy': 'Steer Crazy has been steered out.',
+  'Al Dairy': 'Al Dairy? All done.',
+  'Cow-ard': 'Run, Cow-ard, run.',
+  'Milk Dud': 'Milk Dud. The clue was in the name.',
+  'Brisket Jones': 'Dear diary: Brisket Jones got the boot.',
+  'Heifer Clue': 'Heifer Clue never had one.',
+  'Moo Lagoon': 'Moo Lagoon has been drained.',
+  'Lacto Fierce': 'Sashay away, Lacto Fierce.',
+  'Bull Boy': 'Bull Boy was mostly bull.',
+  'Cream Puff': 'Cream Puff has been whipped.',
+  'Angus Beef': 'Stick a fork in Angus Beef. Done.',
+  'Cattle Lina': 'Cattle Lina is off the cattle-log.',
+  'Ghee Whiz': 'Ghee Whiz, that was quick.',
+  'Udder Fool': 'Udder Fool. No further questions.',
+};
+export const NAMES = Object.keys(EXITS); // so a new name always comes with a send-off
 export const LINES = {
   lobby: ['Warm your hands first.', 'I charge by the thumb.', 'Get a grip. A gentle one.', 'I’ve herd all about you lot.'],
   good: ['Ooh. You’ve done this before.', 'Now that’s dairy good.', 'You’re really milking it.', 'Smooth. Like butter.', 'I’m udderly impressed.', 'I’m on a roll. A cheese roll.'],
@@ -13,8 +44,6 @@ export const LINES = {
 };
 /** Said when nobody at the bottom got any milk, so she picks one by luck. */
 export const BLIND = ['Dead heat at 0%! Eeny, meeny, miney, MOO…', 'Dead heat at 0%! I’ll shut my eyes and kick.', 'Dead heat at 0%! You’re all useless. Lucky dip!'];
-/** Said about whoever is kicked out. */
-export const OUT = ['is put out to pasture.', 'has been moo-ved on.', 'is past their sell-by date.', 'got the boot. Technically, the hoof.', 'is no longer in the herd.', 'has turned sour.'];
 export const WIN = ['Outstanding in their field.', 'The crème de la crème.', 'Legen-dairy.', 'Simply un-brie-lievable.'];
 /** Titles for the photo, best first. */
 export const PLACES = ['The Big Cheese', 'Second Grater', 'Curd Be Better', 'Out to Pasture'];
