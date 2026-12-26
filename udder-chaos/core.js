@@ -10,7 +10,7 @@ export const seats = n => n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3];
 export const COWS = [
   { id: 'daisy', name: 'Daisy', line: 'Fresh as me. Be gentle.', bpm: 92, voice: 1.08, quirk: '', ground: '#4f9a54', hide: '#fff6e6', patch: '#8a5632', udder: '#ff9fb0', lips: '#e8416f', lid: '#ffc2d1', iris: '#5b3a1e' },
   { id: 'mooriel', name: 'Moo-riel', line: 'I’ve just had my hair done. Mind the tail.', bpm: 98, voice: 1, quirk: 'swish', ground: '#1f8f9c', hide: '#ffffff', patch: '#3a3540', udder: '#ff94ad', lips: '#d6246e', lid: '#8fd8e8', iris: '#1f7f8c' },
-  { id: 'rouge', name: 'Moo-lin Rouge', line: 'I like the lights down low, darling.', bpm: 104, voice: 0.92, quirk: 'dark', ground: '#8c1f4a', hide: '#fff0e8', patch: '#5a2a3a', udder: '#ff9db4', lips: '#cf1030', lid: '#c79bf0', iris: '#2f7a4a' },
+  { id: 'rouge', name: 'Moo-lin Rouge', line: 'Be gentle, darling. I bruise like a brie.', bpm: 104, voice: 0.92, quirk: '', ground: '#8c1f4a', hide: '#fff0e8', patch: '#5a2a3a', udder: '#ff9db4', lips: '#cf1030', lid: '#c79bf0', iris: '#2f7a4a' },
   { id: 'ballerina', name: 'The Cow-llerina', line: 'I never stand still. On pointe, please.', bpm: 108, voice: 1.16, quirk: 'drift', ground: '#6a5bb8', hide: '#fffafc', patch: '#c9a3b8', udder: '#ffa8bd', lips: '#ef5a8c', lid: '#ffd0ea', iris: '#5a6fd0' },
   { id: 'disco', name: 'Saturday Night Heifer', line: 'Stayin’ a-hive? No, that’s bees. Dance!', bpm: 118, voice: 1.04, quirk: '', ground: '#d2571e', hide: '#fff1dc', patch: '#2c1f2e', udder: '#ff8fa6', lips: '#e0218a', lid: '#ffd84a', iris: '#6a3fb0' },
 ];
@@ -46,8 +46,8 @@ export function makeChart(bpm, crew, r = Math.random) {
 
 export class Round {
   constructor(chart) {
-    this.cues = chart.cues; this.crew = chart.crew; this.end = chart.end; this.anger = 0; this.result = null; this.winner = -1;
-    this.stats = CORNERS.map(() => ({ milk: 0, at: 0, pulls: 0, perfect: 0, good: 0, early: 0, late: 0, miss: 0, free: 0 })); // at: when the last milk went in, to split a tie
+    this.cues = chart.cues; this.crew = chart.crew; this.end = chart.end; this.anger = 0; this.result = null; this.winner = -1; this.luck = CORNERS.map(() => Math.random()); // luck splits a tie between farmers who never got any milk
+    this.stats = CORNERS.map(() => ({ milk: 0, at: 0, pulls: 0, perfect: 0, good: 0, early: 0, late: 0, miss: 0, free: 0, short: 0 })); // at: when the last milk went in, to split a tie
   }
   /** The next ring a player could hit. */
   next(p) { return this.cues.find(c => c.p === p && !c.done); }
@@ -68,11 +68,25 @@ export class Round {
     for (const c of this.cues) { if (c.t + REACH >= t) break; if (!c.done) { c.done = 'miss'; this.stats[c.p].miss++; this.#mood(1); } }
     if (!this.result && t > this.end) { this.result = 'time'; this.winner = this.ranking()[0]; }
   }
-  /** Best bowl first. The last one is kicked out. Equal bowls are split by who got there first. */
-  ranking() { return [...this.crew].sort((a, b) => this.stats[b].milk - this.stats[a].milk || (this.stats[a].at || 1e9) - (this.stats[b].at || 1e9)); }
+  /** Best bowl first. The last one is kicked out. Equal bowls are split by who got there first, and empty ones by luck. */
+  ranking() { return [...this.crew].sort((a, b) => this.stats[b].milk - this.stats[a].milk || (this.stats[a].at || 1e9) - (this.stats[b].at || 1e9) || this.luck[a] - this.luck[b]); }
+  /** Did the two lowest bowls finish level? */
+  tied() { const [a, b] = this.ranking().slice(-2); return this.stats[a].milk === this.stats[b].milk; }
   #mood(d) { this.anger = Math.max(0, Math.min(100, this.anger + d * 4 / this.crew.length)); } // only for her face and her tail
 }
 /** The cows for one game, slowest first: one for each farmer who has to go. */
 export function herd(n, r = Math.random) { const mid = COWS[1 + Math.floor(r() * 3)]; return n === 4 ? [COWS[0], mid, COWS[4]] : n === 3 ? [mid, COWS[4]] : [r() < .5 ? COWS[0] : mid]; }
 /** The share of pulls that were on the ring. */
 export const accuracy = s => s.pulls ? (s.perfect + s.good) / s.pulls : 0;
+/** What kind of farmer this was, from their pulls over a whole game. It judges the hands, not the result: a masher can win and still get two stars. */
+export function verdict(s) {
+  const ok = s.perfect + s.good, rings = ok + s.early + s.late + s.miss;
+  if (s.short > s.pulls) return 'tickle'; // never pulled far enough
+  if (!s.pulls) return 'absent';
+  if (s.free / s.pulls >= .22) return 'masher'; // pulls with no ring anywhere near
+  if (s.miss / rings >= .5) return 'lazy';
+  if (ok / s.pulls >= .8) return s.perfect >= ok * .7 ? 'star' : 'smooth';
+  if (s.late / s.pulls >= .3 && s.late >= s.early * 2) return 'late';
+  if (s.early / s.pulls >= .3 && s.early >= s.late * 2) return 'early';
+  return 'clumsy';
+}
