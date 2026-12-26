@@ -8,11 +8,11 @@ export const CORNERS = [
 /** Which corners play: two people sit opposite each other. */
 export const seats = n => n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3];
 export const COWS = [
-  { id: 'daisy', name: 'Daisy', line: 'Fresh as me. Be gentle.', bpm: 92, quirk: '', ground: '#4f9a54', hide: '#fff6e6', patch: '#8a5632', udder: '#ff9fb0', lips: '#e8416f', lid: '#ffc2d1', iris: '#5b3a1e' },
-  { id: 'mooriel', name: 'Moo-riel', line: 'I’ve just had my hair done. Mind the tail.', bpm: 98, quirk: 'swish', ground: '#1f8f9c', hide: '#ffffff', patch: '#3a3540', udder: '#ff94ad', lips: '#d6246e', lid: '#8fd8e8', iris: '#1f7f8c' },
-  { id: 'rouge', name: 'Moo-lin Rouge', line: 'I like the lights down low, darling.', bpm: 104, quirk: 'dark', ground: '#8c1f4a', hide: '#fff0e8', patch: '#5a2a3a', udder: '#ff9db4', lips: '#cf1030', lid: '#c79bf0', iris: '#2f7a4a' },
-  { id: 'ballerina', name: 'The Cow-llerina', line: 'I never stand still. On pointe, please.', bpm: 108, quirk: 'drift', ground: '#6a5bb8', hide: '#fffafc', patch: '#c9a3b8', udder: '#ffa8bd', lips: '#ef5a8c', lid: '#ffd0ea', iris: '#5a6fd0' },
-  { id: 'disco', name: 'Saturday Night Heifer', line: 'Stayin’ a-hive? No, that’s bees. Dance!', bpm: 118, quirk: '', ground: '#d2571e', hide: '#fff1dc', patch: '#2c1f2e', udder: '#ff8fa6', lips: '#e0218a', lid: '#ffd84a', iris: '#6a3fb0' },
+  { id: 'daisy', name: 'Daisy', line: 'Fresh as me. Be gentle.', bpm: 92, voice: 1.08, quirk: '', ground: '#4f9a54', hide: '#fff6e6', patch: '#8a5632', udder: '#ff9fb0', lips: '#e8416f', lid: '#ffc2d1', iris: '#5b3a1e' },
+  { id: 'mooriel', name: 'Moo-riel', line: 'I’ve just had my hair done. Mind the tail.', bpm: 98, voice: 1, quirk: 'swish', ground: '#1f8f9c', hide: '#ffffff', patch: '#3a3540', udder: '#ff94ad', lips: '#d6246e', lid: '#8fd8e8', iris: '#1f7f8c' },
+  { id: 'rouge', name: 'Moo-lin Rouge', line: 'I like the lights down low, darling.', bpm: 104, voice: 0.92, quirk: 'dark', ground: '#8c1f4a', hide: '#fff0e8', patch: '#5a2a3a', udder: '#ff9db4', lips: '#cf1030', lid: '#c79bf0', iris: '#2f7a4a' },
+  { id: 'ballerina', name: 'The Cow-llerina', line: 'I never stand still. On pointe, please.', bpm: 108, voice: 1.16, quirk: 'drift', ground: '#6a5bb8', hide: '#fffafc', patch: '#c9a3b8', udder: '#ffa8bd', lips: '#ef5a8c', lid: '#ffd0ea', iris: '#5a6fd0' },
+  { id: 'disco', name: 'Saturday Night Heifer', line: 'Stayin’ a-hive? No, that’s bees. Dance!', bpm: 118, voice: 1.04, quirk: '', ground: '#d2571e', hide: '#fff1dc', patch: '#2c1f2e', udder: '#ff8fa6', lips: '#e0218a', lid: '#ffd84a', iris: '#6a3fb0' },
 ];
 export const PERFECT = 85, GOOD = 150, REACH = 380; // milliseconds either side of the beat
 const COUNT_IN = 4, SECONDS = 75;

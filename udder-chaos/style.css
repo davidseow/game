@@ -13,6 +13,12 @@ body { position: fixed; inset: 0; color: #2a1a22; font: 700 18px/1.3 ui-rounded,
 .say.big { font-size: 22px; font-weight: 900; background: #ffe14d; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
 #quit { position: absolute; left: 4px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: #fff; border: 3px solid #2a1a22; font-size: 17px; }
+#begin { position: absolute; left: 50%; top: 50%; width: 176px; height: 104px; margin: -52px 0 0 -88px; border-radius: 30px; background: #ffe14d; border: 4px solid #2a1a22; box-shadow: 0 0 0 6px rgba(255, 255, 255, .6); font-size: 23px; animation: beckon 1.1s infinite; }
+#begin b { display: block; font-weight: 900; line-height: 1.5; }
+#begin .up { rotate: 180deg; opacity: .75; }
+#begin b:first-child { order: 2; }
+#begin:not([hidden]) { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+@keyframes beckon { 50% { transform: scale(1.07); } }
 #sheet { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: max(18px, env(safe-area-inset-top)) 20px max(18px, env(safe-area-inset-bottom)); text-align: center; overflow-y: auto; touch-action: pan-y; background: var(--ground, #4f9a54); color: #fff; }
 #sheet.on { display: flex; }
 #sheet > * { flex: none; margin: 0; max-width: 420px; }
@@ -36,6 +42,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .who i { display: block; margin-top: 4px; font-style: normal; font-size: 15px; }
 .who.gone { background: #4b4450; border-style: dashed; }
 #sheet .tiny { font-size: 15px; }
+#sheet .credit { font-size: 13px; font-weight: 600; } .credit a { color: inherit; }
 #photo { position: absolute; inset: 0; background: #17131a; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); }
 #cam { position: absolute; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 #stage { position: relative; flex: 0 1 auto; min-height: 0; aspect-ratio: 3 / 4; width: min(100%, calc((100dvh - 200px) * .75)); }
