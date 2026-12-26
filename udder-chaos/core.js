@@ -46,7 +46,7 @@ export function makeChart(bpm, crew, r = Math.random) {
 
 export class Round {
   constructor(chart) {
-    this.cues = chart.cues; this.crew = chart.crew; this.end = chart.end; this.anger = 0; this.result = null; this.winner = -1;
+    this.cues = chart.cues; this.crew = chart.crew; this.end = chart.end; this.anger = 0; this.result = null; this.winner = -1; this.luck = CORNERS.map(() => Math.random()); // luck splits a tie between farmers who never got any milk
     this.stats = CORNERS.map(() => ({ milk: 0, at: 0, pulls: 0, perfect: 0, good: 0, early: 0, late: 0, miss: 0, free: 0, short: 0 })); // at: when the last milk went in, to split a tie
   }
   /** The next ring a player could hit. */
@@ -68,8 +68,10 @@ export class Round {
     for (const c of this.cues) { if (c.t + REACH >= t) break; if (!c.done) { c.done = 'miss'; this.stats[c.p].miss++; this.#mood(1); } }
     if (!this.result && t > this.end) { this.result = 'time'; this.winner = this.ranking()[0]; }
   }
-  /** Best bowl first. The last one is kicked out. Equal bowls are split by who got there first. */
-  ranking() { return [...this.crew].sort((a, b) => this.stats[b].milk - this.stats[a].milk || (this.stats[a].at || 1e9) - (this.stats[b].at || 1e9)); }
+  /** Best bowl first. The last one is kicked out. Equal bowls are split by who got there first, and empty ones by luck. */
+  ranking() { return [...this.crew].sort((a, b) => this.stats[b].milk - this.stats[a].milk || (this.stats[a].at || 1e9) - (this.stats[b].at || 1e9) || this.luck[a] - this.luck[b]); }
+  /** Did the two lowest bowls finish level? */
+  tied() { const [a, b] = this.ranking().slice(-2); return this.stats[a].milk === this.stats[b].milk; }
   #mood(d) { this.anger = Math.max(0, Math.min(100, this.anger + d * 4 / this.crew.length)); } // only for her face and her tail
 }
 /** The cows for one game, slowest first: one for each farmer who has to go. */

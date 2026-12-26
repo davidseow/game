@@ -11,6 +11,8 @@ export const LINES = {
   last: ['This is the last straw.', 'Two farmers. One big cheese.', 'It’s butter or worse now.'],
   heckle: ['Boo! Moo! Boo!', 'I was robbed!', 'My nan milks faster!', 'Moo-ve over!', 'Ref!'],
 };
+/** Said when nobody at the bottom got any milk, so she picks one by luck. */
+export const BLIND = ['Dead heat at 0%! Eeny, meeny, miney, MOO…', 'Dead heat at 0%! I’ll shut my eyes and kick.', 'Dead heat at 0%! You’re all useless. Lucky dip!'];
 /** Said about whoever is kicked out. */
 export const OUT = ['is put out to pasture.', 'has been moo-ved on.', 'is past their sell-by date.', 'got the boot. Technically, the hoof.', 'is no longer in the herd.', 'has turned sour.'];
 export const WIN = ['Outstanding in their field.', 'The crème de la crème.', 'Legen-dairy.', 'Simply un-brie-lievable.'];
