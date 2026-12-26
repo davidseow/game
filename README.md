@@ -26,9 +26,9 @@
   - The sound comes a few seconds after the presses, so timing gives nothing away. A butler then gives a true but incomplete clue ("Two of you coughed on that floor, and one was the culprit").
   - Everyone argues, then points on the count of three. The culprit wins if most people point at the wrong person. A correct guess scores more if you coughed on the fart floor, so innocents have a reason to cough.
   - Risks: peeking, slow phone passing, and quiet groups. Test a bare version with no art first.
-- [ ] **Udder Chaos**: a teamwork game for 4 players on one phone. One cow, one udder each. Pull in the rhythm shown to fill the bucket, while one player is secretly the "bad moo-d" and wants it kicked over.
-  - The cow comments on your technique.
-  - Rounds last about 45 seconds.
+- [ ] **Udder Chaos** (in progress): a knockout milking game for 2 to 4 players on one phone, laid flat. One udder in the middle, a bowl in each corner. Pull your teat and let go as your ring closes to fill your bowl. The cow kicks out the emptiest bowl each round until one farmer is left.
+  - Everyone picks a punny cow name first. Each round has a faster cow with her own trick, and kicked-out players can heckle.
+  - It ends with a group photo: the phone stays flat, everyone leans over the selfie camera, and the frame gives each player a title.
 
 ## Bigger (if you want something to keep growing)
 

@@ -41,6 +41,10 @@ Each game picks its own stack. Ask before you choose one for a new game, then re
   - Look: `PIXELS` in `view.js` sets how chunky the picture is. `pixel.ttf` is written by `node font.mjs`; `icons.js` turns emoji into bitmaps.
   - Analytics: `analytics.js` sends GA4 events, all starting `le_`, to the shared property. Only the published copy sends (or any copy with `?debug`). Bump `VERSION` there with each release.
   - After changing a rule, foe or stage: `node sim.mjs 24 .35` plays 24 whole runs with a clumsy player. Every stage should be done 24/24.
+- **Udder Chaos** (`udder-chaos/`): a knockout milking game for 2 to 4 players on one phone laid flat. Plain HTML, CSS and JS modules, no build step, no dependencies. Rules are in `core.js` (no drawing), the cow and udder are SVG in `cow.js`, names and jokes in `lines.js`, the band in `sound.js`, the group photo in `photo.js`, screens and thumbs in `game.js`. All four corners must stay equal: same reach, same number of turns, and words turned to face each player. The cow's SVG must be valid XML (no repeated attributes), because the photo loads it as an image. New files must also be added to the offline list in `sw.js`. Storage key: `udder-chaos.mute`.
+  - Run: `cd udder-chaos && python3 -m http.server 8000`, then open `http://<mac-ip>:8000` on the phone. The camera needs https, so photo mode only works on the published copy or on `localhost`. Add `?test` to get `uc.quick(4)` (skips the names) and `uc.bots()` (plays every corner).
+  - Analytics: `analytics.js` sends GA4 events, all starting `uc_`, to the shared property. Only the published copy sends (or any copy with `?debug`). Photos and names are never sent. Bump `VERSION` there with each release.
+  - Balance check after changing a rule or a cow: `node sim.mjs` (equal players should win equally often in every corner).
 
 Requirements in the README that affect design:
 - Daily Word Ladder must work offline, with the word list bundled in the app and a seeded puzzle each day.
