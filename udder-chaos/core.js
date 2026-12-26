@@ -47,7 +47,7 @@ export function makeChart(bpm, crew, r = Math.random) {
 export class Round {
   constructor(chart) {
     this.cues = chart.cues; this.crew = chart.crew; this.end = chart.end; this.anger = 0; this.result = null; this.winner = -1;
-    this.stats = CORNERS.map(() => ({ milk: 0, at: 0, pulls: 0, perfect: 0, good: 0, early: 0, late: 0, miss: 0, free: 0 })); // at: when the last milk went in, to split a tie
+    this.stats = CORNERS.map(() => ({ milk: 0, at: 0, pulls: 0, perfect: 0, good: 0, early: 0, late: 0, miss: 0, free: 0, short: 0 })); // at: when the last milk went in, to split a tie
   }
   /** The next ring a player could hit. */
   next(p) { return this.cues.find(c => c.p === p && !c.done); }
@@ -76,3 +76,15 @@ export class Round {
 export function herd(n, r = Math.random) { const mid = COWS[1 + Math.floor(r() * 3)]; return n === 4 ? [COWS[0], mid, COWS[4]] : n === 3 ? [mid, COWS[4]] : [r() < .5 ? COWS[0] : mid]; }
 /** The share of pulls that were on the ring. */
 export const accuracy = s => s.pulls ? (s.perfect + s.good) / s.pulls : 0;
+/** What kind of farmer this was, from their pulls over a whole game. It judges the hands, not the result: a masher can win and still get two stars. */
+export function verdict(s) {
+  const ok = s.perfect + s.good, rings = ok + s.early + s.late + s.miss;
+  if (s.short > s.pulls) return 'tickle'; // never pulled far enough
+  if (!s.pulls) return 'absent';
+  if (s.free / s.pulls >= .22) return 'masher'; // pulls with no ring anywhere near
+  if (s.miss / rings >= .5) return 'lazy';
+  if (ok / s.pulls >= .8) return s.perfect >= ok * .7 ? 'star' : 'smooth';
+  if (s.late / s.pulls >= .3 && s.late >= s.early * 2) return 'late';
+  if (s.early / s.pulls >= .3 && s.early >= s.late * 2) return 'early';
+  return 'clumsy';
+}

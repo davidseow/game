@@ -1,7 +1,7 @@
 // Screens, thumbs and drawing. The rules are in core.js.
-import { CORNERS, Round, makeChart, seats, herd, accuracy, pick, COWS } from './core.js';
+import { CORNERS, Round, makeChart, seats, herd, accuracy, verdict, pick, COWS } from './core.js';
 import { cowHead, GLASS, milkPath, belly, udder, teatPath, hoof, tail } from './cow.js';
-import { NAMES, LINES, OUT, WIN, PLACES, CAPTIONS } from './lines.js';
+import { NAMES, LINES, OUT, WIN, PLACES, CAPTIONS, REVIEWS } from './lines.js';
 import { sfx, beat as band, wake, suspend, inRound, isMuted, setMuted } from './sound.js';
 import { track } from './analytics.js';
 import * as cam from './photo.js';
@@ -12,7 +12,7 @@ const headSvg = (cow, mood, cls = '') => `<svg class="head ${cls}" viewBox="-78 
 
 let screen = 'title', cow = COWS[0], round = null, chart = null, t0 = 0, last = null, timers = [];
 // names: who sits in each corner ('' for an empty one). crew: who is still in. out: who has been kicked, first to go first.
-let names = ['', '', '', ''], crew = seats(4), out = [], wins = [0, 0, 0, 0], cows = [], games = 0;
+let names = ['', '', '', ''], crew = seats(4), out = [], wins = [0, 0, 0, 0], cows = [], games = 0, tally = []; // tally: each corner's pulls added up over the whole game, for the cow's reviews
 const bots = new Set(), later = (ms, f) => timers.push(setTimeout(f, ms)), clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
 // ---- The udder and the bowls -------------------------------------------------------------------------------------
@@ -83,7 +83,7 @@ for (const n of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventLi
 function dropAll() { thumbs.clear(); for (const q of teats) { q.held = null; q.pull = 0; } }
 function letGo(i, at) {
   const q = teats[i], ok = enough(q); q.held = null; q.pull = 0; q.vx = -q.ux * 700; q.vy = -q.uy * 700; if (screen !== 'play') return;
-  if (!ok) { sfx.boing(); note(q, 'Pull further!', '#fff'); return; }
+  if (!ok) { if (!round.result && at - t0 >= chart.ms * 3) round.stats[i].short++; sfx.boing(); note(q, 'Pull further!', '#fff'); return; }
   if (at - t0 < chart.ms * 3) { sfx.boing(); return note(q, 'Wait for it!', '#fff'); } // still counting in
   const r = round.release(i, at - t0); squirt(i); graded(i, r);
 }
@@ -210,7 +210,7 @@ function choose(who, k) {
     { ...Object.fromEntries(offer.map((n, i) => ['c' + i, () => { names[p] = n; k + 1 < who.length ? choose(who, k + 1) : newGame(); }])), more: deal, back: () => { if (!k) return title(); names[who[k - 1]] = ''; choose(who, k - 1); } }); };
   deal();
 }
-function newGame() { crew = seats(names.filter(Boolean).length); out = []; cows = herd(crew.length); games++; track('game_start', { players: crew.length, game_number: games }); lobby(); }
+function newGame() { crew = seats(names.filter(Boolean).length); out = []; tally = CORNERS.map(() => ({})); cows = herd(crew.length); games++; track('game_start', { players: crew.length, game_number: games }); lobby(); }
 /** The cow introduces herself. One tap anywhere starts the count-in, so a round can never get stuck waiting for somebody. */
 function lobby(note = '') {
   cow = cows[out.length]; round = null; chart = null; kicked = -1; rageTo = rageBar = strain = temper = joltTill = 0; pulls = []; for (const q of teats) q.fill = q.fillTo = q.wordT = q.glow = 0; build(); go('lobby'); darkTo = swishAt = -1e9; lookTo = 0; $('begin').hidden = false;
@@ -222,7 +222,7 @@ function start() {
   track('round_start', { cow: cow.id, players: crew.length, round: out.length + 1, game_number: games });
 }
 function finish() {
-  const now = performance.now(), secs = Math.round((now - t0) / 1000), rank = round.ranking(), loser = rank.at(-1), acc = crew.map(p => accuracy(round.stats[p])); go('over'); rageTo = 1; for (const p of crew) { teats[p].fillTo = round.bowl(p); el['k' + p].textContent = ''; }
+  const now = performance.now(), secs = Math.round((now - t0) / 1000), rank = round.ranking(), loser = rank.at(-1), acc = crew.map(p => accuracy(round.stats[p])); go('over'); rageTo = 1; for (const p of crew) for (const [k, v] of Object.entries(round.stats[p])) tally[p][k] = (tally[p][k] ?? 0) + v; for (const p of crew) { teats[p].fillTo = round.bowl(p); el['k' + p].textContent = ''; }
   track('round_end', { cow: cow.id, outcome: round.result, seconds: secs, accuracy: Math.round(100 * acc.reduce((a, b) => a + b, 0) / acc.length), best_bowl: Math.round(100 * round.bowl(rank[0])), worst_bowl: Math.round(100 * round.bowl(loser)), players: crew.length, round: out.length + 1, game_number: games });
   say(round.result === 'full' ? `${names[round.winner]} is full! That ends it.` : 'Time’s up! The emptiest bowl is…', 1800, true); if (round.result === 'full') flood(teats[round.winner].wx, teats[round.winner].wy); sfx.win(); later(900, () => sfx.drum()); lookTo = teats[loser].sx * -14;
   later(2400, () => { kicked = loser; kickAt = performance.now(); say(`${names[loser]}, OUT!`, 1900, true); later(110, () => { sfx.kick(); moo(3, 0); flood(teats[loser].wx, teats[loser].wy); app.classList.add('shake'); navigator.vibrate?.([60, 40, 160]); }); later(800, () => app.classList.remove('shake')); });
@@ -233,11 +233,17 @@ function knockedOut(loser, rank, bowls) {
   go('results'); show(`${headSvg(cow, 3, 'small')}<h2>${names[loser]} ${pick(OUT)}</h2><div class="grid">${rank.map(p => card(p, `<i>${p === loser ? '🥾 Kicked out' : `Bowl ${Math.round(bowls[p] * 100)}% full`}</i>`, p === loser ? 'gone' : '')).join('')}</div>
     <p>${crew.length} farmers left. Next up: ${cows[out.length].name}.</p><button class="go hot" id="on">Moo-ve on</button><p class="tiny">Kicked out? Tap your corner to heckle.</p>`, { on: () => lobby() });
 }
+/** What the cow thinks of each farmer. No joke is told twice in one game. */
+function reviews(who) {
+  const used = [], said = {};
+  for (const p of who) { const r = REVIEWS[verdict(tally[p])], line = pick(r.lines.filter(s => !used.includes(s))); used.push(line); said[p] = { stars: r.stars, line }; }
+  return said;
+}
 function champion() {
   const w = crew[0], order = [w, ...[...out].reverse()]; wins[w]++; go('results'); sfx.win(); track('game_end', { players: order.length, game_number: games });
-  last = { tags: order.map((p, i) => ({ p, name: names[p], title: i === order.length - 1 ? PLACES[3] : PLACES[i] })), captions: [...CAPTIONS].sort(() => Math.random() - .5).slice(0, 2) }; const quip = pick(WIN);
-  back = () => { go('results'); show(`${headSvg(cow, 0, 'small')}<p>The Big Cheese is</p><h2>${names[w]}! 🧀</h2><p>${quip}</p><div class="grid">${order.map((p, i) => card(p, `${last.tags[i].title}<i>${wins[p]} ${wins[p] === 1 ? 'win' : 'wins'}${i ? '' : ' 👑'}</i>`)).join('')}</div>
-    <button class="go hot" id="cheese">Say cheese 📸<small>Group photo, phone stays flat</small></button><button class="go" id="again">Same farmers, new cows</button><button class="soft" id="home">Change farmers</button>`, { cheese: photo, again: () => { track('again', { players: order.length, game_number: games }); newGame(); }, home: title }); }; back();
+  last = { tags: order.map((p, i) => ({ p, name: names[p], title: i === order.length - 1 ? PLACES[3] : PLACES[i] })), captions: [...CAPTIONS].sort(() => Math.random() - .5).slice(0, 2) }; const quip = pick(WIN), said = reviews(order);
+  back = () => { go('results'); show(`${headSvg(cow, 0, `small${order.length > 2 ? ' spare' : ''}`)}<h2>${names[w]}! 🧀</h2><p>${quip}</p><div class="reviews">${order.map((p, i) => card(p, `<span class="stars">${'★'.repeat(said[p].stars)}${'☆'.repeat(5 - said[p].stars)}</span><q>${said[p].line}</q><i>${last.tags[i].title} · ${wins[p]} ${wins[p] === 1 ? 'win' : 'wins'}${i ? '' : ' 👑'}</i>`)).join('')}</div>
+    <div class="pair"><button class="go hot" id="cheese">Say cheese 📸<small>Group photo</small></button><button class="go" id="again">Again!<small>Same farmers</small></button></div><button class="soft" id="home">Change farmers</button>`, { cheese: photo, again: () => { track('again', { players: order.length, game_number: games }); newGame(); }, home: title }); }; back();
 }
 
 // ---- Say cheese ----------------------------------------------------------------------------------------------------
@@ -275,5 +281,5 @@ document.addEventListener('visibilitychange', () => {
   if (screen === 'play') lobby('You wandered off. Thumbs back on!'); else if (screen === 'photo' && state !== 'done') leavePhoto(); // never leave the camera running behind other apps
 });
 addEventListener('resize', layout); layout(); title(); requestAnimationFrame(frame);
-if (test) window.uc = { bots: () => [0, 1, 2, 3].forEach(i => bots.add(i)), quick: n => { names = ['', '', '', '']; const l = [...NAMES].sort((a, b) => b.length - a.length); seats(n).forEach((p, i) => { names[p] = l[i]; }); newGame(); }, cow: n => { cows = cows.map(() => COWS[n]); lobby(); }, end: r => { round.result = r; }, get state() { return { screen, crew, out, names, wins, cow: cow.id, bowls: round && crew.map(p => +round.bowl(p).toFixed(2)), stats: round?.stats, photo: state, face: shownFace }; }, get round() { return round; }, get chart() { return chart; }, get t0() { return t0; }, teats };
+if (test) window.uc = { bots: () => [0, 1, 2, 3].forEach(i => bots.add(i)), quick: n => { names = ['', '', '', '']; const l = [...NAMES].sort((a, b) => b.length - a.length); seats(n).forEach((p, i) => { names[p] = l[i]; }); newGame(); }, cow: n => { cows = cows.map(() => COWS[n]); lobby(); }, end: r => { round.result = r; }, get state() { return { screen, crew, out, names, wins, cow: cow.id, bowls: round && crew.map(p => +round.bowl(p).toFixed(2)), stats: round?.stats, photo: state, face: shownFace }; }, get round() { return round; }, get chart() { return chart; }, get tally() { return tally; }, get t0() { return t0; }, teats };
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || test)) navigator.serviceWorker.register('sw.js').catch(() => {});
