@@ -1,6 +1,6 @@
 // Screens, thumbs and drawing. The rules are in core.js.
 import { CORNERS, Round, makeChart, seats, herd, accuracy, pick, COWS } from './core.js';
-import { cowHead, belly, teatPath, hoof, tail } from './cow.js';
+import { cowHead, belly, udder, teatPath, hoof, tail } from './cow.js';
 import { NAMES, LINES, OUT, WIN, PLACES, CAPTIONS } from './lines.js';
 import { sfx, beat as band, wake, suspend, isMuted, setMuted } from './sound.js';
 import { track } from './analytics.js';
@@ -17,11 +17,11 @@ const bots = new Set(), later = (ms, f) => timers.push(setTimeout(f, ms)), clear
 
 // ---- The udder and the bowls -------------------------------------------------------------------------------------
 let W = 390, H = 844, S = 1, el = {};
-const teats = CORNERS.map(c => ({ ...c, x: 0, y: 0, vx: 0, vy: 0, held: null, pull: 0, glow: 0, tint: '#fff', word: '', wordT: 0, botAt: 0, fill: 0, fillTo: 0, gone: 0 }));
+const teats = CORNERS.map(c => ({ ...c, x: 0, y: 0, vx: 0, vy: 0, held: null, pull: 0, glow: 0, tint: '#fff', word: '', wordT: 0, botAt: 0, fill: 0, fillTo: 0, swell: 0, puff: 0, pv: 0 }));
 function layout() {
   W = innerWidth; H = innerHeight; S = Math.min(W / 390, H / 720, 1.6);
   for (const q of teats) { // the same reach for everyone; the bowls sit out in the corners
-    q.bx = q.ux * 62 * S; q.by = q.uy * 62 * S; q.rx = q.ux * 122 * S; q.ry = q.uy * 122 * S; q.max = 70 * S; q.rest = 60 * S; if (q.held === null) { q.x = q.rx; q.y = q.ry; }
+    q.bx = q.ux * 104 * S; q.by = q.uy * 104 * S; q.rx = q.ux * 160 * S; q.ry = q.uy * 160 * S; q.max = 66 * S; q.rest = 56 * S; if (q.held === null) { q.x = q.rx; q.y = q.ry; }
     q.wx = q.sx * (Math.min(W / 2, 290 * S) - 60 * S); q.wy = q.sy * Math.min(H / 2 - 74 * S, 330 * S);
   }
   const d = Math.min(devicePixelRatio || 1, 2); cv.width = W * d; cv.height = H * d; cx2.setTransform(d, 0, 0, d, 0, 0);
@@ -30,24 +30,24 @@ function layout() {
 function build() {
   barn.setAttribute('viewBox', `${-W / 2} ${-H / 2} ${W} ${H}`); app.style.setProperty('--ground', cow.ground);
   const grass = Array.from({ length: 26 }, (_, i) => { const x = ((i * 83) % 100 / 100 - .5) * W, y = ((i * 47 + 13) % 100 / 100 - .5) * H; return `<path d="M${x} ${y} q5 -13 1 -20 M${x + 5} ${y} q3 -9 10 -13" stroke="#fff" stroke-opacity=".2" stroke-width="3.5" fill="none" stroke-linecap="round"/>`; }).join('');
-  const label = (q, i, y, s, size) => `<text text-anchor="middle" y="${y * S}" font-size="${Math.min(size, 200 / Math.max(6, names[i].length)) * S}" font-weight="900" fill="#fff" stroke="${INK}" stroke-width="4" paint-order="stroke">${s}</text>`;
+  const label = (q, i, y, s, size) => `<text text-anchor="middle" y="${y * S}" font-size="${Math.min(size, 186 / Math.max(6, names[i].length)) * S}" font-weight="900" fill="#fff" stroke="${INK}" stroke-width="4" paint-order="stroke">${s}</text>`;
   const bowl = (q, i) => { const turn = q.sy < 0 ? 180 : 0;
     if (!names[i]) return ''; if (out.includes(i)) return `<g opacity=".75" transform="translate(${q.wx} ${q.wy}) rotate(${turn})"><text text-anchor="middle" y="${12 * S}" font-size="${40 * S}">🥾</text>${label(q, i, 40, names[i], 15)}</g>`;
     return `<g id="w${i}" transform="translate(${q.wx} ${q.wy})"><circle r="${48 * S}" fill="${q.color}" stroke="${INK}" stroke-width="4"/><circle r="${39 * S}" fill="${INK}" fill-opacity=".45"/><circle id="m${i}" r="0" fill="#fff"/><path d="M${-41 * S} ${-14 * S} A${43.5 * S} ${43.5 * S} 0 0 1 ${-10 * S} ${-42 * S}" stroke="#fff" stroke-opacity=".7" stroke-width="${5 * S}" fill="none" stroke-linecap="round"/><g transform="rotate(${turn})">${label(q, i, 66, names[i], 16)}<text id="k${i}" text-anchor="middle" y="${11 * S}" font-size="${30 * S}"></text></g></g>`; };
   barn.innerHTML = `<rect x="${-W}" y="${-H}" width="${W * 2}" height="${H * 2}" fill="${cow.ground}"/>${grass}
     <g id="rig">${belly(cow, W, S)}</g><g id="bowls">${teats.map(bowl).join('')}</g>
-    <g id="hoof">${hoof}</g><g id="rig2">${crew.map(i => `<path id="t${i}" fill="${cow.udder}" stroke="${INK}" stroke-width="4"/><path id="s${i}" fill="none" stroke="${teats[i].color}" stroke-width="${9 * S}" stroke-linecap="round"/>`).join('')}
-    <circle r="${91 * S}" fill="#fff" stroke="${INK}" stroke-width="4"/><circle id="rage" r="${87 * S}" fill="none" stroke="#e5262f" stroke-width="${7 * S}" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90)"/>
-    <circle r="${83 * S}" fill="${cow.udder}" stroke="${INK}" stroke-width="3"/><g id="face"></g>${crew.map(i => `<circle id="b${i}" cx="${teats[i].bx}" cy="${teats[i].by}" r="${15 * S}" fill="${teats[i].color}" stroke="#fff" stroke-width="4"/>`).join('')}</g>
+    <g id="hoof">${hoof}</g><g id="rig2"><g id="bag">${udder(CORNERS, S)}</g>
+    ${crew.map(i => { const q = teats[i]; return `<path id="t${i}" fill="url(#tip)" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path id="s${i}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${6 * S}" stroke-linecap="round"/><circle id="b${i}" cx="${q.bx}" cy="${q.by}" r="${17 * S}" fill="${q.color}" stroke="#fff" stroke-width="4"/><circle id="d${i}" r="0" fill="#fff" stroke="${INK}" stroke-width="2.5"/>`; }).join('')}</g>
+    <g id="peek" transform="translate(${W / 2 - 42 * S} 0)"><circle r="${39 * S}" fill="#fff" stroke="${INK}" stroke-width="4"/><circle id="rage" r="${35 * S}" fill="none" stroke="#e5262f" stroke-width="${7 * S}" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90)"/><g id="face"></g></g>
     <g id="tail"></g><rect id="night" x="${-W}" y="${-H}" width="${W * 2}" height="${H * 2}" fill="#0b0613" opacity="0"/>
-    <g id="rings">${crew.map(i => { const q = teats[i]; return `<circle id="r${i}" cx="${q.bx}" cy="${q.by}" fill="none" stroke="#fff" stroke-width="6"/><text id="g${i}" text-anchor="middle" font-size="${17 * S}" font-weight="900" stroke="${INK}" stroke-width="4" paint-order="stroke" transform="rotate(${q.rot}) translate(0 ${102 * S})"/>`; }).join('')}</g>`;
+    <g id="rings">${crew.map(i => { const q = teats[i]; return `<circle id="r${i}" cx="${q.bx}" cy="${q.by}" fill="none" stroke="#fff" stroke-width="6"/><text id="g${i}" text-anchor="middle" font-size="${17 * S}" font-weight="900" stroke="${INK}" stroke-width="4" paint-order="stroke" transform="rotate(${q.rot}) translate(0 ${66 * S})"/>`; }).join('')}</g>`;
   el = {}; for (const n of barn.querySelectorAll('[id]')) el[n.id] = n; el.tail.innerHTML = tail(cow); el.tail.style.display = el.hoof.style.display = 'none'; shownMood = -1;
 }
 let shownMood = -1, look = 0, lookTo = 0, rageBar = 0, rageTo = 0, swishAt = -1e9, darkFrom = -1e9, darkTo = -1e9, kickAt = -1e9, kicked = -1, beatN = -1;
 const drops = [];
 /** Milk flies from the teat to that player's bowl, or splashes on the grass around it. */
 function squirt(i, hit = true) {
-  const q = teats[i], ox = W / 2 + q.x, oy = H / 2 + q.y;
+  const q = teats[i]; q.swell = 0; q.pv -= 1.3; const ox = W / 2 + q.x, oy = H / 2 + q.y;
   for (let k = 0; k < 24; k++) { const a = Math.random() * 7, d = (hit ? Math.sqrt(Math.random()) * 26 : 54 + Math.random() * 26) * S; drops.push({ x: ox, y: oy, ox, oy, tx: W / 2 + q.wx + Math.cos(a) * d, ty: H / 2 + q.wy + Math.sin(a) * d, t: -k * .006, d: .2 + Math.random() * .12, r: (2.5 + Math.random() * 5) * S, hit, splat: 0 }); }
   sfx.squirt(i);
 }
@@ -104,19 +104,22 @@ function frame(now) {
     const q = teats[i];
     if (bots.has(i) && screen === 'play') bot(i, q, t);
     else if (q.held === null) for (let k = 0; k < 2; k++) { const h = dt / 2; q.vx += (-(q.x - q.rx) * 900 - q.vx * 15) * h; q.vy += (-(q.y - q.ry) * 900 - q.vy * 15) * h; q.x += q.vx * h; q.y += q.vy * h; }
-    el['t' + i].setAttribute('d', teatPath(q.bx * .8, q.by * .8, q.x, q.y, q.rest * 1.22, S));
-    const a = .62, mx = q.x - q.bx, my = q.y - q.by, l = Math.hypot(mx, my) || 1, nx = -my / l * 9 * S, ny = mx / l * 9 * S; // a coloured band shows whose it is
-    el['s' + i].setAttribute('d', `M${q.bx + mx * a + nx} ${q.by + my * a + ny} L${q.bx + mx * a - nx} ${q.by + my * a - ny}`);
+    el['t' + i].setAttribute('d', teatPath(q.bx, q.by, q.x, q.y, q.rest, S));
+    const mx = q.x - q.bx, my = q.y - q.by, l = Math.hypot(mx, my) || 1, nx = -my / l, ny = mx / l, side = (nx + ny < 0 ? 9 : -9) * S * Math.min(1, q.rest / l); // a wet shine along the lit side
+    el['s' + i].setAttribute('d', `M${q.bx + mx * .52 + nx * side} ${q.by + my * .52 + ny * side} L${q.bx + mx * .86 + nx * side} ${q.by + my * .86 + ny * side}`);
+    q.swell = Math.min(1, q.swell + dt * 1.1); q.pv += ((q.swell * .075 - q.pull / q.max * .05 - q.puff) * 260 - q.pv * 9) * dt; q.puff += q.pv * dt; // each quarter fills up between pulls, and wobbles when it is squeezed
+    const lobe = `translate(${q.sx * 24 * S * q.puff} ${q.sy * 24 * S * q.puff}) scale(${1 + q.puff})`; el['q' + i].setAttribute('transform', lobe); el['o' + i].setAttribute('transform', lobe);
+    const bead = q.held === null ? Math.max(0, q.swell - .45) * 13 * S : 0; el['d' + i].setAttribute('r', bead); el['d' + i].setAttribute('cx', q.x + mx / l * (11 * S + bead * .5)); el['d' + i].setAttribute('cy', q.y + my / l * (11 * S + bead * .5)); // a bead of milk that cannot wait
     q.glow = Math.max(0, q.glow - dt * 2.6); q.wordT = Math.max(0, q.wordT - dt * 1.3); q.fill += (q.fillTo - q.fill) * Math.min(1, dt * 5);
-    el['b' + i].setAttribute('fill', q.glow > .05 ? q.tint : q.color); el['b' + i].setAttribute('r', (15 + q.glow * 5) * S); el['m' + i].setAttribute('r', 38 * S * Math.sqrt(Math.max(0, q.fill)));
+    el['b' + i].setAttribute('fill', q.glow > .05 ? q.tint : q.color); el['b' + i].setAttribute('r', (17 + q.glow * 5) * S); el['m' + i].setAttribute('r', 38 * S * Math.sqrt(Math.max(0, q.fill)));
     el['g' + i].textContent = q.wordT > 0 ? q.word : ''; el['g' + i].setAttribute('fill', q.tint);
     const c = screen === 'play' && round && !round.result ? round.next(i) : null, left = c ? (c.t - t) / (chart.ms * 2) : 2, ring = el['r' + i]; // the ring closes on the beat
-    if (left < 1 && left > -.25) { ring.setAttribute('r', (15 + 27 * Math.max(0, left)) * S); ring.setAttribute('opacity', Math.min(1, (1 - left) * 4)); ring.setAttribute('stroke', c.all ? '#ffe14d' : '#fff'); ring.setAttribute('stroke-width', left < .06 ? 10 : 6); } else ring.setAttribute('opacity', 0);
+    if (left < 1 && left > -.25) { ring.setAttribute('r', (17 + 28 * Math.max(0, left)) * S); ring.setAttribute('opacity', Math.min(1, (1 - left) * 4)); ring.setAttribute('stroke', c.all ? '#ffe14d' : '#fff'); ring.setAttribute('stroke-width', left < .06 ? 10 : 6); } else ring.setAttribute('opacity', 0);
   }
   const mood = screen === 'lobby' ? 0 : screen === 'over' ? 3 : rageBar < .3 ? 0 : rageBar < .55 ? 1 : rageBar < .8 ? 2 : 3;
   if (mood !== shownMood) { el.face.innerHTML = cowHead(cow, mood); if (shownMood >= 0 && mood > shownMood && screen === 'play') sfx.moo(mood); shownMood = mood; }
   look += (lookTo - look) * Math.min(1, dt * 5); const shake = mood === 3 ? Math.sin(now / 22) * 2.5 : 0;
-  el.face.setAttribute('transform', `translate(${shake} 0) rotate(${look}) scale(${.62 * S * (1 + .03 * Math.max(0, Math.cos(t / (chart?.ms ?? 600) * Math.PI * 2)))})`);
+  el.face.setAttribute('transform', `translate(${shake} 0) rotate(${look}) scale(${.5 * S * (1 + .03 * Math.max(0, Math.cos(t / (chart?.ms ?? 600) * Math.PI * 2)))})`);
   rageBar += (rageTo - rageBar) * Math.min(1, dt * 3); el.rage.setAttribute('stroke-dasharray', `${100 * rageBar} 100`);
   const drift = cow.quirk === 'drift' && screen === 'play' ? 1 : 0, dx = Math.sin(t / 1300) * 11 * S * drift, dy = Math.sin(t / 1900) * 18 * S * drift; for (const n of [el.rig, el.rig2, el.rings]) n.setAttribute('transform', `translate(${dx} ${dy}) rotate(${Math.sin(t / 1700) * 4 * drift})`);
   const w = (now - swishAt) / 2400; el.tail.style.display = w < 1 ? '' : 'none'; if (w < 1) el.tail.setAttribute('transform', `translate(${W * .62} ${-H * .06}) scale(${S * .85}) rotate(${40 + 100 * Math.sin(Math.min(1, w * 1.15) * Math.PI) * (1 + .1 * Math.sin(now / 90))})`);
