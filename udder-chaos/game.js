@@ -135,14 +135,14 @@ function frame(now) {
   rageBar += (rageTo - rageBar) * Math.min(1, dt * 3); feel(now, dt, t);
   const drift = cow.quirk === 'drift' && screen === 'play' ? 1 : 0, dx = Math.sin(t / 1300) * 11 * S * drift, dy = Math.sin(t / 1900) * 18 * S * drift; for (const n of [el.rig, el.rig2, el.rings]) n.setAttribute('transform', `translate(${dx} ${dy}) rotate(${Math.sin(t / 1700) * 4 * drift})`);
   const w = (now - swishAt) / 2400; el.tail.style.display = w < 1 ? '' : 'none'; if (w < 1) el.tail.setAttribute('transform', `translate(${W * .62} ${-H * .06}) scale(${S * .85}) rotate(${40 + 100 * Math.sin(Math.min(1, w * 1.15) * Math.PI) * (1 + .1 * Math.sin(now / 90))})`);
-  if (kicked >= 0) boot((now - kickAt) / 1000); splash(dt);
+  if (kicked >= 0) boot((now - kickAt) / 1000); else if (dither) hover((now - ditherAt) / 1000); splash(dt);
 }
 /** Her face: she winces at each tug, grits her teeth when the pulls come quickly, and gets hot, sweaty and worn out as the round goes on. */
 function feel(now, dt, t) {
   const live = screen === 'play' && round, most = Math.max(0, ...crew.map(p => teats[p].pull / teats[p].max)); pulls = pulls.filter(x => now - x < 2000);
   toil += ((live || screen === 'over' ? Math.max(...crew.map(p => teats[p].fill)) : 0) - toil) * Math.min(1, dt * 2); const quick = Math.max(0, Math.min(1, (pulls.length / crew.length - .5) / 1.1));
   strain += (Math.min(1, quick * .65 + toil * .45) - strain) * Math.min(1, dt * 3); tug += (most - tug) * Math.min(1, dt * 14);
-  const face = screen === 'over' ? 'furious' : now < joltTill ? jolt : most > .45 ? (strain > .42 ? 'grimace' : 'wince') : rageBar > .8 ? 'furious' : rageBar > .5 ? 'cross' : toil > .6 ? 'tired' : strain > .3 ? 'uneasy' : live && toil > .15 ? 'calm' : 'happy';
+  const face = now < joltTill ? jolt : screen === 'over' ? 'furious' : most > .45 ? (strain > .42 ? 'grimace' : 'wince') : rageBar > .8 ? 'furious' : rageBar > .5 ? 'cross' : toil > .6 ? 'tired' : strain > .3 ? 'uneasy' : live && toil > .15 ? 'calm' : 'happy';
   if (face !== shownFace && now - faceAt > 170) { for (const k of [0, 1]) el['face' + k].innerHTML = cowHead(cow, face); shownFace = face; faceAt = now; }
   const step = rageBar > .8 ? 3 : rageBar > .55 ? 2 : rageBar > .3 ? 1 : 0; if (step > temper && live) moo(step === 3 ? 3 : 2); temper = step;
   look += (lookTo - look) * Math.min(1, dt * 5); const shake = (strain * tug + (face === 'furious' ? .7 : 0)) * Math.sin(now / 19) * 3.5, nod = 1 + .035 * Math.max(0, Math.cos(t / (chart?.ms ?? 600) * Math.PI * 2));
@@ -152,6 +152,16 @@ function feel(now, dt, t) {
       const d = el['sw' + k + n], wet = Math.max(0, Math.min(1, (Math.max(toil, strain * .7) - .12 - n * .14) * 6)), u = (now / (1500 - toil * 600) + n * .37) % 1, x = +d.dataset.x; d.setAttribute('opacity', wet * Math.min(1, u * 6, (1 - u) * 4)); d.setAttribute('transform', `translate(${x * (1 + u * .45)} ${-38 + u * u * 78}) scale(${.8 + u * .35})`);
     }
   }
+}
+let dither = null, ditherAt = 0; // the two farmers her hoof cannot choose between
+const DITHER = 2.7; // seconds from the first twitch to the kick
+/** Before the kick her hoof hangs over one farmer, then another, then stops to scratch her ear. Only for show: the loser is already known. */
+function hover(k) {
+  const over = i => [teats[i].wx * .8 - teats[i].ux * 40 * S, teats[i].wy * .8 - teats[i].uy * 40 * S], [a, b] = dither, side = teats[b].sx, end = teats[b].sy, itch = [side * 58 * S, end * 172 * S];
+  const stops = [[0, [0, 0]], [.25, over(a)], [.8, over(a)], [1.15, over(b)], [1.65, over(b)], [1.85, itch], [2.45, itch], [2.6, [0, 0]], [9, [0, 0]]];
+  const n = Math.max(1, stops.findIndex(s => s[0] > k)), [t1, p] = stops[n - 1], [t2, q] = stops[n], u = Math.min(1, Math.max(0, (k - t1) / (t2 - t1))), e = u * u * (3 - 2 * u), scratch = k > 1.85 && k < 2.45;
+  const x = p[0] + (q[0] - p[0]) * e + (scratch ? Math.sin(k * 50) * 7 * S : 0), y = p[1] + (q[1] - p[1]) * e + Math.sin(k * (scratch ? 50 : 11)) * 5 * S;
+  el.hoof.style.display = ''; el.hoof.setAttribute('transform', `translate(${x} ${y}) rotate(${Math.atan2(-x, y) * 180 / Math.PI}) scale(${.72 * S})`);
 }
 /** Her leg shoots out from the middle and sends the loser's bowl off the phone. */
 function boot(k) {
@@ -211,7 +221,7 @@ function choose(who, k) {
 function newGame() { crew = seats(names.filter(Boolean).length); out = []; tally = CORNERS.map(() => ({})); cows = herd(crew.length); games++; track('game_start', { players: crew.length, game_number: games }); lobby(); }
 /** The cow introduces herself. One tap anywhere starts the count-in, so a round can never get stuck waiting for somebody. */
 function lobby(note = '') {
-  cow = cows[out.length]; round = null; chart = null; kicked = -1; rageTo = rageBar = strain = temper = joltTill = 0; pulls = []; for (const q of teats) q.fill = q.fillTo = q.wordT = q.glow = 0; build(); go('lobby'); swishAt = -1e9; lookTo = 0; $('begin').hidden = false;
+  cow = cows[out.length]; round = null; chart = null; kicked = -1; dither = null; rageTo = rageBar = strain = temper = joltTill = 0; pulls = []; for (const q of teats) q.fill = q.fillTo = q.wordT = q.glow = 0; build(); go('lobby'); swishAt = -1e9; lookTo = 0; $('begin').hidden = false;
   const tips = [note || (crew.length === 2 ? pick(LINES.last) : `I’m ${cow.name}. ${cow.line}`), 'Lay the phone flat. One teat each!', 'Pull right to your bowl, then let go. Every pull counts!', 'Let go as your ring closes to fill up faster.', ...LINES.lobby]; let i = 0; const talk = () => { say(tips[i++ % tips.length], 3400); later(3700, talk); }; talk(); later(500, () => moo(0, 0)); // hello
   if (bots.size) later(900, start); // only with ?test
 }
@@ -220,13 +230,19 @@ function start() {
   track('round_start', { cow: cow.id, players: crew.length, round: out.length + 1, game_number: games });
 }
 function finish() {
-  const now = performance.now(), secs = Math.round((now - t0) / 1000), rank = round.ranking(), loser = rank.at(-1), acc = crew.map(p => accuracy(round.stats[p])); go('over'); rageTo = 1; for (const p of crew) for (const [k, v] of Object.entries(round.stats[p])) tally[p][k] = (tally[p][k] ?? 0) + v; for (const p of crew) { teats[p].fillTo = round.bowl(p); el['k' + p].textContent = ''; }
+  const now = performance.now(), secs = Math.round((now - t0) / 1000), rank = round.ranking(), loser = rank.at(-1), acc = crew.map(p => accuracy(round.stats[p])); go('over'); joltTill = 0; rageTo = 1; for (const p of crew) for (const [k, v] of Object.entries(round.stats[p])) tally[p][k] = (tally[p][k] ?? 0) + v; for (const p of crew) { teats[p].fillTo = round.bowl(p); el['k' + p].textContent = ''; }
   track('round_end', { cow: cow.id, outcome: round.result, seconds: secs, accuracy: Math.round(100 * acc.reduce((a, b) => a + b, 0) / acc.length), best_bowl: Math.round(100 * round.bowl(rank[0])), worst_bowl: Math.round(100 * round.bowl(loser)), players: crew.length, round: out.length + 1, game_number: games });
-  say(round.result === 'full' ? `${names[round.winner]} is full! That ends it.` : 'Time’s up! The emptiest bowl is…', 1800, true); if (round.result === 'full') flood(teats[round.winner].wx, teats[round.winner].wy); sfx.win(); const tie = round.tied(), wait = tie ? 2300 : 0; // a tie needs explaining before the kick
-  if (tie) later(1900, () => say(round.bowl(loser) ? `Dead heat! ${names[rank.at(-2)]} got there first.` : pick(BLIND), 2500, true));
-  later(900 + wait, () => sfx.drum()); lookTo = teats[loser].sx * -14;
-  later(2400 + wait, () => { kicked = loser; kickAt = performance.now(); say(`${names[loser]}, OUT!`, 1900, true); later(110, () => { sfx.kick(); moo(3, 0); flood(teats[loser].wx, teats[loser].wy); app.classList.add('shake'); navigator.vibrate?.([60, 40, 160]); }); later(800, () => app.classList.remove('shake')); });
-  later(4800 + wait, () => { const bowls = Object.fromEntries(rank.map(p => [p, round.bowl(p)])); out.push(loser); crew = crew.filter(p => p !== loser); crew.length === 1 ? champion() : knockedOut(loser, rank, bowls); });
+  say(round.result === 'full' ? `${names[round.winner]} is full! That ends it.` : 'Time’s up! The emptiest bowl is…', 1800, true); if (round.result === 'full') flood(teats[round.winner].wx, teats[round.winner].wy); sfx.win(); const tie = round.tied(), level = tie && round.bowl(loser) > 0, start = 1900 + (tie ? 1900 : 0), kick = level ? 4700 : start + DITHER * 1000; // a tie needs explaining before the kick
+  if (!level) { // when she has just said who is safe, there is nothing left to tease
+    const a = pick(crew.filter(p => p !== loser)), b = pick(crew.filter(p => p !== a)), eye = p => { lookTo = teats[p].sx * -14; };
+    later(start, () => { dither = [a, b]; ditherAt = performance.now(); eye(a); say(`${names[a]}?`, 1000, true); });
+    later(start + 1000, () => { eye(b); say(`Or ${names[b]}?`, 800, true); });
+    later(start + 1800, () => { react('bliss', 700); say('Hang on. Itch.', 850, true); });
+  }
+  if (tie) later(1900, () => say(round.bowl(loser) ? `Dead heat! ${names[rank.at(-2)]} got there first.` : pick(BLIND), level ? 2500 : 1800, true));
+  later(kick - 1500, () => sfx.drum());
+  later(kick, () => { kicked = loser; lookTo = teats[loser].sx * -14; kickAt = performance.now(); say(`${names[loser]}, OUT!`, 1900, true); later(110, () => { sfx.kick(); moo(3, 0); flood(teats[loser].wx, teats[loser].wy); app.classList.add('shake'); navigator.vibrate?.([60, 40, 160]); }); later(800, () => app.classList.remove('shake')); });
+  later(kick + 2400, () => { const bowls = Object.fromEntries(rank.map(p => [p, round.bowl(p)])); out.push(loser); crew = crew.filter(p => p !== loser); crew.length === 1 ? champion() : knockedOut(loser, rank, bowls); });
 }
 const card = (p, extra, cls = '') => `<div class="who ${cls}" style="--c:${CORNERS[p].color}"><b>${names[p]}</b>${extra}</div>`;
 function knockedOut(loser, rank, bowls) {
