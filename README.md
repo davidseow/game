@@ -17,6 +17,18 @@
 - [ ] **Half Past Here** (in progress): time is a place. Each thumb sets the hour at one side of the valley, and every column in between shows its own time of day. Bend the day so Dawn and Dusk can walk to each other.
 - [ ] **The Lesser of Two Evils** (in progress): a 2.5D platform RPG. At every shrine you take one power and your twin keeps the other, and your twin is the last boss. Four areas, 24 powers, a skill tree, gear and charms.
 - [ ] **Hawker Rush**: a time-management game where you run a food stall, take orders, cook dishes in the right order and keep a queue moving. It has a Malaysian street-food theme, and your recipes unlock over time.
+- [ ] **Bun Fight**: a sumo brawl for 4 players on one phone, laid flat, one corner and one thumb each. Your burger bun spins on the spot: hold to charge, let go to belly-flop that way. Last bun on the plate wins.
+  - Buns shed fillings when hit, and an announcer puns every knockout ("Lettuce leave", "You're toast", "Bun and done").
+  - Rounds last about 30 seconds, first to 5 wins.
+- [ ] **Gas Lighting**: a bluffing game for 4 players on one phone. Four posh guests share a lift, and one of them secretly has to let one go.
+  - Pass the phone round so each player privately sees their role, then lay it flat. Each player cups a hand over two buttons in their corner: "Look at the ceiling" and "Cough politely".
+  - At each of five floors, everyone presses one button at the same time. For the culprit, the cough is the fart. They must do it once before the top floor or they burst and lose.
+  - The sound comes a few seconds after the presses, so timing gives nothing away. A butler then gives a true but incomplete clue ("Two of you coughed on that floor, and one was the culprit").
+  - Everyone argues, then points on the count of three. The culprit wins if most people point at the wrong person. A correct guess scores more if you coughed on the fart floor, so innocents have a reason to cough.
+  - Risks: peeking, slow phone passing, and quiet groups. Test a bare version with no art first.
+- [ ] **Udder Chaos**: a teamwork game for 4 players on one phone. One cow, one udder each. Pull in the rhythm shown to fill the bucket, while one player is secretly the "bad moo-d" and wants it kicked over.
+  - The cow comments on your technique.
+  - Rounds last about 45 seconds.
 
 ## Bigger (if you want something to keep growing)
 
