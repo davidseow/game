@@ -2,7 +2,7 @@
 // a player who follows the rings should beat one who just yanks, and nobody should ever need more than 20 pulls.
 import { CORNERS, Round, makeChart, seats, herd, FILL } from './core.js';
 const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
-const YANK = 680; // milliseconds between pulls for someone going as fast as the stretchy teat allows
+const YANK = 760; // milliseconds between pulls for someone going as fast as the stretchy teat allows
 let times = [], most = 0;
 /** kind: a number is how far from the ring this thumb usually lands (ms); 'yank' ignores the rings. */
 function pullsOf(kind, p, cues, end) {

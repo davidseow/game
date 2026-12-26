@@ -14,10 +14,10 @@ export const COWS = [
   { id: 'ballerina', name: 'The Cow-llerina', line: 'I never stand still. On pointe, please.', bpm: 108, quirk: 'drift', ground: '#6a5bb8', hide: '#fffafc', patch: '#c9a3b8', udder: '#ffa8bd', lips: '#ef5a8c', lid: '#ffd0ea', iris: '#5a6fd0' },
   { id: 'disco', name: 'Saturday Night Heifer', line: 'Stayin’ a-hive? No, that’s bees. Dance!', bpm: 118, quirk: '', ground: '#d2571e', hide: '#fff1dc', patch: '#2c1f2e', udder: '#ff8fa6', lips: '#e0218a', lid: '#ffd84a', iris: '#6a3fb0' },
 ];
-export const PERFECT = 85, GOOD = 170, REACH = 380; // milliseconds either side of the beat
+export const PERFECT = 85, GOOD = 150, REACH = 380; // milliseconds either side of the beat
 const COUNT_IN = 4, SECONDS = 75;
 /** How much of the bowl one pull fills. Any full pull counts, so twenty always fill it; good timing needs only seven or so. */
-export const FILL = { perfect: .15, good: .11, any: .05 };
+export const FILL = { perfect: .16, good: .12, any: .05 };
 const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 
@@ -30,7 +30,7 @@ const BARS = {
 export function makeChart(bpm, crew, r = Math.random) {
   const ms = 60000 / bpm, bars = Math.round(SECONDS * 1000 / (ms * 4)), per = [[], [], [], []];
   for (let b = 0; b < bars; b++) {
-    const f = Math.min(1, b * ms * 4 / 16000); // busy after about fifteen seconds
+    const f = Math.min(1, b * ms * 4 / 7000); // busy after about seven seconds
     const kind = b % 4 === 3 ? 'all' : pick(f < .2 ? ['round', 'facing'] : f < .55 ? ['facing', 'left', 'right', 'gallop'] : ['gallop', 'canter', 'gallop', 'left'], r);
     const part = shuffle([0, 1, 2, 3], r); // deal the turns afresh each bar: it is a race, so always going first would be unfair
     for (const p of crew) for (const x of BARS[kind][part[p]]) {
