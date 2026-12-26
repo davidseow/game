@@ -8,7 +8,7 @@ export function plug(context, off = false) {
   out = ctx.createGain(); out.gain.value = muted ? 0 : 1; out.connect(comp).connect(make).connect(ctx.destination);
   const rnd = (secs, shape) => { const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * secs), ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * shape(i / d.length); return b; };
   noise = rnd(2, () => 1); const conv = ctx.createConvolver(), damp = ctx.createBiquadFilter(), wet = ctx.createGain(); conv.buffer = rnd(.7, x => (1 - x) ** 4); damp.type = 'lowpass'; damp.frequency.value = 3200; wet.gain.value = .5; room = ctx.createGain(); room.connect(damp).connect(conv).connect(wet).connect(out);
-  musicBus = ctx.createGain(); musicBus.gain.value = .62; const warm = ctx.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 5200; musicBus.connect(warm).connect(out); const send = ctx.createGain(); send.gain.value = .3; warm.connect(send).connect(room);
+  musicBus = ctx.createGain(); musicBus.gain.value = .42; const warm = ctx.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 5200; musicBus.connect(warm).connect(out); const send = ctx.createGain(); send.gain.value = .3; warm.connect(send).connect(room);
 }
 /** Must be called from a tap: phones keep sound off until then. */
 export function wake() {
@@ -78,7 +78,7 @@ export function beat(cow, n, inMs, beatMs, cues) {
 }
 export const sfx = {
   /** Milk hitting the bowl: it rings higher as the bowl fills. */
-  squirt(p, fill = 0) { if (!live()) return; const t = ctx.currentTime, r = [1, 1.12, 1.25, .9][p]; const g = hiss(t, .2, .5, 1100 * r, 2900 * r, 1.6, out, .02); g.connect(room); hiss(t + .04, .22, .16, 5200, 3000, 1, out, .03); for (let i = 0; i < 5; i++) ping(t + .16 + i * .028 + Math.random() * .015, .06, .11, (420 + fill * 520) * (1 + Math.random() * .5), (700 + fill * 900) * (1 + Math.random() * .4)); },
+  squirt(p, fill = 0) { if (!live()) return; const t = ctx.currentTime, r = [1, 1.12, 1.25, .9][p]; const g = hiss(t, .2, 1, 1100 * r, 2900 * r, 1.6, out, .02); g.connect(room); hiss(t + .04, .22, .3, 5200, 3000, 1, out, .03); for (let i = 0; i < 5; i++) ping(t + .16 + i * .028 + Math.random() * .015, .06, .2, (420 + fill * 520) * (1 + Math.random() * .5), (700 + fill * 900) * (1 + Math.random() * .4)); },
   grab() { if (live()) hiss(ctx.currentTime, .09, .16, 500, 900, 3, out, .03); },
   creak() { if (live()) hiss(ctx.currentTime, .16, .12, 700, 1500, 8, out, .05); },
   boing() { if (live()) { hiss(ctx.currentTime, .1, .2, 900, 350, 4); ping(ctx.currentTime, .16, .16, 170, 300); } },
