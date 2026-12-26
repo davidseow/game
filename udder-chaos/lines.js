@@ -8,7 +8,7 @@ export const LINES = {
   cross: ['I’ve had better from a machine.', 'I’m not in the moo-d for this.', 'You’re skating on thin milk.', 'My hoof is getting itchy.', 'I’ve got a boot with your name on.'],
   fury: ['LAST WARNING. HOOF INCOMING.', 'I WILL KICK THE BUCKET.', 'HAVE A COW? I AM THE COW.'],
   swish: ['Oops. Tail.', 'Fly. Don’t mind me.', 'Swish you were here.'],
-  dark: ['Lights out!', 'What moo-sic they make.', 'Fangs for waiting.'],
+  dark: ['Lights out!', 'Mood lighting, darling.', 'Oh là là. Who’s that?'],
   last: ['This is the last straw.', 'Two farmers. One big cheese.', 'It’s butter or worse now.'],
   heckle: ['Boo! Moo! Boo!', 'I was robbed!', 'My nan milks faster!', 'Moo-ve over!', 'Ref!'],
 };
