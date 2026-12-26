@@ -236,7 +236,7 @@ function knockedOut(loser, rank, bowls) {
 /** What the cow thinks of each farmer. No joke is told twice in one game. */
 function reviews(who) {
   const used = [], said = {};
-  for (const p of who) { const r = REVIEWS[verdict(tally[p])], line = pick(r.lines.filter(s => !used.includes(s))); used.push(line); said[p] = { stars: r.stars, line }; }
+  for (const p of who) { const r = REVIEWS[verdict(tally[p])], line = pick(r.lines.filter(s => !used.includes(s))); used.push(line); said[p] = { stars: r.stars, line: line.replace(/\{(\w+)\}/, (_, k) => tally[p][k]) }; }
   return said;
 }
 function champion() {
