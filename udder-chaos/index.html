@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#4f9a54">
+  <title>Udder Chaos</title>
+  <meta name="description" content="Four friends, one phone, one very cross cow. Grab a teat each and pull together.">
+  <meta property="og:title" content="Udder Chaos">
+  <meta property="og:description" content="Four friends, one phone, one very cross cow. Grab a teat each and pull together.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <svg id="barn" aria-label="A cow's udder with four teats, one for each side of the phone"></svg>
+    <canvas id="splash"></canvas>
+    <p class="say" id="say0" aria-live="polite"></p><p class="say" id="say1" aria-hidden="true"></p><p class="say" id="say2" aria-hidden="true"></p><p class="say" id="say3" aria-hidden="true"></p>
+    <div id="foot"></div>
+    <button id="quit" aria-label="Leave this round">✕</button>
+    <section id="sheet"></section>
+    <section id="photo" hidden>
+      <video id="cam" playsinline muted></video>
+      <div id="stage"><canvas id="shot" width="1080" height="1440"></canvas><b id="count"></b><div id="flash"></div></div>
+      <p id="note"></p>
+      <div id="tools"></div>
+    </section>
+  </main>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
