@@ -3,40 +3,44 @@ const wrap = (inner, extra = '') => `<g ${extra} stroke-linejoin="round" stroke-
 const INK = '#2a1a22';
 /** Her faces. The first four are her temper, from 0 to 3; the rest come and go while she is milked. */
 const FACES = {
-  happy: ['open', 'lash', 'smile'], calm: ['half', '', 'flat'], cross: ['open', 'frown', 'sad'], furious: ['red', 'glare', 'roar'],
+  happy: ['open', '', 'smile'], calm: ['half', '', 'flat'], cross: ['open', 'frown', 'sad'], furious: ['red', 'glare', 'roar'],
   uneasy: ['side', 'worry', 'wobble'], wince: ['wink', 'worry', 'teeth'], grimace: ['shut', 'glare', 'teeth'], shock: ['wide', 'up', 'o'], bliss: ['smiling', '', 'grin'], tired: ['half', 'worry', 'tongue'],
 };
-/** Her head, about 120 wide, centred on 0,0. `face` is a name from FACES, or 0 to 3 for her temper. */
+/** Her head, about 130 wide, centred on 0,0: big made-up eyes, long lashes, rosy cheeks and lipstick. `face` is a name from FACES, or 0 to 3 for her temper. */
 export function cowHead(c, face = 0) {
-  const s = `stroke="${INK}" stroke-width="3.5"`, thick = `stroke="${INK}" stroke-width="5.5" fill="none"`, [eyes, brow, mouth] = typeof face === 'number' ? Object.values(FACES)[face] : FACES[face];
-  const ear = x => `<path d="M${x * 32} -18 C${x * 48} -36 ${x * 70} -26 ${x * 66} -12 C${x * 58} 0 ${x * 42} -4 ${x * 32} -8Z" fill="${c.patch}" ${s}/><path d="M${x * 40} -17 Q${x * 54} -24 ${x * 59} -14 Q${x * 50} -9 ${x * 40} -13Z" fill="${c.udder}"/>`;
-  const horn = x => `<path d="M${x * 14} -40 Q${x * 34} -44 ${x * 30} -64 Q${x * 44} -44 ${x * 28} -30Z" fill="#f2d9a0" ${s}/>`;
-  const ball = (x, r, dot, dx = 0, dy = 2, ink = INK) => `<circle cx="${x * 17}" cy="-12" r="${r}" fill="#fff" ${s}/><circle cx="${x * 16 + dx}" cy="${-12 + dy}" r="${dot}" fill="${ink}"/>${dot > 4 ? `<circle cx="${x * 16 + dx + 1.6}" cy="${-14 + dy}" r="1.6" fill="#fff"/>` : ''}`;
-  const squeeze = x => `<circle cx="${x * 17}" cy="-12" r="11" fill="${c.hide}"/><path d="M${x * 27} -21 L${x * 9} -12 L${x * 27} -4" ${thick}/>`; // screwed up tight: > <
-  const eye = x => ({ open: () => ball(x, 9.5, 4.6), red: () => ball(x, 9.5, 3, 0, 2, '#c3121f'), wide: () => ball(x, 13, 2.6, 0, 0), side: () => ball(x, 10, 4.2, 4, 3), shut: () => squeeze(x), wink: () => x < 0 ? squeeze(x) : ball(x, 10.5, 3.4),
-    half: () => ball(x, 9.5, 4.6, 0, 4) + `<path d="M${x * 17 - 9.5} -12 a9.5 9.5 0 0 1 19 0Z" fill="${c.hide}" ${s}/>`, smiling: () => `<circle cx="${x * 17}" cy="-12" r="11" fill="${c.hide}"/><path d="M${x * 17 - 9} -8 Q${x * 17} -21 ${x * 17 + 9} -8" ${thick}/>` })[eyes]();
-  const lid = x => ({ lash: `<path d="M${x * 25} -20 l${x * 6} -5 M${x * 20} -23 l${x * 3} -6" ${s} fill="none"/>`, frown: `<path d="M${x * 28} -25 L${x * 8} -19" ${thick}/>`, glare: `<path d="M${x * 30} -31 L${x * 6} -20" ${thick}/>`, worry: `<path d="M${x * 29} -24 L${x * 10} -31" ${thick}/>`, up: `<path d="M${x * 28} -31 Q${x * 18} -40 ${x * 8} -33" ${thick}/>` })[brow] ?? '';
-  const M = { smile: `<path d="M-13 27 Q0 40 13 27" fill="none" ${s}/>`, flat: `<path d="M-11 31 H11" fill="none" ${s}/>`, sad: `<path d="M-12 34 Q0 26 12 34" fill="none" ${s}/>`, roar: `<path d="M-14 36 Q0 20 14 36Z" fill="#7a1020" ${s}/>`, wobble: `<path d="M-15 32 q5 -6 10 0 t10 0 t10 0" fill="none" ${s}/>`,
-    teeth: `<rect x="-21" y="24" width="42" height="16" rx="6" fill="#fff" ${s}/><path d="M-21 32 H21 M-11 24 V40 M0 24 V40 M11 24 V40" fill="none" stroke="${INK}" stroke-width="2.4"/>`, o: `<ellipse cy="34" rx="10" ry="11" fill="#7a1020" ${s}/>`, grin: `<path d="M-17 25 Q0 29 17 25 Q12 43 0 43 Q-12 43 -17 25Z" fill="#7a1020" ${s}/><path d="M-9 38 Q0 31 9 38 Q0 44 -9 38Z" fill="#ff6f88"/>`,
-    tongue: `<path d="M-15 29 Q0 35 15 29" fill="none" ${s}/><path d="M-2 32 C-4 48 0 56 7 55 C15 54 14 42 11 31Z" fill="#ff6f88" ${s}/><path d="M5 36 V46" fill="none" stroke="#c93a58" stroke-width="2.5"/>` };
+  const s = `stroke="${INK}" stroke-width="3.2"`, thick = `stroke="${INK}" stroke-width="4.6" fill="none"`, [eyes, brow, mouth] = typeof face === 'number' ? Object.values(FACES)[face] : FACES[face];
+  const ear = x => `<path d="M${x * 32} -20 C${x * 44} -34 ${x * 66} -26 ${x * 68} -8 C${x * 58} 4 ${x * 42} 0 ${x * 33} -7Z" fill="${c.patch}" ${s}/><path d="M${x * 40} -17 Q${x * 54} -22 ${x * 61} -9 Q${x * 50} -4 ${x * 40} -11Z" fill="${c.udder}"/><circle cx="${x * 60}" cy="6" r="5" fill="#ffd84a" ${s} />`;
+  const horn = x => `<path d="M${x * 15} -43 Q${x * 27} -46 ${x * 26} -58 Q${x * 36} -46 ${x * 27} -35Z" fill="#fbe3b4" ${s}/>`;
+  const lashes = (x, y, up = -1) => `<path d="M${x * 26} ${y} q${x * 7} ${up * 1} ${x * 11} ${up * 7} M${x * 23} ${y + up * 5} q${x * 5} ${up * 3} ${x * 7} ${up * 9} M${x * 18} ${y + up * 7.5} q${x * 2} ${up * 4} ${x * 2} ${up * 9}" stroke="${INK}" stroke-width="3.6" fill="none"/>`;
+  const shade = x => `<path d="M${x * 17 - 12.5} -14 C${x * 17 - 12} -29 ${x * 17 + 12} -29 ${x * 17 + 12.5} -14 C${x * 17 + 8} -23 ${x * 17 - 8} -23 ${x * 17 - 12.5} -14Z" fill="${c.lid}" ${s}/>`;
+  const ball = (x, r, dot, dx = 0, dy = 1, iris = c.iris) => `<ellipse cx="${x * 17}" cy="-11" rx="${r}" ry="${r * 1.12}" fill="#fff" ${s}/><circle cx="${x * 16 + dx}" cy="${-10 + dy}" r="${dot}" fill="${iris}"/><circle cx="${x * 16 + dx}" cy="${-10 + dy}" r="${dot * .58}" fill="${INK}"/><circle cx="${x * 16 + dx + dot * .35}" cy="${-10 + dy - dot * .4}" r="${dot * .32}" fill="#fff"/>`;
+  const squeeze = x => `<path d="M${x * 28} -21 L${x * 9} -11 L${x * 28} -2" ${thick}/><path d="M${x * 29} -21 l${x * 9} -4 M${x * 29} -3 l${x * 9} 3" stroke="${INK}" stroke-width="3.6"/>`; // screwed up tight: > <
+  const eye = x => ({ open: () => ball(x, 12, 8) + shade(x) + lashes(x, -17), red: () => ball(x, 11.5, 4.5, 0, 1, '#d3142a') + shade(x) + lashes(x, -17), wide: () => ball(x, 14, 4) + lashes(x, -21), side: () => ball(x, 11.5, 6.4, 4, 2) + shade(x) + lashes(x, -17), shut: () => squeeze(x), wink: () => x < 0 ? squeeze(x) : ball(x, 11.5, 5) + lashes(x, -18),
+    half: () => ball(x, 11.5, 7, 0, 3) + `<path d="M${x * 17 - 13} -9 C${x * 17 - 13} -28 ${x * 17 + 13} -28 ${x * 17 + 13} -9Z" fill="${c.lid}" ${s}/>` + lashes(x, -10), smiling: () => `<path d="M${x * 17 - 11} -7 Q${x * 17} -23 ${x * 17 + 11} -7" ${thick}/>` + lashes(x, -11) })[eyes]();
+  const lid = x => ({ frown: `<path d="M${x * 28} -33 Q${x * 18} -32 ${x * 9} -25" ${thick}/>`, glare: `<path d="M${x * 30} -37 Q${x * 18} -35 ${x * 7} -25" ${thick}/>`, worry: `<path d="M${x * 28} -28 Q${x * 20} -37 ${x * 10} -37" ${thick}/>`, up: `<path d="M${x * 28} -33 Q${x * 18} -43 ${x * 9} -36" ${thick}/>` })[brow] ?? '';
+  const lips = d => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="11"/><path d="${d}" fill="none" stroke="${c.lips}" stroke-width="6"/>`, open = (d, fill = '#6d0f24') => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="11"/><path d="${d}" fill="${fill}" stroke="${c.lips}" stroke-width="5.5"/>`;
+  const M = { smile: lips('M-12 28 Q-5 33 0 31 Q5 33 12 28 Q0 41 -12 28') + `<path d="M-17 25 l-2 -3 M17 25 l2 -3" ${s}/>`, flat: lips('M-10 31 Q-4 28 0 30 Q4 28 10 31 Q0 35 -10 31'), sad: lips('M-11 34 Q-4 27 0 29 Q4 27 11 34 Q0 33 -11 34'), roar: open('M-13 37 Q-6 22 0 25 Q6 22 13 37 Q0 42 -13 37Z'), wobble: lips('M-13 31 q4 -5 9 0 t9 0 t9 0'),
+    teeth: open('M-17 26 Q0 22 17 26 Q19 38 13 39 Q0 42 -13 39 Q-19 38 -17 26Z', '#fff') + `<path d="M-15 32 H15 M-8 26 V38 M0 25 V39 M8 26 V38" fill="none" stroke="${INK}" stroke-width="1.8"/>`, o: open('M0 24 C10 24 10 42 0 42 C-10 42 -10 24 0 24Z'), grin: open('M-15 26 Q-5 30 0 28 Q5 30 15 26 Q11 42 0 42 Q-11 42 -15 26Z'),
+    tongue: lips('M-12 29 Q0 35 12 29') + `<path d="M0 32 C-2 46 1 53 7 53 C14 52 13 42 11 31Z" fill="#ff7f98" ${s}/><path d="M6 36 V45" stroke="#d14a68" stroke-width="2.2"/>` };
   const steam = mouth === 'roar' ? `<path d="M-38 24 q-14 -4 -16 8 M38 24 q14 -4 16 8" stroke="#fff" stroke-width="7" fill="none"/>` : '';
-  return wrap(`${extraBack[c.id] ?? ''}${ear(-1)}${ear(1)}${horn(-1)}${horn(1)}
-    <path d="M0 -46 C30 -46 37 -22 32 2 C30 24 26 44 0 46 C-26 44 -30 24 -32 2 C-37 -22 -30 -46 0 -46Z" fill="${c.hide}" ${s}/>
-    <path d="M3 -44 C28 -45 34 -24 31 -4 C22 6 8 4 5 -10 C3 -24 -2 -34 3 -44Z" fill="${c.patch}"/>
-    <ellipse cy="25" rx="32" ry="20" fill="${c.udder}" ${s}/><ellipse cx="-12" cy="15" rx="4" ry="5" fill="${INK}"/><ellipse cx="12" cy="15" rx="4" ry="5" fill="${INK}"/>
-    ${eye(-1)}${eye(1)}${M[mouth]}${steam}${extraFront[c.id] ?? ''}${lid(-1)}${lid(1)}`);
+  return wrap(`${extraBack[c.id] ?? ''}${horn(-1)}${horn(1)}${ear(-1)}${ear(1)}
+    <path d="M0 -47 C27 -47 38 -28 34 -6 C32 8 25 14 24 24 C22 42 12 46 0 46 C-12 46 -22 42 -24 24 C-25 14 -32 8 -34 -6 C-38 -28 -27 -47 0 -47Z" fill="${c.hide}" ${s}/>
+    <path d="M6 -45 C27 -44 36 -26 32 -5 C24 6 8 2 6 -12 C5 -24 0 -34 6 -45Z" fill="${c.patch}" opacity=".85"/>
+    <ellipse cy="27" rx="27" ry="18" fill="${c.udder}" ${s}/><ellipse cx="-9" cy="16" rx="2.8" ry="3.6" fill="${INK}"/><ellipse cx="9" cy="16" rx="2.8" ry="3.6" fill="${INK}"/><ellipse cx="-27" cy="7" rx="7" ry="4.5" fill="#ff6f91" opacity=".6"/><ellipse cx="27" cy="7" rx="7" ry="4.5" fill="#ff6f91" opacity=".6"/>
+    ${extraFront[c.id] ?? ''}${eye(-1)}${eye(1)}${lid(-1)}${lid(1)}${M[mouth]}${steam}`);
 }
-const line = `stroke="${INK}" stroke-width="3"`;
+const line = `stroke="${INK}" stroke-width="2.8"`, curl = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${line}/>`;
+const locks = f => [-1, 1].map(x => `<path d="M${x * 14} -48 C${x * 50} -56 ${x * 62} -20 ${x * 46} 4 C${x * 40} 20 ${x * 56} 28 ${x * 46} 44 C${x * 40} 54 ${x * 26} 48 ${x * 28} 34 L${x * 24} -20Z" fill="${f}" ${line}/>`).join('');
 const extraBack = {
-  dracula: `<path d="M-52 58 L-60 4 L-26 22 L0 60 L26 22 L60 4 L52 58Z" fill="#b3122e" ${line}/>`,
-  mootallica: `<path d="M-30 -44 C-70 -30 -64 40 -50 62 L-26 50 L0 58 L26 50 L50 62 C64 40 70 -30 30 -44Z" fill="#17131a" stroke="#6b5a63" stroke-width="2"/>`,
+  daisy: locks('#e8a13c'), rouge: `${[-34, -12, 12, 34].map(a => `<path transform="rotate(${a} 0 -40)" d="M0 -42 C-15 -60 -13 -82 0 -90 C13 -82 15 -60 0 -42Z" fill="${a % 34 ? '#e2203f' : '#ff6f8a'}" ${line}/>`).join('')}${locks('#7a1f2c')}`,
+  ballerina: curl(0, -58, 15, '#b9794e'), disco: [[-38, -34], [-52, -12], [-46, 14], [38, -34], [52, -12], [46, 14], [-20, -50], [20, -50], [0, -56]].map(([x, y]) => curl(x, y, 19, '#6b3a1c')).join(''),
 };
 const extraFront = {
-  daisy: `<g transform="translate(-26 -40)">${[0, 72, 144, 216, 288].map(a => `<ellipse cy="-9" rx="5.5" ry="8" fill="#fff" ${line} transform="rotate(${a})"/>`).join('')}<circle r="5.5" fill="#ffc72e" ${line}/></g>`,
-  mooriel: `<g fill="#ff5fa2" ${line}>${[-20, 0, 20].map(x => `<rect x="${x - 9}" y="-60" width="18" height="16" rx="7"/><path d="M${x - 3} -58 v12 M${x + 3} -58 v12"/>`).join('')}</g>`,
-  dracula: `<path d="M-10 32 l3 11 l4 -10Z M10 32 l-3 11 l-4 -10Z" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M-26 -36 Q0 -58 26 -36 Q8 -36 0 -22 Q-8 -36 -26 -36Z" fill="${INK}"/>`,
-  cowsmonaut: `<circle r="66" cy="-4" fill="#bfe6ff" fill-opacity=".22" stroke="#eef4ff" stroke-width="6"/><path d="M-46 -30 Q-36 -50 -16 -56" stroke="#fff" stroke-width="7" fill="none"/><path d="M40 -56 l14 -18" ${line}/><circle cx="55" cy="-76" r="6" fill="#ff4d4d" ${line}/>`,
-  mootallica: `<path d="M-28 2 l4 -5 l4 5 l-4 8Z" fill="#17131a"/><rect x="-34" y="-48" width="68" height="10" rx="4" fill="#d9202e" ${line}/>`,
+  daisy: `<path d="M-30 -30 C-20 -52 14 -54 30 -34 C16 -38 8 -40 -2 -34 C-10 -30 -20 -26 -30 -30Z" fill="#e8a13c" ${line}/><g transform="translate(-27 -41)">${[0, 72, 144, 216, 288].map(a => `<ellipse cy="-8" rx="5" ry="7" fill="#fff" ${line} transform="rotate(${a})"/>`).join('')}<circle r="5" fill="#ffc72e" ${line}/></g>`,
+  mooriel: `<g fill="#ff5fa2" ${line}>${[-24, 0, 24].map(x => `<rect x="${x - 11}" y="${-58 + Math.abs(x) * .3}" width="22" height="18" rx="8"/><path d="M${x - 4} ${-56 + Math.abs(x) * .3} v14 M${x + 4} ${-56 + Math.abs(x) * .3} v14"/>`).join('')}</g>`,
+  rouge: `<path d="M-33 -30 Q0 -50 33 -30 L32 -38 Q0 -58 -32 -38Z" fill="#ffd84a" ${line}/><path d="M0 -55 l7 9 l-7 9 l-7 -9Z" fill="#e2203f" ${line}/><circle cx="15" cy="19" r="1.8" fill="${INK}"/>`,
+  ballerina: `<path d="M-31 -31 C-22 -52 22 -52 31 -31 C16 -42 -16 -42 -31 -31Z" fill="#b9794e" ${line}/><path d="M-20 -43 L-16 -58 L-8 -48 L0 -64 L8 -48 L16 -58 L20 -43 Q0 -50 -20 -43Z" fill="#ffe9a8" ${line}/><circle cy="-52" r="3" fill="#ff7fb0" ${line}/>`,
+  disco: `<path d="M-32 -30 Q0 -46 32 -30 L32 -39 Q0 -56 -32 -39Z" fill="#ff4fa3" ${line}/><path d="M0 -55 l3 6 l7 1 l-5 5 l1 7 l-6 -3 l-6 3 l1 -7 l-5 -5 l7 -1Z" fill="#ffd84a" ${line}/>`,
 };
 /** Her belly seen from the bucket: hide, patches, legs and tail root. W is the screen width, S the scale. */
 export function belly(c, W, S) {

@@ -2,7 +2,7 @@
 import { CORNERS, Round, makeChart, seats, herd, accuracy, pick, COWS } from './core.js';
 import { cowHead, GLASS, milkPath, belly, udder, teatPath, hoof, tail } from './cow.js';
 import { NAMES, LINES, OUT, WIN, PLACES, CAPTIONS } from './lines.js';
-import { sfx, beat as band, wake, suspend, isMuted, setMuted } from './sound.js';
+import { sfx, beat as band, wake, suspend, inRound, isMuted, setMuted } from './sound.js';
 import { track } from './analytics.js';
 import * as cam from './photo.js';
 
@@ -17,7 +17,7 @@ const bots = new Set(), later = (ms, f) => timers.push(setTimeout(f, ms)), clear
 
 // ---- The udder and the bowls -------------------------------------------------------------------------------------
 let W = 390, H = 844, S = 1, el = {};
-const teats = CORNERS.map(c => ({ ...c, x: 0, y: 0, vx: 0, vy: 0, held: null, pull: 0, glow: 0, tint: '#fff', word: '', wordT: 0, botAt: 0, fill: 0, fillTo: 0, slosh: 0, swell: 0, puff: 0, pv: 0 }));
+const teats = CORNERS.map(c => ({ ...c, x: 0, y: 0, vx: 0, vy: 0, held: null, pull: 0, wantO: 0, wantS: 0, full: false, glow: 0, tint: '#fff', word: '', wordT: 0, botAt: 0, fill: 0, fillTo: 0, slosh: 0, swell: 0, puff: 0, pv: 0 }));
 function layout() {
   W = innerWidth; H = innerHeight; S = Math.min(W / 390, H / 720, 1.6);
   for (const q of teats) { // the same reach for everyone; the bowls sit out in the corners
@@ -47,12 +47,12 @@ function build() {
 }
 let shownFace = '', faceAt = 0, jolt = '', joltTill = 0, temper = 0, pulls = [], strain = 0, tug = 0, look = 0, lookTo = 0, rageBar = 0, rageTo = 0, toil = 0, swishAt = -1e9, darkFrom = -1e9, darkTo = -1e9, kickAt = -1e9, kicked = -1, beatN = -1;
 const drops = [];
-/** Milk flies from the teat to that player's bowl, or splashes on the grass around it. */
-function squirt(i, hit = true) {
+/** Milk flies from the teat into that player's bowl. */
+function squirt(i) {
   const q = teats[i]; q.swell = 0; q.pv -= 1.3; const ox = W / 2 + q.x, oy = H / 2 + q.y;
-  const top = -q.sy * 24 * S; pulls.push(performance.now()); if (hit) q.slosh = 1;
-  for (let k = 0; k < 24; k++) { const a = Math.random() * 7, d = (60 + Math.random() * 24) * S, x = hit ? (Math.random() - .5) * 62 * S : Math.cos(a) * d, y = hit ? top + (Math.random() - .5) * 10 * S : Math.sin(a) * d; drops.push({ x: ox, y: oy, ox, oy, tx: W / 2 + q.wx + x, ty: H / 2 + q.wy + y, t: -k * .006, d: .2 + Math.random() * .12, r: (2.5 + Math.random() * 5) * S, hit, splat: 0 }); }
-  sfx.squirt(i);
+  const top = -q.sy * 24 * S; pulls.push(performance.now()); q.slosh = 1;
+  for (let k = 0; k < 24; k++) drops.push({ x: ox, y: oy, ox, oy, tx: W / 2 + q.wx + (Math.random() - .5) * 62 * S, ty: H / 2 + q.wy + top + (Math.random() - .5) * 10 * S, t: -k * .006, d: .2 + Math.random() * .12, r: (2.5 + Math.random() * 5) * S, hit: true, splat: 0 });
+  sfx.squirt(i, q.fillTo);
 }
 function flood(x = 0, y = 0) { for (let k = 0; k < 130; k++) { const a = Math.random() * 7, v = (60 + Math.random() * 420) * S, ox = W / 2 + x, oy = H / 2 + y; drops.push({ x: ox, y: oy, ox, oy, tx: ox + Math.cos(a) * v, ty: oy + Math.sin(a) * v, t: 0, d: .25 + Math.random() * .35, r: (5 + Math.random() * 15) * S, hit: false, splat: 0 }); } }
 
@@ -62,34 +62,40 @@ const cornerOf = e => teats.findIndex(q => (e.clientX >= W / 2) === (q.sx > 0) &
 let heckled = 0;
 addEventListener('pointerdown', e => {
   if (!active() || e.target.closest('button')) return; const i = cornerOf(e), q = teats[i];
-  if (out.includes(i) && performance.now() - heckled > 2500) { heckled = performance.now(); wake(); sfx.moo(1); say(`${names[i]}: ${pick(LINES.heckle)}`, 1100); } // kicked out, but not silenced
+  if (out.includes(i) && performance.now() - heckled > 2500) { heckled = performance.now(); wake(); moo(1); say(`${names[i]}: ${pick(LINES.heckle)}`, 1100); } // kicked out, but not silenced
   if (q.held !== null || bots.has(i) || !crew.includes(i)) return;
-  q.held = e.pointerId; q.px = e.clientX; q.py = e.clientY; thumbs.set(e.pointerId, i); if (screen === 'lobby') wake(); sfx.grab(i);
+  q.held = e.pointerId; q.wantO = q.wantS = 0; q.full = false; q.px = e.clientX; q.py = e.clientY; thumbs.set(e.pointerId, i); if (screen === 'lobby') wake(); sfx.grab(i);
 });
-addEventListener('pointermove', e => { const q = teats[thumbs.get(e.pointerId)]; if (q) drag(q, e.clientX - q.px, e.clientY - q.py); });
-function drag(q, dx, dy) { // the teat follows the thumb, but only so far
-  const out = dx * q.ux + dy * q.uy, side = -dx * q.uy + dy * q.ux, o = Math.max(-14, Math.min(q.max, out)), s = Math.max(-34, Math.min(34, side));
-  q.pull = Math.max(0, o); q.x = q.rx + q.ux * o - q.uy * s; q.y = q.ry + q.uy * o + q.ux * s; q.vx = q.vy = 0;
-}
-const enough = q => q.pull >= 26 * S;
-addEventListener('pointerup', e => { const i = thumbs.get(e.pointerId); if (i === undefined) return; thumbs.delete(e.pointerId); wake(); letGo(i, e.timeStamp || performance.now()); });
+addEventListener('pointermove', e => { const q = teats[thumbs.get(e.pointerId)]; if (!q) return; const dx = e.clientX - q.px, dy = e.clientY - q.py; q.wantO = Math.max(-14 * S, Math.min(q.max, dx * q.ux + dy * q.uy)); q.wantS = Math.max(-34 * S, Math.min(34 * S, -dx * q.uy + dy * q.ux)); });
+function place(q, out, side = 0) { q.pull = Math.max(0, out); q.x = q.rx + q.ux * out - q.uy * side; q.y = q.ry + q.uy * out + q.ux * side; q.vx = q.vy = 0; }
+/** A held teat is stretchy: it follows the thumb at its own pace, about half a second to a full pull. */
+function stretch(q, dt) { const now = (q.x - q.rx) * q.ux + (q.y - q.ry) * q.uy, side = -(q.x - q.rx) * q.uy + (q.y - q.ry) * q.ux, step = q.max / .5 * dt; place(q, now + Math.max(-step * 2, Math.min(step, q.wantO - now)), side + (q.wantS - side) * Math.min(1, dt * 14)); if (enough(q) && !q.full) { q.full = true; sfx.creak(); } }
+const enough = q => q.pull >= q.max * .72; // far enough for a full squirt
+addEventListener('pointerup', e => { const i = thumbs.get(e.pointerId); if (i === undefined) return; thumbs.delete(e.pointerId); wake(); letGo(i, clock(e)); });
+/** When a touch happened. Some phones stamp touches with a clock that has drifted, so a stamp that is not from just now is ignored. */
+function clock(e) { const now = performance.now(), age = now - e.timeStamp; return age >= 0 && age < 120 ? e.timeStamp : now; }
 addEventListener('pointercancel', e => { // a palm or a fifth finger: the phone drops everyone, so nobody is blamed
-  const i = thumbs.get(e.pointerId); if (i === undefined) return; thumbs.delete(e.pointerId); teats[i].held = null; teats[i].pull = 0; round?.forgive(performance.now() - t0);
+  const i = thumbs.get(e.pointerId); if (i === undefined) return; thumbs.delete(e.pointerId); teats[i].held = null; teats[i].pull = 0; 
 });
 for (const n of ['touchstart', 'touchmove']) document.addEventListener(n, e => { if (active() && !e.target.closest?.('button')) e.preventDefault(); }, { passive: false });
 for (const n of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
 function dropAll() { thumbs.clear(); for (const q of teats) { q.held = null; q.pull = 0; } }
 function letGo(i, at) {
   const q = teats[i], ok = enough(q); q.held = null; q.pull = 0; q.vx = -q.ux * 700; q.vy = -q.uy * 700; if (!active()) return;
-  if (!ok) return sfx.boing(); const r = screen === 'play' && round ? round.release(i, at - t0) : null; squirt(i, !r || r.grade === 'perfect' || r.grade === 'good'); graded(i, r);
+  if (!ok) { sfx.boing(); if (at - q.shortAt < 1500 || screen === 'lobby') note(q, 'Pull further!', '#fff'); q.shortAt = at; return; }
+  const r = screen === 'play' && round ? round.release(i, at - t0) : null; squirt(i); graded(i, r);
 }
 let slips = 0, spoke = 0;
-const WORDS = { perfect: 'Perfect!', good: 'Good', early: 'Too soon', late: 'Too late', miss: 'Missed!', dry: 'Spilt!' }, TINT = { perfect: '#ffe14d', good: '#9df08a', early: '#ff8379', late: '#ff8379', miss: '#ff8379', dry: '#ff8379' };
-function graded(i, r) {
-  if (!r) return; const q = teats[i]; q.word = WORDS[r.grade]; q.wordT = 1; q.tint = TINT[r.grade]; q.glow = 1; q.fillTo = round.bowl(i);
-  if (r.grade !== 'perfect' && r.grade !== 'good') { slips++; react('shock', 520); }
-  if (r.together) { react('bliss', 900); say(pick(LINES.all), 1100, true); sfx.together(); }
+const WORDS = { perfect: 'Perfect!', good: 'Good!' };
+function note(q, word, tint) { q.word = word; q.wordT = 1; q.tint = tint; }
+function graded(i, r) { // every pull fills the bowl; only the good ones get a word
+  if (!r) return; const q = teats[i], ok = r.grade === 'perfect' || r.grade === 'good'; q.fillTo = round.bowl(i);
+  if (ok) { note(q, WORDS[r.grade], r.grade === 'perfect' ? '#ffe14d' : '#9df08a'); q.glow = 1; } else if (r.grade !== 'free' && ++slips % 3 === 0) { react('shock', 520); moo(1); }
+  if (r.together) { react('bliss', 900); say(pick(LINES.all), 1100, true); sfx.together(); moo(0); }
 }
+let mooed = 0;
+/** She moos often, but never over herself. */
+function moo(kind, gap = 1800) { const now = performance.now(); if (now - mooed < gap) return; mooed = now; sfx.moo(kind); }
 
 // ---- The cow speaks, to both ends of the phone -------------------------------------------------------------------
 let sayTimer;
@@ -109,7 +115,8 @@ function frame(now) {
   for (const i of crew) {
     const q = teats[i];
     if (bots.has(i) && screen === 'play') bot(i, q, t);
-    else if (q.held === null) for (let k = 0; k < 2; k++) { const h = dt / 2; q.vx += (-(q.x - q.rx) * 900 - q.vx * 15) * h; q.vy += (-(q.y - q.ry) * 900 - q.vy * 15) * h; q.x += q.vx * h; q.y += q.vy * h; }
+    else if (q.held !== null) stretch(q, dt);
+    else for (let k = 0; k < 2; k++) { const h = dt / 2; q.vx += (-(q.x - q.rx) * 900 - q.vx * 15) * h; q.vy += (-(q.y - q.ry) * 900 - q.vy * 15) * h; q.x += q.vx * h; q.y += q.vy * h; }
     el['t' + i].setAttribute('d', teatPath(q.bx, q.by, q.x, q.y, q.rest, S));
     const mx = q.x - q.bx, my = q.y - q.by, l = Math.hypot(mx, my) || 1, nx = -my / l, ny = mx / l, side = (nx + ny < 0 ? 9 : -9) * S * Math.min(1, q.rest / l); // a wet shine along the lit side
     el['s' + i].setAttribute('d', `M${q.bx + mx * .52 + nx * side} ${q.by + my * .52 + ny * side} L${q.bx + mx * .86 + nx * side} ${q.by + my * .86 + ny * side}`);
@@ -132,11 +139,11 @@ function frame(now) {
 /** Her face: she winces at each tug, grits her teeth when the pulls come quickly, and gets hot, sweaty and worn out as the round goes on. */
 function feel(now, dt, t) {
   const live = screen === 'play' && round, most = Math.max(0, ...crew.map(p => teats[p].pull / teats[p].max)); pulls = pulls.filter(x => now - x < 2000);
-  toil = live ? Math.max(0, Math.min(1, t / chart.end)) : screen === 'over' ? toil : 0; const quick = Math.max(0, Math.min(1, (pulls.length / crew.length - .5) / 1.1));
+  toil += ((live || screen === 'over' ? Math.max(...crew.map(p => teats[p].fill)) : 0) - toil) * Math.min(1, dt * 2); const quick = Math.max(0, Math.min(1, (pulls.length / crew.length - .5) / 1.1));
   strain += (Math.min(1, quick * .65 + toil * .45) - strain) * Math.min(1, dt * 3); tug += (most - tug) * Math.min(1, dt * 14);
   const face = screen === 'over' ? 'furious' : now < joltTill ? jolt : most > .45 ? (strain > .42 ? 'grimace' : 'wince') : rageBar > .8 ? 'furious' : rageBar > .5 ? 'cross' : toil > .6 ? 'tired' : strain > .3 ? 'uneasy' : live && toil > .15 ? 'calm' : 'happy';
   if (face !== shownFace && now - faceAt > 170) { for (const k of [0, 1]) el['face' + k].innerHTML = cowHead(cow, face); shownFace = face; faceAt = now; }
-  const step = rageBar > .8 ? 3 : rageBar > .55 ? 2 : rageBar > .3 ? 1 : 0; if (step > temper && live) sfx.moo(step); temper = step;
+  const step = rageBar > .8 ? 3 : rageBar > .55 ? 2 : rageBar > .3 ? 1 : 0; if (step > temper && live) moo(step === 3 ? 3 : 2); temper = step;
   look += (lookTo - look) * Math.min(1, dt * 5); const shake = (strain * tug + (face === 'furious' ? .7 : 0)) * Math.sin(now / 19) * 3.5, nod = 1 + .035 * Math.max(0, Math.cos(t / (chart?.ms ?? 600) * Math.PI * 2));
   for (const k of [0, 1]) {
     el['f' + k].setAttribute('transform', `translate(${shake} 0) rotate(${k ? -look : look}) scale(${.84 * S * nod * (1 + tug * .07)} ${.84 * S * nod * (1 - tug * .09)})`); el['hot' + k].setAttribute('opacity', Math.min(.42, toil * .2 + rageBar * .25 + strain * tug * .14));
@@ -161,32 +168,33 @@ function splash(dt) {
 function bot(i, q, t) { // only for testing (?test): steady, not perfect
   const c = round && !round.result ? round.next(i) : null; if (!c) { q.x += (q.rx - q.x) * .2; q.y += (q.ry - q.y) * .2; return; }
   if (q.cue !== c) { q.cue = c; q.botAt = c.t + (Math.random() + Math.random() - 1) * (120 + i * 70); }
-  const left = q.botAt - t; if (left <= 0) { drag(q, q.ux * q.max * .8, q.uy * q.max * .8); q.cue = null; letGo(i, t0 + q.botAt); } else if (left < 420) { const o = q.max * .8 * (1 - left / 420); drag(q, q.ux * o, q.uy * o); }
+  const left = q.botAt - t; if (left <= 0) { place(q, q.max); q.cue = null; letGo(i, t0 + q.botAt); } else if (left < 480) place(q, q.max * (1 - left / 480));
 }
 /** One frame of a round: the band, missed pulls, tricks, and the end. */
 function step(t, now) {
   const n = Math.floor((t + 140) / chart.ms); // book each beat a little early so the band never stumbles
-  while (beatN < n) { beatN++; if (beatN * chart.ms < chart.end - 500) band(cow, beatN, beatN * chart.ms - t, chart.ms, chart.cues.filter(c => c.beat === beatN)); onBeat(beatN, now, t); }
-  for (const m of round.tick(t)) graded(m.p, m);
+  while (beatN < n) { beatN++; if (!round.result) band(cow, beatN, beatN * chart.ms - t, chart.ms, chart.cues.filter(c => c.beat === beatN)); onBeat(beatN, now, t); }
+  round.tick(t);
   if (round.result) finish();
 }
 function badges() { const r = round.ranking(); for (const p of crew) el['k' + p].textContent = p === r[0] ? '👑' : p === r.at(-1) ? '🥾' : ''; } // who leads, and who is about to get the boot
 function onBeat(n, now, t) {
   if (n < 4) { say(n < 3 ? String(3 - n) : 'MILK!', chart.ms * .8, true); return; }
   rageTo = Math.min(1, round.anger / 100); if (n % 4) return; const bar = n / 4, quiet = now - spoke > 2600;
-  if (bar > 2) badges(); if (bar % 2 === 0) lookTo = teats[bar > 2 && Math.random() < .6 ? round.ranking().at(-1) : pick(crew)].sx * -9;
+  if (bar > 1) badges(); if (bar % 2 === 0) lookTo = teats[bar > 2 && Math.random() < .6 ? round.ranking().at(-1) : pick(crew)].sx * -9;
   if ((cow.quirk === 'swish' && bar % 4 === 2) || (rageTo > .6 && bar % 5 === 0)) { swishAt = now; sfx.swish(); if (quiet) return say(pick(LINES.swish)); }
   if (cow.quirk === 'dark' && bar % 4 === 0) { darkFrom = t + 140; darkTo = darkFrom + chart.ms * 6; return say(pick(LINES.dark), 1300); }
+  if (bar % 3 === 0) moo(strain > .4 ? 2 : 0);
   if (quiet) { if (rageTo > .8) say(pick(LINES.fury), 1500, true); else if (slips) say(pick(rageTo > .45 ? LINES.cross : LINES.slip)); else if (bar % 2) say(pick(LINES.good)); }
   slips = 0;
 }
 
 // ---- Screens -----------------------------------------------------------------------------------------------------
 function show(html, wire = {}) { sheet.innerHTML = html; sheet.classList.add('on'); sheet.scrollTop = 0; for (const [id, f] of Object.entries(wire)) sheet.querySelector('#' + id)?.addEventListener('click', e => { wake(); sfx.tick(1); f(e); }); }
-function go(name) { clearTimers(); hush(); dropAll(); screen = name; $('photo').hidden = name !== 'photo'; sheet.classList.toggle('on', !['lobby', 'play', 'over', 'photo'].includes(name)); $('quit').hidden = !active(); }
+function go(name) { inRound(name === 'over'); clearTimers(); hush(); dropAll(); screen = name; $('photo').hidden = name !== 'photo'; sheet.classList.toggle('on', !['lobby', 'play', 'over', 'photo'].includes(name)); $('quit').hidden = !active(); }
 function title() {
   go('title'); cow = COWS[0]; build();
-  show(`<h1>Udder<br>Chaos</h1>${headSvg(cow, 0)}<p>Fill your bowl. The emptiest one gets kicked out, until one farmer is left.</p>
+  show(`<h1>Udder<br>Chaos</h1>${headSvg(cow, 0)}<p>First full bowl ends the round. The emptiest gets kicked out, until one farmer is left.</p>
     <h2>How many farmers?</h2><div class="row">${[2, 3, 4].map(n => `<button class="go hot num" id="n${n}">${n}</button>`).join('')}</div><button class="soft" id="mute">${isMuted() ? 'Sound is off' : 'Sound is on'}</button>`,
   { n2: () => setup(2), n3: () => setup(3), n4: () => setup(4), mute: () => { setMuted(!isMuted()); $('mute').textContent = isMuted() ? 'Sound is off' : 'Sound is on'; } });
 }
@@ -204,19 +212,19 @@ function newGame() { crew = seats(names.filter(Boolean).length); out = []; cows 
 let heldSince = 0;
 function lobby(note = '') {
   cow = cows[out.length]; round = null; chart = null; kicked = -1; rageTo = rageBar = strain = temper = joltTill = 0; pulls = []; for (const q of teats) q.fill = q.fillTo = q.wordT = q.glow = 0; build(); go('lobby'); darkTo = swishAt = -1e9; heldSince = 0; lookTo = 0;
-  const tips = [note || (crew.length === 2 ? pick(LINES.last) : `I’m ${cow.name}. ${cow.line}`), 'Phone flat. Thumbs on your teats!', 'Pull to your bowl. Let go when your ring closes.', ...LINES.lobby]; let i = 0; const talk = () => { say(tips[i++ % tips.length], 3400); later(3700, talk); }; talk();
+  const tips = [note || (crew.length === 2 ? pick(LINES.last) : `I’m ${cow.name}. ${cow.line}`), 'Phone flat. Thumbs on your teats!', 'Pull right to your bowl, then let go. Every pull counts!', 'Let go as your ring closes to fill up faster.', ...LINES.lobby]; let i = 0; const talk = () => { say(tips[i++ % tips.length], 3400); later(3700, talk); }; talk(); later(500, () => moo(0, 0)); // hello
   const check = () => { if (crew.every(p => teats[p].held !== null || bots.has(p))) { heldSince ||= performance.now(); if (performance.now() - heldSince > 900) return start(); } else heldSince = 0; later(100, check); }; check();
 }
 function start() {
-  clearTimers(); screen = 'play'; chart = makeChart(cow.bpm, crew); round = new Round(chart, cow.fuss); t0 = performance.now() + 500; beatN = -1; slips = 0;
+  clearTimers(); screen = 'play'; inRound(true); chart = makeChart(cow.bpm, crew); round = new Round(chart); t0 = performance.now() + 500; beatN = -1; slips = 0;
   track('round_start', { cow: cow.id, players: crew.length, round: out.length + 1, game_number: games });
 }
 function finish() {
   const now = performance.now(), secs = Math.round((now - t0) / 1000), rank = round.ranking(), loser = rank.at(-1), acc = crew.map(p => accuracy(round.stats[p])); go('over'); rageTo = 1; for (const p of crew) { teats[p].fillTo = round.bowl(p); el['k' + p].textContent = ''; }
   track('round_end', { cow: cow.id, outcome: round.result, seconds: secs, accuracy: Math.round(100 * acc.reduce((a, b) => a + b, 0) / acc.length), best_bowl: Math.round(100 * round.bowl(rank[0])), worst_bowl: Math.round(100 * round.bowl(loser)), players: crew.length, round: out.length + 1, game_number: games });
-  say(round.result === 'kick' ? 'RIGHT. THAT’S IT!' : 'And the emptiest bowl is…', 1700, true); sfx.drum(); lookTo = teats[loser].sx * -14;
-  later(1900, () => { kicked = loser; kickAt = performance.now(); say(`${names[loser]}!`, 1900, true); later(110, () => { sfx.kick(); flood(teats[loser].wx, teats[loser].wy); app.classList.add('shake'); navigator.vibrate?.([60, 40, 160]); }); later(800, () => app.classList.remove('shake')); });
-  later(4300, () => { const bowls = Object.fromEntries(rank.map(p => [p, round.bowl(p)])); out.push(loser); crew = crew.filter(p => p !== loser); crew.length === 1 ? champion() : knockedOut(loser, rank, bowls); });
+  say(round.result === 'full' ? `${names[round.winner]} is full! That ends it.` : 'Time’s up! The emptiest bowl is…', 1800, true); if (round.result === 'full') flood(teats[round.winner].wx, teats[round.winner].wy); sfx.win(); later(900, () => sfx.drum()); lookTo = teats[loser].sx * -14;
+  later(2400, () => { kicked = loser; kickAt = performance.now(); say(`${names[loser]}, OUT!`, 1900, true); later(110, () => { sfx.kick(); moo(3, 0); flood(teats[loser].wx, teats[loser].wy); app.classList.add('shake'); navigator.vibrate?.([60, 40, 160]); }); later(800, () => app.classList.remove('shake')); });
+  later(4800, () => { const bowls = Object.fromEntries(rank.map(p => [p, round.bowl(p)])); out.push(loser); crew = crew.filter(p => p !== loser); crew.length === 1 ? champion() : knockedOut(loser, rank, bowls); });
 }
 const card = (p, extra, cls = '') => `<div class="who ${cls}" style="--c:${CORNERS[p].color}"><b>${names[p]}</b>${extra}</div>`;
 function knockedOut(loser, rank, bowls) {
@@ -245,7 +253,7 @@ function cameraFrame() { if (state !== 'live' && state !== 'count') return; cam.
 function snap() { cam.drawScene(raw.getContext('2d'), why ? null : video, video.videoWidth, video.videoHeight, true, info); state = 'done'; paint(); tools(); }
 function countdown() {
   state = 'count'; tools(); const c = $('count'); let n = 3;
-  const tick = () => { if (n) { c.className = ''; c.textContent = n--; sfx.tick(0); later(900, tick); } else { c.className = 'word'; c.textContent = 'Say cheese!'; sfx.moo(0); later(650, () => { c.textContent = ''; $('flash').className = 'on'; later(420, () => { sfx.shutter(); snap(); $('flash').className = ''; $('note').textContent = 'Un-brie-lievable. No way up is the wrong way up.'; track('photo_taken', { frame: cam.FRAMES[frameN], players: names.filter(Boolean).length }); }); }); } }; tick(); // the white screen lights up faces
+  const tick = () => { if (n) { c.className = ''; c.textContent = n--; sfx.tick(0); later(900, tick); } else { c.className = 'word'; c.textContent = 'Say cheese!'; moo(0, 0); later(650, () => { c.textContent = ''; $('flash').className = 'on'; later(420, () => { sfx.shutter(); snap(); $('flash').className = ''; $('note').textContent = 'Un-brie-lievable. No way up is the wrong way up.'; track('photo_taken', { frame: cam.FRAMES[frameN], players: names.filter(Boolean).length }); }); }); } }; tick(); // the white screen lights up faces
 }
 function tools() {
   const b = state === 'done' ? [['frame', 'Frame'], why ? ['retry', 'Try camera'] : ['retry', 'Retake'], ['keep', 'Save or share', 1], ['done', 'Done']] : [['frame', 'Frame'], ['snap', 'Say cheese!', 1], ['done', 'Back']];
