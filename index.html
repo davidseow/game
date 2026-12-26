@@ -56,23 +56,27 @@
       <img src="./pocket-heist/icon-192.png" alt="" width="96" height="96">
       <span><b>Gator Grab Auto 6</b><span class="line">You are Florida Man. Grab the loot, dodge the cops, blame the heat.</span></span>
     </a></li>
-    <li><a href="./pocket-dungeon/" style="--bg:#46526a;--fg:#ffffff">
+    <li hidden><a href="./pocket-dungeon/" style="--bg:#46526a;--fg:#ffffff">
       <img src="./icons/pocket-dungeon.svg" alt="" width="96" height="96">
       <span><b>Pocket Dungeon</b><span class="line">One thumb. One life. The stairs are right there. So are the teeth.</span></span>
     </a></li>
-    <li><a href="./hole-foods/" style="--bg:#ffcfa6;--fg:#3a1f2e">
+    <li hidden><a href="./hole-foods/" style="--bg:#ffcfa6;--fg:#3a1f2e">
       <img src="./icons/hole-foods.svg" alt="" width="96" height="96">
       <span><b>Hole Foods</b><span class="line">You are a hole in a supermarket floor. Start with the grapes. Think bigger.</span><i>Early version</i></span>
     </a></li>
-    <li><a href="./dough-or-die/" style="--bg:#a8371a;--fg:#fff3df">
+    <li hidden><a href="./dough-or-die/" style="--bg:#a8371a;--fg:#fff3df">
       <img src="./icons/dough-or-die.svg" alt="" width="96" height="96">
       <span><b>Dough or Die</b><span class="line">Spin the dough. Fling it at angry toast. Try not to tear it.</span><i>Early version</i></span>
     </a></li>
-    <li><a href="./elder-scrolls-down/" style="--bg:#5b449a;--fg:#ffffff">
+    <li hidden><a href="./elder-scrolls-down/" style="--bg:#5b449a;--fg:#ffffff">
       <img src="./icons/elder-scrolls-down.svg" alt="" width="96" height="96">
       <span><b>Elder Scrolls Down</b><span class="line">An old wizard, a tall tower and your thumb. Flick to flee, creep to loot.</span><i>Early version</i></span>
     </a></li>
   </ul>
 </main>
+<script>
+  // Cards marked hidden only show when the address ends in ?all
+  if (new URLSearchParams(location.search).has('all')) for (const li of document.querySelectorAll('li[hidden]')) li.hidden = false;
+</script>
 </body>
 </html>
