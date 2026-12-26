@@ -1,6 +1,6 @@
 // Screens, thumbs and drawing. The rules are in core.js.
 import { CORNERS, Round, makeChart, seats, herd, accuracy, pick, COWS } from './core.js';
-import { cowHead, belly, udder, teatPath, hoof, tail } from './cow.js';
+import { cowHead, GLASS, milkPath, belly, udder, teatPath, hoof, tail } from './cow.js';
 import { NAMES, LINES, OUT, WIN, PLACES, CAPTIONS } from './lines.js';
 import { sfx, beat as band, wake, suspend, isMuted, setMuted } from './sound.js';
 import { track } from './analytics.js';
@@ -17,7 +17,7 @@ const bots = new Set(), later = (ms, f) => timers.push(setTimeout(f, ms)), clear
 
 // ---- The udder and the bowls -------------------------------------------------------------------------------------
 let W = 390, H = 844, S = 1, el = {};
-const teats = CORNERS.map(c => ({ ...c, x: 0, y: 0, vx: 0, vy: 0, held: null, pull: 0, glow: 0, tint: '#fff', word: '', wordT: 0, botAt: 0, fill: 0, fillTo: 0, swell: 0, puff: 0, pv: 0 }));
+const teats = CORNERS.map(c => ({ ...c, x: 0, y: 0, vx: 0, vy: 0, held: null, pull: 0, glow: 0, tint: '#fff', word: '', wordT: 0, botAt: 0, fill: 0, fillTo: 0, slosh: 0, swell: 0, puff: 0, pv: 0 }));
 function layout() {
   W = innerWidth; H = innerHeight; S = Math.min(W / 390, H / 720, 1.6);
   for (const q of teats) { // the same reach for everyone; the bowls sit out in the corners
@@ -25,7 +25,7 @@ function layout() {
     q.wx = q.sx * (Math.min(W / 2, 290 * S) - 60 * S); q.wy = q.sy * Math.min(H / 2 - 74 * S, 330 * S);
   }
   const d = Math.min(devicePixelRatio || 1, 2); cv.width = W * d; cv.height = H * d; cx2.setTransform(d, 0, 0, d, 0, 0);
-  app.style.setProperty('--sy', `${Math.round(Math.min(240 * S, H / 2 - 62))}px`); app.style.setProperty('--sw', `${Math.round(Math.min(176 * S, W - 226 * S))}px`); build();
+  app.style.setProperty('--sy', `${Math.round(Math.min(292 * S, H / 2 - 56))}px`); app.style.setProperty('--sw', `${Math.round(Math.min(170 * S, W - 232 * S))}px`); build();
 }
 function build() {
   barn.setAttribute('viewBox', `${-W / 2} ${-H / 2} ${W} ${H}`); app.style.setProperty('--ground', cow.ground);
@@ -33,22 +33,25 @@ function build() {
   const label = (q, i, y, s, size) => `<text text-anchor="middle" y="${y * S}" font-size="${Math.min(size, 186 / Math.max(6, names[i].length)) * S}" font-weight="900" fill="#fff" stroke="${INK}" stroke-width="4" paint-order="stroke">${s}</text>`;
   const bowl = (q, i) => { const turn = q.sy < 0 ? 180 : 0;
     if (!names[i]) return ''; if (out.includes(i)) return `<g opacity=".75" transform="translate(${q.wx} ${q.wy}) rotate(${turn})"><text text-anchor="middle" y="${12 * S}" font-size="${40 * S}">🥾</text>${label(q, i, 40, names[i], 15)}</g>`;
-    return `<g id="w${i}" transform="translate(${q.wx} ${q.wy})"><circle r="${48 * S}" fill="${q.color}" stroke="${INK}" stroke-width="4"/><circle r="${39 * S}" fill="${INK}" fill-opacity=".45"/><circle id="m${i}" r="0" fill="#fff"/><path d="M${-41 * S} ${-14 * S} A${43.5 * S} ${43.5 * S} 0 0 1 ${-10 * S} ${-42 * S}" stroke="#fff" stroke-opacity=".7" stroke-width="${5 * S}" fill="none" stroke-linecap="round"/><g transform="rotate(${turn})">${label(q, i, 66, names[i], 16)}<text id="k${i}" text-anchor="middle" y="${11 * S}" font-size="${30 * S}"></text></g></g>`; };
+    return `<g id="w${i}" transform="translate(${q.wx} ${q.wy})"><g transform="rotate(${turn})">${label(q, i, 60, names[i], 16)}<g id="j${i}"><clipPath id="c${i}"><path d="${GLASS}"/></clipPath><path d="${GLASS}" fill="${INK}" fill-opacity=".38"/><g clip-path="url(#c${i})"><path id="m${i}" fill="#fff"/>
+      <path d="M-50 -14 h13 M-46 3 h11 M-37 20 h9" stroke="${q.color}" stroke-width="3.5"/></g><path d="${GLASS}" fill="none" stroke="${INK}" stroke-width="10" stroke-linejoin="round"/><path d="${GLASS}" fill="none" stroke="${q.color}" stroke-width="5" stroke-linejoin="round"/><path d="M34 -24 C33 -4 27 10 18 18" stroke="#fff" stroke-opacity=".6" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+      <text id="p${i}" text-anchor="middle" y="${9 * S}" font-size="${24 * S}" font-weight="900" fill="#fff" stroke="${INK}" stroke-width="5" paint-order="stroke"></text><text id="k${i}" text-anchor="middle" y="${-42 * S}" font-size="${25 * S}"></text></g></g>`; };
   barn.innerHTML = `<rect x="${-W}" y="${-H}" width="${W * 2}" height="${H * 2}" fill="${cow.ground}"/>${grass}
     <g id="rig">${belly(cow, W, S)}</g><g id="bowls">${teats.map(bowl).join('')}</g>
     <g id="hoof">${hoof}</g><g id="rig2"><g id="bag">${udder(CORNERS, S)}</g>
     ${crew.map(i => { const q = teats[i]; return `<path id="t${i}" fill="url(#tip)" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path id="s${i}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${6 * S}" stroke-linecap="round"/><circle id="b${i}" cx="${q.bx}" cy="${q.by}" r="${17 * S}" fill="${q.color}" stroke="#fff" stroke-width="4"/><circle id="d${i}" r="0" fill="#fff" stroke="${INK}" stroke-width="2.5"/>`; }).join('')}</g>
-    <g id="peek" transform="translate(${W / 2 - 42 * S} 0)"><circle r="${39 * S}" fill="#fff" stroke="${INK}" stroke-width="4"/><circle id="rage" r="${35 * S}" fill="none" stroke="#e5262f" stroke-width="${7 * S}" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90)"/><g id="face"></g></g>
+    ${[0, 1].map(k => `<g transform="rotate(${k * 180}) translate(0 ${178 * S})"><g id="f${k}"><g id="face${k}"></g><ellipse id="hot${k}" cy="-4" rx="31" ry="38" fill="#f0142b" opacity="0"/>${[-24, 22, -9, 30, 10].map((x, n) => `<path id="sw${k}${n}" d="M0 -8 C5 0 6 3 6 6 A6 6 0 0 1 -6 6 C-6 3 -5 0 0 -8Z" fill="#8fdcff" stroke="${INK}" stroke-width="2" opacity="0" data-x="${x}"/>`).join('')}</g></g>`).join('')}
     <g id="tail"></g><rect id="night" x="${-W}" y="${-H}" width="${W * 2}" height="${H * 2}" fill="#0b0613" opacity="0"/>
     <g id="rings">${crew.map(i => { const q = teats[i]; return `<circle id="r${i}" cx="${q.bx}" cy="${q.by}" fill="none" stroke="#fff" stroke-width="6"/><text id="g${i}" text-anchor="middle" font-size="${17 * S}" font-weight="900" stroke="${INK}" stroke-width="4" paint-order="stroke" transform="rotate(${q.rot}) translate(0 ${66 * S})"/>`; }).join('')}</g>`;
-  el = {}; for (const n of barn.querySelectorAll('[id]')) el[n.id] = n; el.tail.innerHTML = tail(cow); el.tail.style.display = el.hoof.style.display = 'none'; shownMood = -1;
+  el = {}; for (const n of barn.querySelectorAll('[id]')) el[n.id] = n; el.tail.innerHTML = tail(cow); el.tail.style.display = el.hoof.style.display = 'none'; shownFace = '';
 }
-let shownMood = -1, look = 0, lookTo = 0, rageBar = 0, rageTo = 0, swishAt = -1e9, darkFrom = -1e9, darkTo = -1e9, kickAt = -1e9, kicked = -1, beatN = -1;
+let shownFace = '', faceAt = 0, jolt = '', joltTill = 0, temper = 0, pulls = [], strain = 0, tug = 0, look = 0, lookTo = 0, rageBar = 0, rageTo = 0, toil = 0, swishAt = -1e9, darkFrom = -1e9, darkTo = -1e9, kickAt = -1e9, kicked = -1, beatN = -1;
 const drops = [];
 /** Milk flies from the teat to that player's bowl, or splashes on the grass around it. */
 function squirt(i, hit = true) {
   const q = teats[i]; q.swell = 0; q.pv -= 1.3; const ox = W / 2 + q.x, oy = H / 2 + q.y;
-  for (let k = 0; k < 24; k++) { const a = Math.random() * 7, d = (hit ? Math.sqrt(Math.random()) * 26 : 54 + Math.random() * 26) * S; drops.push({ x: ox, y: oy, ox, oy, tx: W / 2 + q.wx + Math.cos(a) * d, ty: H / 2 + q.wy + Math.sin(a) * d, t: -k * .006, d: .2 + Math.random() * .12, r: (2.5 + Math.random() * 5) * S, hit, splat: 0 }); }
+  const top = -q.sy * 24 * S; pulls.push(performance.now()); if (hit) q.slosh = 1;
+  for (let k = 0; k < 24; k++) { const a = Math.random() * 7, d = (60 + Math.random() * 24) * S, x = hit ? (Math.random() - .5) * 62 * S : Math.cos(a) * d, y = hit ? top + (Math.random() - .5) * 10 * S : Math.sin(a) * d; drops.push({ x: ox, y: oy, ox, oy, tx: W / 2 + q.wx + x, ty: H / 2 + q.wy + y, t: -k * .006, d: .2 + Math.random() * .12, r: (2.5 + Math.random() * 5) * S, hit, splat: 0 }); }
   sfx.squirt(i);
 }
 function flood(x = 0, y = 0) { for (let k = 0; k < 130; k++) { const a = Math.random() * 7, v = (60 + Math.random() * 420) * S, ox = W / 2 + x, oy = H / 2 + y; drops.push({ x: ox, y: oy, ox, oy, tx: ox + Math.cos(a) * v, ty: oy + Math.sin(a) * v, t: 0, d: .25 + Math.random() * .35, r: (5 + Math.random() * 15) * S, hit: false, splat: 0 }); } }
@@ -84,14 +87,17 @@ let slips = 0, spoke = 0;
 const WORDS = { perfect: 'Perfect!', good: 'Good', early: 'Too soon', late: 'Too late', miss: 'Missed!', dry: 'Spilt!' }, TINT = { perfect: '#ffe14d', good: '#9df08a', early: '#ff8379', late: '#ff8379', miss: '#ff8379', dry: '#ff8379' };
 function graded(i, r) {
   if (!r) return; const q = teats[i]; q.word = WORDS[r.grade]; q.wordT = 1; q.tint = TINT[r.grade]; q.glow = 1; q.fillTo = round.bowl(i);
-  if (r.grade !== 'perfect' && r.grade !== 'good') slips++;
-  if (r.together) { say(pick(LINES.all), 1100, true); sfx.together(); }
+  if (r.grade !== 'perfect' && r.grade !== 'good') { slips++; react('shock', 520); }
+  if (r.together) { react('bliss', 900); say(pick(LINES.all), 1100, true); sfx.together(); }
 }
 
 // ---- The cow speaks, to both ends of the phone -------------------------------------------------------------------
 let sayTimer;
 function say(s, ms = 1900, big = false) { for (const n of app.querySelectorAll('.say')) { n.textContent = s; n.classList.toggle('big', big); n.classList.add('on'); } clearTimeout(sayTimer); sayTimer = setTimeout(hush, ms); spoke = performance.now(); }
 function hush() { for (const n of app.querySelectorAll('.say')) n.classList.remove('on'); }
+
+/** A face she cannot help, for a moment. */
+function react(face, ms) { jolt = face; joltTill = performance.now() + ms; faceAt = 0; }
 
 // ---- Every frame -------------------------------------------------------------------------------------------------
 let before = performance.now();
@@ -111,20 +117,33 @@ function frame(now) {
     const lobe = `translate(${q.sx * 24 * S * q.puff} ${q.sy * 24 * S * q.puff}) scale(${1 + q.puff})`; el['q' + i].setAttribute('transform', lobe); el['o' + i].setAttribute('transform', lobe);
     const bead = q.held === null ? Math.max(0, q.swell - .45) * 13 * S : 0; el['d' + i].setAttribute('r', bead); el['d' + i].setAttribute('cx', q.x + mx / l * (11 * S + bead * .5)); el['d' + i].setAttribute('cy', q.y + my / l * (11 * S + bead * .5)); // a bead of milk that cannot wait
     q.glow = Math.max(0, q.glow - dt * 2.6); q.wordT = Math.max(0, q.wordT - dt * 1.3); q.fill += (q.fillTo - q.fill) * Math.min(1, dt * 5);
-    el['b' + i].setAttribute('fill', q.glow > .05 ? q.tint : q.color); el['b' + i].setAttribute('r', (17 + q.glow * 5) * S); el['m' + i].setAttribute('r', 38 * S * Math.sqrt(Math.max(0, q.fill)));
+    el['b' + i].setAttribute('fill', q.glow > .05 ? q.tint : q.color); el['b' + i].setAttribute('r', (17 + q.glow * 5) * S); q.slosh = Math.max(0, q.slosh - dt * 1.5);
+    el['m' + i].setAttribute('d', milkPath(q.fill, q.slosh, now / 1000)); el['m' + i].setAttribute('opacity', q.fill > .004 ? 1 : 0); el['p' + i].textContent = round ? Math.round(q.fill * 100) + '%' : ''; const hop = Math.sin(q.slosh * Math.PI) * .1; el['j' + i].setAttribute('transform', `translate(0 ${2 * S}) scale(${S * (1 + hop)} ${S * (1 - hop)})`);
     el['g' + i].textContent = q.wordT > 0 ? q.word : ''; el['g' + i].setAttribute('fill', q.tint);
     const c = screen === 'play' && round && !round.result ? round.next(i) : null, left = c ? (c.t - t) / (chart.ms * 2) : 2, ring = el['r' + i]; // the ring closes on the beat
     if (left < 1 && left > -.25) { ring.setAttribute('r', (17 + 28 * Math.max(0, left)) * S); ring.setAttribute('opacity', Math.min(1, (1 - left) * 4)); ring.setAttribute('stroke', c.all ? '#ffe14d' : '#fff'); ring.setAttribute('stroke-width', left < .06 ? 10 : 6); } else ring.setAttribute('opacity', 0);
   }
-  const mood = screen === 'lobby' ? 0 : screen === 'over' ? 3 : rageBar < .3 ? 0 : rageBar < .55 ? 1 : rageBar < .8 ? 2 : 3;
-  if (mood !== shownMood) { el.face.innerHTML = cowHead(cow, mood); if (shownMood >= 0 && mood > shownMood && screen === 'play') sfx.moo(mood); shownMood = mood; }
-  look += (lookTo - look) * Math.min(1, dt * 5); const shake = mood === 3 ? Math.sin(now / 22) * 2.5 : 0;
-  el.face.setAttribute('transform', `translate(${shake} 0) rotate(${look}) scale(${.5 * S * (1 + .03 * Math.max(0, Math.cos(t / (chart?.ms ?? 600) * Math.PI * 2)))})`);
-  rageBar += (rageTo - rageBar) * Math.min(1, dt * 3); el.rage.setAttribute('stroke-dasharray', `${100 * rageBar} 100`);
+  rageBar += (rageTo - rageBar) * Math.min(1, dt * 3); feel(now, dt, t);
   const drift = cow.quirk === 'drift' && screen === 'play' ? 1 : 0, dx = Math.sin(t / 1300) * 11 * S * drift, dy = Math.sin(t / 1900) * 18 * S * drift; for (const n of [el.rig, el.rig2, el.rings]) n.setAttribute('transform', `translate(${dx} ${dy}) rotate(${Math.sin(t / 1700) * 4 * drift})`);
   const w = (now - swishAt) / 2400; el.tail.style.display = w < 1 ? '' : 'none'; if (w < 1) el.tail.setAttribute('transform', `translate(${W * .62} ${-H * .06}) scale(${S * .85}) rotate(${40 + 100 * Math.sin(Math.min(1, w * 1.15) * Math.PI) * (1 + .1 * Math.sin(now / 90))})`);
   el.night.setAttribute('opacity', t > darkFrom && t < darkTo ? Math.min(.93, (t - darkFrom) / 250, (darkTo - t) / 250) : 0);
   if (kicked >= 0) boot((now - kickAt) / 1000); splash(dt);
+}
+/** Her face: she winces at each tug, grits her teeth when the pulls come quickly, and gets hot, sweaty and worn out as the round goes on. */
+function feel(now, dt, t) {
+  const live = screen === 'play' && round, most = Math.max(0, ...crew.map(p => teats[p].pull / teats[p].max)); pulls = pulls.filter(x => now - x < 2000);
+  toil = live ? Math.max(0, Math.min(1, t / chart.end)) : screen === 'over' ? toil : 0; const quick = Math.max(0, Math.min(1, (pulls.length / crew.length - .5) / 1.1));
+  strain += (Math.min(1, quick * .65 + toil * .45) - strain) * Math.min(1, dt * 3); tug += (most - tug) * Math.min(1, dt * 14);
+  const face = screen === 'over' ? 'furious' : now < joltTill ? jolt : most > .45 ? (strain > .42 ? 'grimace' : 'wince') : rageBar > .8 ? 'furious' : rageBar > .5 ? 'cross' : toil > .6 ? 'tired' : strain > .3 ? 'uneasy' : live && toil > .15 ? 'calm' : 'happy';
+  if (face !== shownFace && now - faceAt > 170) { for (const k of [0, 1]) el['face' + k].innerHTML = cowHead(cow, face); shownFace = face; faceAt = now; }
+  const step = rageBar > .8 ? 3 : rageBar > .55 ? 2 : rageBar > .3 ? 1 : 0; if (step > temper && live) sfx.moo(step); temper = step;
+  look += (lookTo - look) * Math.min(1, dt * 5); const shake = (strain * tug + (face === 'furious' ? .7 : 0)) * Math.sin(now / 19) * 3.5, nod = 1 + .035 * Math.max(0, Math.cos(t / (chart?.ms ?? 600) * Math.PI * 2));
+  for (const k of [0, 1]) {
+    el['f' + k].setAttribute('transform', `translate(${shake} 0) rotate(${k ? -look : look}) scale(${.84 * S * nod * (1 + tug * .07)} ${.84 * S * nod * (1 - tug * .09)})`); el['hot' + k].setAttribute('opacity', Math.min(.42, toil * .2 + rageBar * .25 + strain * tug * .14));
+    for (let n = 0; n < 5; n++) { // beads of sweat: more of them, and faster, as she tires
+      const d = el['sw' + k + n], wet = Math.max(0, Math.min(1, (Math.max(toil, strain * .7) - .12 - n * .14) * 6)), u = (now / (1500 - toil * 600) + n * .37) % 1, x = +d.dataset.x; d.setAttribute('opacity', wet * Math.min(1, u * 6, (1 - u) * 4)); d.setAttribute('transform', `translate(${x * (1 + u * .45)} ${-38 + u * u * 78}) scale(${.8 + u * .35})`);
+    }
+  }
 }
 /** Her leg shoots out from the middle and sends the loser's bowl off the phone. */
 function boot(k) {
@@ -155,7 +174,7 @@ function badges() { const r = round.ranking(); for (const p of crew) el['k' + p]
 function onBeat(n, now, t) {
   if (n < 4) { say(n < 3 ? String(3 - n) : 'MILK!', chart.ms * .8, true); return; }
   rageTo = Math.min(1, round.anger / 100); if (n % 4) return; const bar = n / 4, quiet = now - spoke > 2600;
-  if (bar > 2) badges(); if (bar % 2 === 0) lookTo = teats[bar > 2 && Math.random() < .6 ? round.ranking().at(-1) : pick(crew)].rot;
+  if (bar > 2) badges(); if (bar % 2 === 0) lookTo = teats[bar > 2 && Math.random() < .6 ? round.ranking().at(-1) : pick(crew)].sx * -9;
   if ((cow.quirk === 'swish' && bar % 4 === 2) || (rageTo > .6 && bar % 5 === 0)) { swishAt = now; sfx.swish(); if (quiet) return say(pick(LINES.swish)); }
   if (cow.quirk === 'dark' && bar % 4 === 0) { darkFrom = t + 140; darkTo = darkFrom + chart.ms * 6; return say(pick(LINES.dark), 1300); }
   if (quiet) { if (rageTo > .8) say(pick(LINES.fury), 1500, true); else if (slips) say(pick(rageTo > .45 ? LINES.cross : LINES.slip)); else if (bar % 2) say(pick(LINES.good)); }
@@ -184,7 +203,7 @@ function choose(who, k) {
 function newGame() { crew = seats(names.filter(Boolean).length); out = []; cows = herd(crew.length); games++; track('game_start', { players: crew.length, game_number: games }); lobby(); }
 let heldSince = 0;
 function lobby(note = '') {
-  cow = cows[out.length]; round = null; chart = null; kicked = -1; rageTo = rageBar = 0; for (const q of teats) q.fill = q.fillTo = q.wordT = q.glow = 0; build(); go('lobby'); darkTo = swishAt = -1e9; heldSince = 0; lookTo = 0;
+  cow = cows[out.length]; round = null; chart = null; kicked = -1; rageTo = rageBar = strain = temper = joltTill = 0; pulls = []; for (const q of teats) q.fill = q.fillTo = q.wordT = q.glow = 0; build(); go('lobby'); darkTo = swishAt = -1e9; heldSince = 0; lookTo = 0;
   const tips = [note || (crew.length === 2 ? pick(LINES.last) : `I’m ${cow.name}. ${cow.line}`), 'Phone flat. Thumbs on your teats!', 'Pull to your bowl. Let go when your ring closes.', ...LINES.lobby]; let i = 0; const talk = () => { say(tips[i++ % tips.length], 3400); later(3700, talk); }; talk();
   const check = () => { if (crew.every(p => teats[p].held !== null || bots.has(p))) { heldSince ||= performance.now(); if (performance.now() - heldSince > 900) return start(); } else heldSince = 0; later(100, check); }; check();
 }
@@ -195,7 +214,7 @@ function start() {
 function finish() {
   const now = performance.now(), secs = Math.round((now - t0) / 1000), rank = round.ranking(), loser = rank.at(-1), acc = crew.map(p => accuracy(round.stats[p])); go('over'); rageTo = 1; for (const p of crew) { teats[p].fillTo = round.bowl(p); el['k' + p].textContent = ''; }
   track('round_end', { cow: cow.id, outcome: round.result, seconds: secs, accuracy: Math.round(100 * acc.reduce((a, b) => a + b, 0) / acc.length), best_bowl: Math.round(100 * round.bowl(rank[0])), worst_bowl: Math.round(100 * round.bowl(loser)), players: crew.length, round: out.length + 1, game_number: games });
-  say(round.result === 'kick' ? 'RIGHT. THAT’S IT!' : 'And the emptiest bowl is…', 1700, true); sfx.drum(); lookTo = teats[loser].rot;
+  say(round.result === 'kick' ? 'RIGHT. THAT’S IT!' : 'And the emptiest bowl is…', 1700, true); sfx.drum(); lookTo = teats[loser].sx * -14;
   later(1900, () => { kicked = loser; kickAt = performance.now(); say(`${names[loser]}!`, 1900, true); later(110, () => { sfx.kick(); flood(teats[loser].wx, teats[loser].wy); app.classList.add('shake'); navigator.vibrate?.([60, 40, 160]); }); later(800, () => app.classList.remove('shake')); });
   later(4300, () => { const bowls = Object.fromEntries(rank.map(p => [p, round.bowl(p)])); out.push(loser); crew = crew.filter(p => p !== loser); crew.length === 1 ? champion() : knockedOut(loser, rank, bowls); });
 }
@@ -246,5 +265,5 @@ document.addEventListener('visibilitychange', () => {
   if (screen === 'play') lobby('You wandered off. Thumbs back on!'); else if (screen === 'photo' && state !== 'done') leavePhoto(); // never leave the camera running behind other apps
 });
 addEventListener('resize', layout); layout(); title(); requestAnimationFrame(frame);
-if (test) window.uc = { bots: () => [0, 1, 2, 3].forEach(i => bots.add(i)), quick: n => { names = ['', '', '', '']; const l = [...NAMES].sort((a, b) => b.length - a.length); seats(n).forEach((p, i) => { names[p] = l[i]; }); newGame(); }, cow: n => { cows = cows.map(() => COWS[n]); lobby(); }, end: r => { round.result = r; }, get state() { return { screen, crew, out, names, wins, cow: cow.id, bowls: round && crew.map(p => +round.bowl(p).toFixed(2)), stats: round?.stats, photo: state }; }, get round() { return round; }, get chart() { return chart; }, get t0() { return t0; }, teats };
+if (test) window.uc = { bots: () => [0, 1, 2, 3].forEach(i => bots.add(i)), quick: n => { names = ['', '', '', '']; const l = [...NAMES].sort((a, b) => b.length - a.length); seats(n).forEach((p, i) => { names[p] = l[i]; }); newGame(); }, cow: n => { cows = cows.map(() => COWS[n]); lobby(); }, end: r => { round.result = r; }, get state() { return { screen, crew, out, names, wins, cow: cow.id, bowls: round && crew.map(p => +round.bowl(p).toFixed(2)), stats: round?.stats, photo: state, face: shownFace }; }, get round() { return round; }, get chart() { return chart; }, get t0() { return t0; }, teats };
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || test)) navigator.serviceWorker.register('sw.js').catch(() => {});
