@@ -7,15 +7,12 @@ body { position: fixed; inset: 0; color: #2a1a22; font: 700 18px/1.3 ui-rounded,
 #app.shake { animation: shake .5s; }
 @keyframes shake { 10%, 50%, 90% { transform: translate(-9px, 6px); } 30%, 70% { transform: translate(9px, -7px); } }
 #splash { pointer-events: none; }
-.say { position: absolute; left: calc(50% + var(--x)); top: calc(50% + var(--y)); width: var(--sw); margin: 0; padding: 8px 10px; border-radius: 16px; background: #fff; border: 3px solid #2a1a22; text-align: center; font-size: 16px; line-height: 1.12; text-wrap: balance; pointer-events: none; transform: translate(-50%, -50%) rotate(var(--r)) scale(0); transition: transform .16s cubic-bezier(.3, 1.6, .6, 1); }
+.say { position: absolute; left: 50%; top: calc(50% + var(--y)); width: var(--sw); margin: 0; padding: 8px 10px; border-radius: 16px; background: #fff; border: 3px solid #2a1a22; text-align: center; font-size: 16px; line-height: 1.12; text-wrap: balance; pointer-events: none; transform: translate(-50%, -50%) rotate(var(--r)) scale(0); transition: transform .16s cubic-bezier(.3, 1.6, .6, 1); }
 .say.on { transform: translate(-50%, -50%) rotate(var(--r)) scale(1); }
-#say0 { --x: calc(0px - var(--sx)); --y: var(--sy); --r: 0deg; } #say1 { --x: var(--sx); --y: var(--sy); --r: -90deg; }
-#say2 { --x: var(--sx); --y: calc(0px - var(--sy)); --r: 180deg; } #say3 { --x: calc(0px - var(--sx)); --y: calc(0px - var(--sy)); --r: 90deg; }
+#say0 { --y: var(--sy); --r: 0deg; } #say1 { --y: calc(0px - var(--sy)); --r: 180deg; }
 .say.big { font-size: 22px; font-weight: 900; background: #ffe14d; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
-#quit { position: absolute; right: 8px; top: max(6px, env(safe-area-inset-top)); width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .85); font-size: 17px; }
-#foot { position: absolute; left: 10px; bottom: max(10px, env(safe-area-inset-bottom)); width: min(200px, 54vw); text-align: center; }
-#foot button { padding: 11px 14px; border-radius: 16px; background: #fff; border: 3px solid #2a1a22; font-size: 15px; line-height: 1.15; }
+#quit { position: absolute; left: 4px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: #fff; border: 3px solid #2a1a22; font-size: 17px; }
 #sheet { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: max(18px, env(safe-area-inset-top)) 20px max(18px, env(safe-area-inset-bottom)); text-align: center; overflow-y: auto; touch-action: pan-y; background: var(--ground, #4f9a54); color: #fff; }
 #sheet.on { display: flex; }
 #sheet > * { flex: none; margin: 0; max-width: 420px; }
@@ -31,14 +28,14 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; width: 100%; }
 .head { width: 190px; height: 190px; }
 .head.small { width: 118px; height: 118px; }
-.card { width: 100%; height: 250px; border-radius: 28px; background: #fff; color: #2a1a22; border: 5px solid #2a1a22; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 18px; font-size: 18px; touch-action: none; }
-.card b { font-size: 30px; line-height: 1; font-weight: 900; }
+.num { flex: 1; width: auto; font-size: 40px; }
+.where { padding: 7px 16px; border-radius: 99px; border: 3px solid #fff; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
-.who { min-height: 92px; padding: 10px; border-radius: 20px; background: var(--c); color: #fff; border: 4px solid #fff; font-size: 17px; line-height: 1.15; }
+.who { min-height: 84px; padding: 10px; border-radius: 20px; background: var(--c); color: #fff; border: 4px solid #fff; font-size: 17px; line-height: 1.15; }
 .who b { display: block; font-size: 24px; font-weight: 900; }
 .who i { display: block; margin-top: 4px; font-style: normal; font-size: 15px; }
-.cross .who:first-child, .cross .who:last-child { grid-column: 1 / 3; width: 60%; justify-self: center; }
-.count { font-size: 130px; line-height: 1; font-weight: 900; }
+.who.gone { background: #4b4450; border-style: dashed; }
+#sheet .tiny { font-size: 15px; }
 #photo { position: absolute; inset: 0; background: #17131a; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); }
 #cam { position: absolute; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 #stage { position: relative; flex: 0 1 auto; min-height: 0; aspect-ratio: 3 / 4; width: min(100%, calc((100dvh - 200px) * .75)); }
@@ -52,5 +49,5 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 #tools button { flex: 1; min-height: 52px; padding: 8px; border-radius: 17px; background: #3a3040; color: #fff; font-size: 16px; font-weight: 800; line-height: 1.1; }
 #tools .hot { flex: 1.5; background: #ffe14d; color: #2a1a22; font-size: 19px; }
 #tools button[disabled] { opacity: .4; }
-@media (max-height: 640px) { .head { width: 130px; height: 130px; } .head.small { width: 80px; height: 80px; } #sheet { gap: 9px; justify-content: flex-start; } .card { height: 200px; } }
+@media (max-height: 640px) { .head { width: 130px; height: 130px; } .head.small { width: 80px; height: 80px; } #sheet { gap: 9px; justify-content: flex-start; } }
 @media (prefers-reduced-motion: reduce) { #app.shake { animation: none; } }
