@@ -1,8 +1,8 @@
 // Balance check: node sim.mjs. Plays many rounds with imperfect thumbs. Honest tables should mostly win; a traitor should usually spoil it.
-import { COWS, Round, makeChart, score, titles } from './core.js';
+import { COWS, Round, SHARE, makeChart, score, titles } from './core.js';
 const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 function play({ bpm, fuss }, spread, slip, traitor) { // slip: how often a traitor lets go late on purpose
-  const ch = makeChart(bpm), r = new Round(ch, fuss), acts = [];
+  const ch = makeChart(bpm), r = new Round(ch, fuss, traitor < 0 ? SHARE.herd : SHARE.mood), acts = [];
   for (const c of ch.cues) { if (Math.random() < .02) continue; acts.push([c.p, c.t + gauss() * spread + (c.p === traitor && Math.random() < slip ? 260 : 0)]); }
   for (const [p, t] of acts.sort((a, b) => a[1] - b[1])) { r.tick(t); if (r.result) break; r.release(p, t); }
   r.tick(1e9); titles(r.stats, traitor); return r;

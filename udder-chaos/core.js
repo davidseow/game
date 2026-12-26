@@ -1,8 +1,8 @@
 // The rules: when to let go, how full the bucket is, how cross the cow is, and who scores. No drawing here.
-// Corners: 0 bottom left, 1 bottom right, 2 top right, 3 top left.
+// One player at each side of the phone. `rot` turns words round to face them.
 export const PLAYERS = [
-  { name: 'Brie', color: '#1f6fe0', sx: -1, sy: 1 }, { name: 'Colby', color: '#e0561a', sx: 1, sy: 1 },
-  { name: 'Jack', color: '#0f8a4f', sx: 1, sy: -1 }, { name: 'Ed', color: '#8a35c9', sx: -1, sy: -1 },
+  { name: 'Brie', side: 'bottom', color: '#1f6fe0', ux: 0, uy: 1, rot: 0 }, { name: 'Colby', side: 'right', color: '#e0561a', ux: 1, uy: 0, rot: -90 },
+  { name: 'Jack', side: 'top', color: '#0f8a4f', ux: 0, uy: -1, rot: 180 }, { name: 'Ed', side: 'left', color: '#8a35c9', ux: -1, uy: 0, rot: 90 },
 ];
 export const COWS = [
   { id: 'daisy', name: 'Daisy', line: 'Easy-going. Has seen worse hands than yours.', bpm: 88, fuss: 0.9, quirk: '', ground: '#4f9a54', hide: '#fff6e6', patch: '#7a4a2b', udder: '#ff9fb0' },
@@ -12,12 +12,13 @@ export const COWS = [
   { id: 'mootallica', name: 'Mootallica', line: 'Very loud. Very fast. Very full.', bpm: 120, fuss: 1.25, quirk: '', ground: '#a32424', hide: '#fff1dc', patch: '#17131a', udder: '#ff8f9c' },
 ];
 export const PERFECT = 85, GOOD = 170, REACH = 380; // milliseconds either side of the beat
+export const SHARE = { herd: .67, mood: .72 }; // stricter with a traitor about, so that a few slips matter
 const COUNT_IN = 4, SECONDS = 45;
 export const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 
-// Each pattern is one bar of four beats: which beats each corner lets go on.
+// Each pattern is one bar of four beats: which beats each player lets go on.
 const BARS = {
-  round: [[0], [1], [2], [3]], diag: [[0], [2], [0], [2]], sides: [[0], [2], [2], [0]], ends: [[0], [0], [2], [2]],
+  round: [[0], [1], [2], [3]], facing: [[0], [2], [0], [2]], left: [[0], [2], [2], [0]], right: [[0], [0], [2], [2]],
   gallop: [[0, 2], [1, 3], [0, 2], [1, 3]], canter: [[0, 2], [0, 2], [1, 3], [1, 3]], all: [[0, 2], [0, 2], [0, 2], [0, 2]],
 };
 /** The tune of one round: a list of { p, beat, t, all } sorted by time. `all` marks beats where everyone lets go together. */
@@ -25,7 +26,7 @@ export function makeChart(bpm, r = Math.random) {
   const ms = 60000 / bpm, bars = Math.round(SECONDS * 1000 / (ms * 4)), per = [[], [], [], []];
   for (let b = 0; b < bars; b++) {
     const f = b / bars;
-    const kind = b === bars - 1 || b % 4 === 3 ? 'all' : pick(f < .2 ? ['round', 'diag'] : f < .55 ? ['diag', 'sides', 'ends', 'gallop'] : ['gallop', 'canter', 'gallop', 'sides'], r);
+    const kind = b === bars - 1 || b % 4 === 3 ? 'all' : pick(f < .2 ? ['round', 'facing'] : f < .55 ? ['facing', 'left', 'right', 'gallop'] : ['gallop', 'canter', 'gallop', 'left'], r);
     BARS[kind].forEach((beats, p) => { for (const x of beats) {
       const beat = COUNT_IN + b * 4 + x, last = per[p].at(-1);
       if (last && beat - last.beat < 2) { if (kind !== 'all') continue; per[p].pop(); } // a thumb needs two beats to pull again
@@ -38,18 +39,19 @@ export function makeChart(bpm, r = Math.random) {
 }
 
 export class Round {
-  constructor(chart, fuss = 1) { // fuss: how fast this cow loses her temper
+  constructor(chart, fuss = 1, share = .67) { // fuss: how fast this cow loses her temper; share: how much of a perfect round fills the bucket
     this.fuss = fuss;
     this.cues = chart.cues; this.end = chart.end; this.milk = 0; this.anger = 0; this.result = null;
-    this.goal = .67 * (chart.cues.length + chart.cues.filter(c => c.all).length / 2);
+    this.goal = share * (chart.cues.length + chart.cues.filter(c => c.all).length / 2);
     this.stats = PLAYERS.map(() => ({ perfect: 0, good: 0, early: 0, late: 0, miss: 0, dry: 0 }));
   }
-  /** The next pull a corner still has to make. */
+  /** The next pull a player still has to make. */
   next(p) { return this.cues.find(c => c.p === p && !c.done); }
   /** A thumb let go after a proper pull. Returns the grade. */
   release(p, t) {
     if (this.result) return null;
     const c = this.cues.find(c => c.p === p && !c.done && Math.abs(c.t - t) <= REACH);
+    if (!c && t < this.cues[0].t) return null; // still counting in
     if (!c) { this.stats[p].dry++; this.#mood(1.5); return { grade: 'dry' }; }
     const d = t - c.t, a = Math.abs(d);
     return this.#settle(c, a <= PERFECT ? 'perfect' : a <= GOOD ? 'good' : d < 0 ? 'early' : 'late');
@@ -76,13 +78,13 @@ export class Round {
 
 /** Who is the bad moo-d? One round in five it is nobody (-1). */
 export const pickTraitor = (r = Math.random) => r() < .2 ? -1 : Math.floor(r() * 4);
-/** Cheese won by each corner. `accused` is a corner, or -1 when the table blamed nobody. */
+/** Cheese won by each player. `accused` is a player, or -1 when the table blamed nobody. */
 export function score({ won, traitor, accused }) {
   return PLAYERS.map((_, p) => p === traitor ? (won ? 0 : 2) + (accused === traitor ? 0 : 1)
     : (won ? 1 : 0) + (accused === traitor ? 1 : 0) + (traitor < 0 && accused === p ? 1 : 0));
 }
 export const accuracy = s => { const n = s.perfect + s.good + s.early + s.late + s.miss; return n ? (s.perfect + s.good) / n : 0; };
-/** A silly title for each corner, no two the same. */
+/** A silly title for each player, no two the same. */
 export function titles(stats, traitor = -1) {
   const out = Array(4).fill(''), free = () => [0, 1, 2, 3].filter(p => !out[p]);
   if (traitor >= 0) out[traitor] = 'The Bad Moo-d';
@@ -93,7 +95,7 @@ export function titles(stats, traitor = -1) {
   give('Too quick to curdle', s => s.early, 3);
   give('Pulls for no reason', s => s.dry, 4);
   give('Cream of the crop', accuracy, .75);
-  give('Semi-skilled', accuracy, .5);
-  for (const t of ['Udder disgrace', 'Butter fingers', 'Milked it', 'Curd be better']) { const p = free()[0]; if (p !== undefined) out[p] = t; }
+  const kind = ['Grate hands', 'Smooth operator', 'Very cultured'], rude = ['Udder disgrace', 'Butter fingers', 'Curd be better', 'Milked it'];
+  for (const p of free()) out[p] = (accuracy(stats[p]) >= .75 ? kind : rude).shift() ?? 'Milked it';
   return out;
 }
