@@ -75,4 +75,10 @@ export function milkPath(fill, slosh, t) {
 }
 export const hoof = `<g stroke="${INK}" stroke-width="7" stroke-linejoin="round"><path d="M-46 -420 L-40 -40 H40 L46 -420Z" fill="#f4e6d2"/><path d="M-46 -60 Q0 -40 46 -60 L74 60 Q40 84 6 62 L0 6 L-6 62 Q-40 84 -74 60Z" fill="#4a3630"/></g>`;
 export const tail = c => `<g stroke="${INK}" stroke-width="5" stroke-linejoin="round"><path d="M-13 0 C-34 120 20 200 -10 300 L14 300 C42 200 -8 120 13 0Z" fill="${c.hide}"/><path d="M2 280 C-70 330 -60 430 4 480 C70 430 74 330 2 280Z" fill="${c.patch}"/></g>`;
+/** Her bottom, seen from behind and about 240 wide, for sitting on people. The tail is its own group so it can swing. */
+export const rump = c => wrap(`<path d="M-84 40 V92 H-40 V50 M84 40 V92 H40 V50" fill="${c.hide}" stroke="${INK}" stroke-width="6"/><path d="M-86 78 H-38 V98 H-86Z M86 78 H38 V98 H86Z" fill="#4a3630" stroke="${INK}" stroke-width="6"/>
+  <path d="M0 -92 C-60 -104 -122 -62 -122 4 C-122 62 -78 86 -42 84 C-20 83 -6 74 0 62 C6 74 20 83 42 84 C78 86 122 62 122 4 C122 -62 60 -104 0 -92Z" fill="${c.hide}" stroke="${INK}" stroke-width="7"/>
+  <path d="M-117 -8 C-112 -44 -88 -70 -62 -76 C-44 -52 -58 -22 -80 -14 C-94 -8 -104 4 -117 -8Z M112 34 C100 62 74 78 50 78 C44 52 62 34 82 34 C94 34 102 26 112 34Z" fill="${c.patch}"/>
+  <path d="M0 62 C-7 34 -5 4 0 -18" fill="none" stroke="${INK}" stroke-width="6"/><path d="M-92 44 Q-74 66 -48 66 M92 -34 Q84 -58 62 -70" fill="none" stroke="${INK}" stroke-opacity=".25" stroke-width="5"/>
+  <g class="wag"><path d="M-8 -84 C-16 -50 14 -30 0 12 L10 14 C26 -30 2 -52 9 -84Z" fill="${c.hide}" stroke="${INK}" stroke-width="5"/><path d="M4 8 C-20 24 -18 50 4 62 C26 50 28 24 4 8Z" fill="${c.patch}" stroke="${INK}" stroke-width="5"/><path d="M5 8 L-20 -6 V22Z M5 8 L30 -6 V22Z" fill="${c.lips}" stroke="${INK}" stroke-width="4"/><circle cx="5" cy="8" r="6" fill="${c.lips}" stroke="${INK}" stroke-width="4"/></g>`);
 export const svgDoc = (inner, x, y, w, h, px) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${px}" height="${Math.round(px * h / w)}">${inner}</svg>`;

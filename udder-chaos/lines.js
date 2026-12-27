@@ -30,6 +30,8 @@ export const EXITS = {
   'Ghee Whiz': 'Ghee Whiz, that was quick.',
   'Udder Fool': 'Udder Fool. No further questions.',
 };
+/** What she says when she sits on a farmer instead of kicking them. {name} becomes the farmer. */
+export const SITS = ['Has anyone seen {name}?', 'Ooh. This cushion’s warm.', 'Is it me, or is {name} lumpy?', 'I’m not moving. My feet hurt.', '{name}? Never heard of them.', 'Sorry, was somebody sitting here?'];
 export const NAMES = Object.keys(EXITS); // so a new name always comes with a send-off
 export const LINES = {
   lobby: ['Warm your hands first.', 'I charge by the thumb.', 'Get a grip. A gentle one.', 'I’ve herd all about you lot.'],

@@ -86,6 +86,10 @@ export const sfx = {
     const g = tape(f, t, vol, o); if (g) { const send = ctx.createGain(); send.gain.value = .35; g.connect(send).connect(room); }
   },
   kick() { if (!live()) return; const t = ctx.currentTime; ping(t, .3, 1, 170, 48); hiss(t, .14, .8, 700, 250, .7); [0, .1, .18, .24, .29].forEach((d, i) => { for (const [f, v] of [[1130, .2], [1760, .12], [2480, .06]]) ping(t + .12 + d, .22, v * (1 - i * .16), f * (1 - i * .02), f * (.99 - i * .02)); }); const g = hiss(t + .1, .9, .4, 2200, 500, .7, out, .05); g.connect(room); },
+  /** She backs up like a lorry, on a bassoon. */
+  reverse() { if (live()) for (let i = 0; i < 3; i++) note('bassoon', 60, ctx.currentTime + i * .45, .24, .6, { dest: out, fadeIn: .02 }); },
+  /** She sits: a thump, a squelch, and a small toot she will not discuss. */
+  squish() { if (!live()) return; const t = ctx.currentTime; ping(t, .35, 1, 120, 40); hiss(t, .3, .7, 900, 220, 1.2, out, .02).connect(room); hiss(t + .18, .3, .35, 400, 1300, 3, out, .08); note('bassoon', 38, t + .75, .34, .6, { dest: out, fadeIn: .02 }); note('bassoon', 41, t + 1.12, .14, .45, { dest: out, fadeIn: .02 }); },
   swish() { if (live()) hiss(ctx.currentTime, .45, .3, 500, 1900, 1.4, out, .15); },
   tick(hi) { if (live()) note('marimba', hi ? 76 : 69, ctx.currentTime, .6, .6, { dest: out }); },
   drum() { if (live()) for (let i = 0; i < 24; i++) hiss(ctx.currentTime + i * .06 + Math.random() * .008, .07, .08 + i * .011, 420, 260, .8); },
