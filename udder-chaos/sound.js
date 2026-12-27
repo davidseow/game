@@ -90,6 +90,10 @@ export const sfx = {
   reverse() { if (live()) for (let i = 0; i < 3; i++) note('bassoon', 60, ctx.currentTime + i * .45, .24, .6, { dest: out, fadeIn: .02 }); },
   /** She sits: a thump, a squelch, and a small toot she will not discuss. */
   squish() { if (!live()) return; const t = ctx.currentTime; ping(t, .35, 1, 120, 40); hiss(t, .3, .7, 900, 220, 1.2, out, .02).connect(room); hiss(t + .18, .3, .35, 400, 1300, 3, out, .08); note('bassoon', 38, t + .75, .34, .6, { dest: out, fadeIn: .02 }); note('bassoon', 41, t + 1.12, .14, .45, { dest: out, fadeIn: .02 }); },
+  /** Bored noises: a nail file, a snore and a bubble going pop. */
+  rasp() { if (live()) hiss(ctx.currentTime, .17, .16, 1500, 2600, 2, out, .05); },
+  snore() { if (!live()) return; const t = ctx.currentTime; tape('groan1', t, .32, { rate: .55, dur: 1, fadeIn: .25, fadeOut: .3 }); hiss(t + 1, .55, .1, 1500, 600, 2, out, .15); },
+  pop() { if (live()) { ping(ctx.currentTime, .08, .5, 380, 950); hiss(ctx.currentTime, .05, .2, 1800, 900); } },
   swish() { if (live()) hiss(ctx.currentTime, .45, .3, 500, 1900, 1.4, out, .15); },
   tick(hi) { if (live()) note('marimba', hi ? 76 : 69, ctx.currentTime, .6, .6, { dest: out }); },
   drum() { if (live()) for (let i = 0; i < 24; i++) hiss(ctx.currentTime + i * .06 + Math.random() * .008, .07, .08 + i * .011, 420, 260, .8); },
