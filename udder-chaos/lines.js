@@ -32,6 +32,12 @@ export const EXITS = {
 };
 /** What she says when she sits on a farmer instead of kicking them. {name} becomes the farmer. */
 export const SITS = ['Has anyone seen {name}?', 'Ooh. This cushion’s warm.', 'Is it me, or is {name} lumpy?', 'I’m not moving. My feet hurt.', '{name}? Never heard of them.', 'Sorry, was somebody sitting here?'];
+/** What she says when nobody starts the round: first as she gets bored, then as she finishes. */
+export const BORED = {
+  file: [['Don’t mind me. Doing my hooves.', 'I’ll just file these, shall I?', 'You lot have worse nails than me.'], ['Gorgeous. Shame about the company.', 'All done. Still waiting.']],
+  snore: [['Zzz… no, Mum… not the tractor…', 'Zzz… five more minutes…', 'Zzz… ooh, Ferdinand…'], ['I’M AWAKE! Who moo’d?', 'WHAT? I was resting my eyes!']],
+  milk: [['Fine. I’ll do it myself.', 'Must I do everything round here?'], ['Mmm. Hints of me.', 'See? It’s not hard.']],
+};
 export const NAMES = Object.keys(EXITS); // so a new name always comes with a send-off
 export const LINES = {
   lobby: ['Warm your hands first.', 'I charge by the thumb.', 'Get a grip. A gentle one.', 'I’ve herd all about you lot.'],

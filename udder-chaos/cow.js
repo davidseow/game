@@ -4,7 +4,7 @@ const INK = '#2a1a22';
 /** Her faces. The first four are her temper, from 0 to 3; the rest come and go while she is milked. */
 const FACES = {
   happy: ['open', '', 'smile'], calm: ['half', '', 'flat'], cross: ['open', 'frown', 'sad'], furious: ['red', 'glare', 'roar'],
-  uneasy: ['side', 'worry', 'wobble'], wince: ['wink', 'worry', 'teeth'], grimace: ['shut', 'glare', 'teeth'], shock: ['wide', 'up', 'o'], bliss: ['smiling', '', 'grin'], tired: ['half', 'worry', 'tongue'],
+  uneasy: ['side', 'worry', 'wobble'], wince: ['wink', 'worry', 'teeth'], grimace: ['shut', 'glare', 'teeth'], shock: ['wide', 'up', 'o'], bliss: ['smiling', '', 'grin'], tired: ['half', 'worry', 'tongue'], asleep: ['smiling', '', 'o'],
 };
 /** Her head, about 130 wide, centred on 0,0: big made-up eyes, long lashes, rosy cheeks and lipstick. `face` is a name from FACES, or 0 to 3 for her temper. */
 export function cowHead(c, face = 0) {
@@ -81,4 +81,7 @@ export const rump = c => wrap(`<path d="M-84 40 V92 H-40 V50 M84 40 V92 H40 V50"
   <path d="M-117 -8 C-112 -44 -88 -70 -62 -76 C-44 -52 -58 -22 -80 -14 C-94 -8 -104 4 -117 -8Z M112 34 C100 62 74 78 50 78 C44 52 62 34 82 34 C94 34 102 26 112 34Z" fill="${c.patch}"/>
   <path d="M0 62 C-7 34 -5 4 0 -18" fill="none" stroke="${INK}" stroke-width="6"/><path d="M-92 44 Q-74 66 -48 66 M92 -34 Q84 -58 62 -70" fill="none" stroke="${INK}" stroke-opacity=".25" stroke-width="5"/>
   <g class="wag"><path d="M-8 -84 C-16 -50 14 -30 0 12 L10 14 C26 -30 2 -52 9 -84Z" fill="${c.hide}" stroke="${INK}" stroke-width="5"/><path d="M4 8 C-20 24 -18 50 4 62 C26 50 28 24 4 8Z" fill="${c.patch}" stroke="${INK}" stroke-width="5"/><path d="M5 8 L-20 -6 V22Z M5 8 L30 -6 V22Z" fill="${c.lips}" stroke="${INK}" stroke-width="4"/><circle cx="5" cy="8" r="6" fill="${c.lips}" stroke="${INK}" stroke-width="4"/></g>`);
+/** What she gets out when she is bored, drawn beside or on her face (0,0 is the middle of her head). */
+export const nailFile = c => `<g transform="translate(140 0) rotate(90) scale(.45)">${hoof}</g><g class="saw"><rect x="88" y="-46" width="13" height="92" rx="6" fill="${c.lips}" stroke="${INK}" stroke-width="4"/><path d="M94.500 -34 V34" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-dasharray="2 5"/></g><g class="shine" fill="#ffe14d" stroke="${INK}" stroke-width="2.500">${[[112, -36], [150, 38], [84, 34]].map(([x, y]) => `<path d="M${x} ${y - 13} l4 9 l9 4 l-9 4 l-4 9 l-4 -9 l-9 -4 l9 -4Z"/>`).join('')}</g>`;
+export const snooze = `<circle class="snot" cx="10" cy="17" r="1" fill="#bdeaff" fill-opacity=".85" stroke="${INK}" stroke-width="2.500"/>${[0, 1, 2].map(() => `<text class="z" font-size="34" font-weight="900" fill="#fff" stroke="${INK}" stroke-width="5" paint-order="stroke">Z</text>`).join('')}`;
 export const svgDoc = (inner, x, y, w, h, px) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${px}" height="${Math.round(px * h / w)}">${inner}</svg>`;
