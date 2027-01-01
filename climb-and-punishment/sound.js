@@ -1,57 +1,55 @@
-// A small band made with Web Audio: plucked strings, marimba, upright bass, shaker and hand drums. Soft on purpose: no beeps. Every string is worked out once, then replayed.
-let ac, out, band, wet, mode = 0, tune = null, next = 0, i = 0, timer, fight = 0; const KEY = 'climb-and-punishment.sound', bufs = {};
+// Music in the style of an old handheld console: two square waves, a 4-bit wave for the bass and one noise channel for drums. The tunes are in tunes.js.
+// Sound effects are separate, and still soft.
+import { SONGS, read } from './tunes.js';
+let ac, out, band, mode = 0, tune = null, next = 0, i = 0, timer, fight = 0; const KEY = 'climb-and-punishment.sound', bufs = {};
 try { mode = +localStorage.getItem(KEY) || 0; } catch { /* fine */ }
-const hz = m => 440 * 2 ** ((m - 69) / 12), N = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
-const chordOf = c => { const r = N[c.match(/^[A-G]#?/)[0]], m = c.endsWith('m') ? 3 : 4; return [r, r + m, r + 7].map(x => x % 12); }, above = (p, pc) => p + ((pc - p) % 12 + 12) % 12;
-// Each land has its own key, pace and rhythm. The melody is grown from a short phrase that repeats, answers itself and comes home, so it is the same every time.
-const MAJOR = [0, 2, 4, 5, 7, 9, 11], MINOR = [0, 2, 3, 5, 7, 8, 10], LANDS = {
-  town: { bpm: 104, chords: 'C Am F G C Em F G F G Em Am F G C C', seed: 4, lo: 67, scale: MAJOR, key: 0, beat: [[2, 1, 1, 2, 2], [3, 1, 4], [2, 2, 2, 2], [4, 4]] },
-  woods: { bpm: 126, chords: 'D G D A Bm G A A G D G A Bm G A D', seed: 19, lo: 69, scale: MAJOR, key: 2, beat: [[1, 1, 2, 1, 1, 2], [2, 2, 1, 1, 2], [3, 1, 2, 2], [4, 2, 2]] },
-  mines: { bpm: 100, chords: 'Am F Dm E Am G F E Dm Am F E Am F E Am', seed: 8, lo: 64, scale: MINOR, key: 9, beat: [[3, 1, 2, 2], [2, 1, 1, 4], [3, 3, 2], [6, 2]] },
-  keep: { bpm: 116, chords: 'Dm Gm C F A# Gm A A Dm A# Gm A Dm Gm A Dm', seed: 31, lo: 67, scale: MINOR, key: 2, beat: [[2, 2, 1, 1, 2], [1, 1, 1, 1, 2, 2], [2, 2, 4], [3, 1, 4]] },
-  frost: { bpm: 92, chords: 'Em C G D Em C Am B C D G Em Am B Em Em', seed: 12, lo: 71, scale: MINOR, key: 4, beat: [[4, 2, 2], [3, 1, 4], [2, 2, 4], [6, 2]] },
-  ember: { bpm: 138, chords: 'Em F Em D Em F G F Am G F Em F D Em Em', seed: 23, lo: 64, scale: MINOR, key: 4, beat: [[1, 1, 2, 1, 1, 2], [2, 1, 1, 2, 2], [1, 1, 1, 1, 4], [3, 3, 2]] },
-  court: { bpm: 112, chords: 'Gm D# A# F Gm Cm D D D# F A# Gm Cm D Gm Gm', seed: 40, lo: 67, scale: MINOR, key: 7, beat: [[3, 1, 2, 2], [2, 2, 2, 2], [3, 1, 3, 1], [4, 4]] },
-};
-const TUNES = {}; for (const id in LANDS) {
-  const L = LANDS[id], T = TUNES[id] = { bpm: L.bpm, ch: L.chords.split(' ').map(chordOf), notes: {} }; let r = L.seed * 9973; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, inKey = m => L.scale.includes(((m - L.key) % 12 + 12) % 12), step = (m, d) => { do m += d; while (!inKey(m)); return m; }, near = (m, ch) => { for (let q = 0; q < 7; q++) for (const s of [q, -q]) if (ch.includes(((m + s) % 12 + 12) % 12)) return m + s; return m; };
-  const shape = [0, 1, 2, 3].map(() => Array.from({ length: 6 }, () => rnd() < .5 ? 1 : rnd() < .5 ? -1 : 2)); let m = L.lo + 5;
-  for (let bar = 0; bar < 16; bar++) { const p = bar % 4, lift = bar >= 8 && bar < 12 ? 4 : 0, beat = L.beat[bar === 15 ? 3 : p]; let k = 0; m = near(p ? m : L.lo + 5 + lift, T.ch[bar]); beat.forEach((l, q) => { if (q && (k === 4 || q === beat.length - 1)) m = near(m, T.ch[bar]); if (!(q === 1 && p === 3 && rnd() < .4)) T.notes[bar * 8 + k] = { m, l }; k += l; const d = shape[p][q]; for (let j = 0; j < Math.abs(d); j++) m = step(m, (m > L.lo + 15 ? -1 : m < L.lo - 2 ? 1 : Math.sign(d))); }); }
-}
+const hz = m => 440 * 2 ** ((m - 69) / 12), above = (p, pc) => p + ((pc - p) % 12 + 12) % 12, TUNES = {}; for (const id in SONGS) TUNES[id] = read(id);
 
 export function wake() {
   if (ac) { if (ac.state !== 'running') ac.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ac = new AC(); out = ac.createGain(); const sq = ac.createDynamicsCompressor(); out.connect(sq).connect(ac.destination); band = ac.createGain(); band.connect(out);
-  wet = ac.createConvolver(); const n = ac.sampleRate * 1.1 | 0, b = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let k = 0; k < n; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / n) ** 3.5; } wet.buffer = b; const g = ac.createGain(); g.gain.value = .22; wet.connect(g).connect(band); levels(); timer = setInterval(tick, 50);
+  chip(); levels(); timer = setInterval(tick, 50);
 }
-const levels = () => { if (!ac) return; out.gain.value = mode === 2 ? 0 : .85; band.gain.value = mode ? 0 : .42; };
+const LOUD = .5; const levels = () => { if (!ac) return; out.gain.value = mode === 2 ? 0 : .85; band.gain.value = mode ? 0 : LOUD; };
 export const soundName = () => ['Sound: everything', 'Sound: no music', 'Sound: off'][mode];
 export function nextSound() { mode = (mode + 1) % 3; levels(); try { localStorage.setItem(KEY, mode); } catch { /* fine */ } return soundName(); }
-export function music(id, hot = 0) { fight = hot; if (id !== tune) { tune = id; i = 0; if (ac) next = ac.currentTime + .25; } }
-export const hush = on => { if (ac && !mode) band.gain.setTargetAtTime(on ? .16 : .42, ac.currentTime, .15); };
+/** hot: 0 exploring, 1 a boss fight, which has its own tune, 2 the boss is furious. */
+export function music(id, hot = 0) { const turn = !hot !== !fight; fight = hot; if (id !== tune || turn) { tune = id; i = 0; if (ac) next = ac.currentTime + .25; } }
+export const hush = on => { if (ac && !mode) band.gain.setTargetAtTime(on ? LOUD * .4 : LOUD, ac.currentTime, .15); };
 
-/** A plucked string (Karplus-Strong), or a struck wooden bar. */
-function voice(kind, m) {
-  const base = Math.round(m / 3) * 3, key = kind + base; if (!bufs[key]) {
-    const sr = ac.sampleRate, f = hz(base), len = kind === 'bass' ? 1.5 : kind === 'bar' ? .9 : 1.1, n = sr * len | 0, b = ac.createBuffer(1, n, sr), d = b.getChannelData(0);
-    if (kind === 'bar') for (let k = 0; k < n; k++) { const t = k / sr; d[k] = Math.sin(6.2832 * f * t) * Math.exp(-t * 5.5) * .8 + Math.sin(6.2832 * f * 3.93 * t) * Math.exp(-t * 20) * .28 + Math.sin(6.2832 * f * 9.2 * t) * Math.exp(-t * 60) * .12; }
-    else { const p = Math.round(sr / f), soft = kind === 'bass' ? .5 : .75, r = new Float32Array(p); let y = 0; for (let k = 0; k < p; k++) { y += ((Math.random() * 2 - 1) - y) * (kind === 'bass' ? .25 : soft); r[k] = y; } let j = 0; for (let k = 0; k < n; k++) { const q = (j + 1) % p; d[k] = r[j]; r[j] = (r[j] + r[q]) * .5 * (kind === 'bass' ? .9985 : .996); j = q; } let mx = 0; for (const v of d) mx = Math.max(mx, Math.abs(v)); for (let k = 0; k < n; k++) d[k] *= .8 / mx * Math.min(1, (n - k) / 2000); }
-    bufs[key] = b;
-  } return [bufs[key], 2 ** ((m - base) / 12)];
+/** The sound chip: square waves of three widths, a stepped bass wave, and hiss from the same kind of shift register the old handhelds used. */
+let waves, tone8, vib; const hiss = {};
+function chip() {
+  const N = 48, pulse = d => { const re = new Float32Array(N), im = new Float32Array(N); for (let n = 1; n < N; n++) re[n] = 2 / (n * Math.PI) * Math.sin(n * Math.PI * d); return ac.createPeriodicWave(re, im, { disableNormalization: true }); };
+  const shape = [8, 10, 12, 13, 14, 15, 15, 14, 13, 12, 11, 10, 9, 9, 8, 8, 7, 7, 6, 6, 5, 4, 3, 2, 1, 0, 0, 1, 2, 3, 5, 6], re = new Float32Array(N), im = new Float32Array(N); for (let n = 1; n < N; n++) for (let k = 0; k < 256; k++) { const v = shape[k >> 3] / 7.5 - 1, a = 2 * Math.PI * n * k / 256; re[n] += v * Math.cos(a) / 128; im[n] += v * Math.sin(a) / 128; }
+  waves = { .125: pulse(.125), .25: pulse(.25), .5: pulse(.5), bass: ac.createPeriodicWave(re, im, { disableNormalization: true }) };
+  tone8 = ac.createBiquadFilter(); tone8.type = 'lowpass'; tone8.frequency.value = 7500; tone8.connect(band); vib = ac.createOscillator(); vib.frequency.value = 5.6; vib.start();
+  for (const [k, hold, len, short] of [['hat', 2, .05, 0], ['snare', 5, .16, 0], ['kick', 42, .12, 0], ['crash', 3, .5, 0], ['tick', 4, .03, 1]]) { const sr = ac.sampleRate, n = sr * len | 0, b = ac.createBuffer(1, n, sr), d = b.getChannelData(0), h = hold * sr / 48000; let r = 0x7fff, v = 1, c = 0; for (let q = 0; q < n; q++) { if (++c >= h) { c -= h; const x = (r ^ r >> 1) & 1; r = r >> 1 | x << 14; if (short) r = r & ~64 | x << 6; v = r & 1 ? 1 : -1; } d[q] = v * Math.ceil((1 - q / n) * 15) / 15; } hiss[k] = b; }
 }
-function play(kind, m, t, vol, pan = 0) { const [b, r] = voice(kind, m), s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = r; g.gain.value = vol; let e = g; s.connect(g); if (ac.createStereoPanner) { e = ac.createStereoPanner(); e.pan.value = pan; g.connect(e); } e.connect(band); e.connect(wet); s.start(t); }
-function drum(kind, t, vol) { const key = 'd' + kind; if (!bufs[key]) { const sr = ac.sampleRate, n = sr * (kind === 'shake' ? .07 : .3) | 0, b = ac.createBuffer(1, n, sr), d = b.getChannelData(0); let l = 0; for (let k = 0; k < n; k++) { const q = k / sr, w = Math.random() * 2 - 1; if (kind === 'shake') { d[k] = (w - l) * .6 * Math.sin(Math.PI * k / n) ** 2; l = w; } else if (kind === 'low') d[k] = Math.sin(6.2832 * (62 * q + 5 * (1 - Math.exp(-q * 34)))) * Math.exp(-q * 14); else d[k] = (Math.sin(6.2832 * (210 * q + 2 * (1 - Math.exp(-q * 60)))) * .7 + w * .3 * Math.exp(-q * 50)) * Math.exp(-q * 22); } bufs[key] = b; } const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = bufs[key]; s.playbackRate.value = .96 + Math.random() * .08; g.gain.value = vol; s.connect(g).connect(band); if (kind !== 'low') g.connect(wet); s.start(t); }
+/** One note. Volume falls in steps, as it did on the chip. Give several pitches and it flickers between them, which is how one channel plays a chord. */
+function beep(wave, ms, t, len, vol, o = {}) {
+  const os = ac.createOscillator(), g = ac.createGain(); os.setPeriodicWave(waves[wave]); os.frequency.setValueAtTime(hz(ms[0]), t); if (ms.length > 1) for (let k = 1, q = .034; k * q < len; k++) os.frequency.setValueAtTime(hz(ms[k % ms.length]), t + k * q);
+  const low = o.low ?? .45, steps = Math.min(8, Math.max(1, len / .045 | 0)); g.gain.setValueAtTime(vol, t); for (let k = 1; k <= steps; k++) g.gain.setValueAtTime(vol * (1 - (1 - low) * k / steps), t + k * .045); g.gain.setValueAtTime(vol * low, t + len - .012); g.gain.linearRampToValueAtTime(0, t + len);
+  if (o.slide) { os.detune.setValueAtTime(-o.slide, t); os.detune.linearRampToValueAtTime(0, t + .05); } if (len > .32 && o.vib) { const w = ac.createGain(); w.gain.setValueAtTime(0, t); w.gain.setValueAtTime(0, t + .18); w.gain.linearRampToValueAtTime(o.vib, t + .34); vib.connect(w).connect(os.detune); os.onended = () => { w.disconnect(); }; }
+  os.connect(g).connect(tone8); os.start(t); os.stop(t + len + .01);
+}
+function drum(k, t, vol) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = hiss[k]; g.gain.value = vol; s.connect(g).connect(tone8); s.start(t); if (k === 'kick') { const o = ac.createOscillator(), q = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(48, t + .1); q.gain.setValueAtTime(vol * 2.4, t); q.gain.linearRampToValueAtTime(0, t + .13); o.connect(q).connect(tone8); o.start(t); o.stop(t + .14); } }
+/** Play step number i (half a beat) at time t. e is how long a step lasts. */
+function stepAt(T, i, t, e, hot) {
+  const k = i % 8, n = (i >> 3) % 32, sec = n >> 3, { notes, ch } = T.bars[n], note = notes[k], last = n % 8 === 7, up = T.bars[(n + 1) % 32].ch;
+  const inKey = m => T.scale.includes(((m - T.root) % 12 + 12) % 12), third = m => { let q = m - 3; if (!ch.includes(q % 12)) q = ch.includes((m - 4) % 12) ? m - 4 : ch.includes((m - 5) % 12) ? m - 5 : inKey(q) ? q : m - 4; return q; };
+  if (note) { const l = note.l * e * .94; beep(sec === 2 ? .125 : T.duty, [note.m], t, l, .2, { vib: 16, slide: note.l > 2 ? 60 : 0 }); if (sec === 1 || sec === 3) beep(.25, [third(note.m)], t, l, .085, { vib: 10 }); else if (!hot) beep(T.duty, [note.m], t + e * .75, Math.min(l, e), .05); }
+  const chord = [0, 1, 2].map(q => above(57, ch[q])).sort((a, b) => a - b); if (sec === 2 || hot) { if (k % 2 === 0) beep(.125, [...chord, chord[0] + 12], t, e * (hot ? 1.5 : 1.8), .07, { low: .2 }); } else if (!note && k % 2) beep(.125, chord, t, e * .8, .05, { low: .2 });
+  const b0 = above(36, ch[0]), walk = hot ? [b0, b0, b0 + 12, b0, b0, b0 + 12, b0, b0 + 12] : sec === 2 ? [b0, null, b0 + 12, null, b0, null, b0 + 12, null] : [b0, null, above(b0, ch[2]), b0, null, b0, above(b0, ch[2]), last ? above(36, up[0]) - 1 : null], b = walk[k]; if (b) beep('bass', [b], t, e * .88, .3, { low: .7 });
+  if (k === 0 || k === 4 && sec || k === 5 && n % 2 || hot && k === 3) drum('kick', t, .15); if (k === 2 || k === 6) drum('snare', t, .12); drum(k % 2 ? 'tick' : 'hat', t, k % 2 ? .035 : .06); if (hot || sec === 2) drum('hat', t + e / 2, .03); if (last && k > 4) { drum('snare', t, .09); drum('snare', t + e / 2, .07); } if (k === 0 && n % 8 === 0 && i) drum('crash', t, .07);
+}
+const pick = () => TUNES[fight ? 'boss' : tune] || TUNES.town, pace = T => 30 / T.bpm / (fight > 1 ? 1.12 : 1);
 function tick() {
-  if (!ac || ac.state !== 'running' || !tune || mode) return; const T = TUNES[tune], e = 30 / T.bpm / (fight ? 1.14 : 1); if (next < ac.currentTime - .3) next = ac.currentTime + .06;
-  while (next < ac.currentTime + .16) {
-    const k = i % 8, bar = (i >> 3) % 16, verse = (i >> 7) % 3, ch = T.ch[bar], t = next + (k % 2 ? e * .16 : 0) + Math.random() * .006, n = T.notes[bar * 8 + k], up = T.ch[(bar + 1) % 16];
-    if (k === 0 || k === 4) play('bass', above(34, ch[k ? 2 : 0]), t, .75); if (k === 7 && bar % 2) play('bass', above(34, up[0]) - 1, t, .45); if (fight && (k === 2 || k === 6)) play('bass', above(46, ch[0]), t, .4);
-    if (k % 2 || (fight && k === 4)) ch.forEach((c, q) => play('uke', above(57, c), t + q * .011, .15 + (k === 3 ? .06 : 0), -.35)); if (k === 2 || k === 6) ch.forEach((c, q) => play('uke', above(60, c), t + q * .008, .2, -.35));
-    if (n) { play('bar', n.m, t, .4, .25); if (verse) play('uke', n.m, t, .22, .1); if (verse === 2 || fight > 1) play('bar', above(n.m - 9, ch[(bar + k) % 3]), t, .16, -.2); }
-    else if (verse === 1 && k % 2 === 0 && bar > 7) play('bar', above(72, ch[(k / 2) % 3]), t, .1, .4);
-    drum('shake', t, k % 2 ? .14 : .24); if (k === 0 || (k === 5 && bar % 2) || (fight && k === 4)) drum('low', t, .75); if (k === 2 || k === 6) drum('tap', t, .26); if (bar === 15 && k > 3 || (fight > 1 && k === 7)) drum('tap', t, .34);
-    i++; next += e;
-  }
+  if (!ac || ac.state !== 'running' || !tune || mode) return; if (next < ac.currentTime - .3) next = ac.currentTime + .06; while (next < ac.currentTime + .2) { const T = pick(), e = pace(T); stepAt(T, i, next, e, fight); i++; next += e; }
 }
+/** For checks only: play a tune into an offline context and hand back the samples. */
+export async function sketch(id, hot, secs) { const keep = [ac, band, fight]; ac = new OfflineAudioContext(1, 44100 * secs, 44100); band = ac.createGain(); band.gain.value = LOUD; band.connect(ac.destination); fight = hot; chip(); const T = TUNES[hot ? 'boss' : id], e = pace(T); for (let q = 0; q * e < secs; q++) stepAt(T, q, q * e, e, hot); const r = await ac.startRendering(); [ac, band, fight] = keep; if (ac) chip(); return r.getChannelData(0); }
+/** A struck wooden bar, for small sound effects. */
+function voice(kind, m) { const base = Math.round(m / 3) * 3; if (!bufs[base]) { const sr = ac.sampleRate, f = hz(base), n = sr * .9 | 0, b = ac.createBuffer(1, n, sr), d = b.getChannelData(0); for (let k = 0; k < n; k++) { const t = k / sr; d[k] = Math.sin(6.2832 * f * t) * Math.exp(-t * 5.5) * .8 + Math.sin(6.2832 * f * 3.93 * t) * Math.exp(-t * 20) * .28 + Math.sin(6.2832 * f * 9.2 * t) * Math.exp(-t * 60) * .12; } bufs[base] = b; } return [bufs[base], 2 ** ((m - base) / 12)]; }
 const ready = () => ac && ac.state === 'running' && mode < 2;
 function tone(type, f0, f1, len, vol, when = 0) { if (!ready()) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0006, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + .02); }
 let noiseB; function noise(f0, f1, len, vol, q = 1, when = 0) { if (!ready()) return; if (!noiseB) { noiseB = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseB.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1; } const t = ac.currentTime + when, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseB; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0006, t + len); s.connect(b).connect(g).connect(out); s.start(t, Math.random() * .5, len + .02); }
