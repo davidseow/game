@@ -1,6 +1,6 @@
 {
   "climb-and-punishment": {
-    "funnel": ["cp_session", "cp_talk", "cp_bank", "cp_deal", "cp_boss_start", "cp_boss", "cp_daily_start", "cp_bounty"],
+    "funnel": ["cp_session", "cp_talk", "cp_bank", "cp_deal", "cp_boss_start", "cp_boss", "cp_daily_start", "cp_bounty", "cp_more_games"],
     "step": ["cp_step", "step"],
     "ask": [
       ["Do they come back, and after how long?", "cp_session", ["player_type"]],
@@ -15,7 +15,7 @@
     ]
   },
   "udder-chaos": {
-    "funnel": ["uc_setup", "uc_game_start", "uc_round_start", "uc_round_end", "uc_game_end", "uc_again", "uc_photo_taken", "uc_photo_keep"],
+    "funnel": ["uc_setup", "uc_game_start", "uc_round_start", "uc_round_end", "uc_game_end", "uc_again", "uc_photo_taken", "uc_photo_keep", "uc_more_games"],
     "ask": [
       ["How many play together?", "uc_game_start", ["players"]],
       ["How do rounds end, by cow?", "uc_round_end", ["cow", "outcome"]],
@@ -23,7 +23,7 @@
     ]
   },
   "lesser-evils": {
-    "funnel": ["le_new_game", "le_stage_start", "le_stage_done", "le_choice", "le_boss_won", "le_ending", "le_harvest_won"],
+    "funnel": ["le_new_game", "le_stage_start", "le_stage_done", "le_choice", "le_boss_won", "le_ending", "le_harvest_won", "le_more_games"],
     "ask": [
       ["How far do they get?", "le_stage_done", ["stage"]],
       ["Where do they go down?", "le_down", ["stage"]],
@@ -31,7 +31,7 @@
     ]
   },
   "half-past-here": {
-    "funnel": ["hp_day_start", "hp_day_won", "hp_day_lost", "hp_share"],
+    "funnel": ["hp_day_start", "hp_day_won", "hp_day_lost", "hp_share", "hp_more_games"],
     "ask": [
       ["Which days get started (compare with the next table)?", "hp_day_start", ["day"]],
       ["Days won", "hp_day_won", ["day"]],
@@ -39,7 +39,7 @@
     ]
   },
   "pun-is-mightier": {
-    "funnel": ["pm_intro_done", "pm_duel_start", "pm_duel_end", "pm_puzzle", "pm_perk", "pm_daily_start", "pm_mic_start", "pm_share"],
+    "funnel": ["pm_intro_done", "pm_duel_start", "pm_duel_end", "pm_puzzle", "pm_perk", "pm_daily_start", "pm_mic_start", "pm_share", "pm_more_games"],
     "ask": [
       ["Which foes win?", "pm_duel_end", ["foe", "result"]],
       ["Are replies being learned?", "pm_reply", ["result"]],
@@ -47,7 +47,7 @@
     ]
   },
   "beast-intentions": {
-    "funnel": ["bi_new_game", "bi_fight_start", "bi_fight_end", "bi_level_up", "bi_mastered", "bi_area_cleared", "bi_daily_won", "bi_ending"],
+    "funnel": ["bi_new_game", "bi_fight_start", "bi_fight_end", "bi_level_up", "bi_mastered", "bi_area_cleared", "bi_daily_won", "bi_ending", "bi_more_games"],
     "ask": [
       ["Which beasts win?", "bi_fight_end", ["beast", "result"]],
       ["Which areas get cleared?", "bi_area_cleared", ["area"]],
@@ -55,7 +55,7 @@
     ]
   },
   "pocket-heist": {
-    "funnel": ["run_start", "run_end", "retry", "daily_start", "daily_end", "share_copy"],
+    "funnel": ["run_start", "run_end", "retry", "daily_start", "daily_end", "share_copy", "more_games"],
     "ask": [
       ["Where do runs end?", "run_end", ["mode", "floor"]],
       ["Which daily rules get played?", "daily_start", ["rule"]]

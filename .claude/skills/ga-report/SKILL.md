@@ -20,9 +20,14 @@ Base: `https://analytics.google.com/analytics/web/?authuser=N#/a418099519p566711
 | Where from | the same, ending `r=lifecycle-traffic-acquisition-v2` |
 | Registered parameters | `/admin/customdefinitions/hub` |
 
+- Exact dates: replace `_u.dateOption%3Dlast28Days` with `_u.date00%3D20261204%26_u.date01%3D20270101`. Today is usually still missing from everything but `/realtime/overview`.
+- Two columns at once: add `%26_r.explorerCard..seldim%3D%5B%22unifiedPagePathScreen%22,%22country%22%5D` after the dates, with `r=all-pages-and-screens`. `browser`, `operatingSystem` and `eventName` work too. Countries alone: `r=user-demographics-detail`; browsers alone: `r=user-technology-detail`.
+- Check for fake visitors first: about 3 seconds each, no new users, several games from one country (seen from Germany on Safari, December 2026). Leave them out before judging a game.
 - `last7Days` may work in place of `last28Days` (untested). Check the dates shown on the page before quoting numbers.
 - Tables show 10 rows. For more rows add `%26_r.explorerCard..startRow%3D10` (then 20, 30) after the date option, or click the next arrow.
 - `games.json` lists the events and questions for each game. Event prefixes say which game an event belongs to.
+
+- Each game has a "More games" link to the front page, which sends `<prefix>more_games` (`more_games` for Gator Grab). Shared links end `utm_source=share`, so they show as source `share`: add `%26_r.explorerCard..seldim%3D%5B%22sessionSource%22%5D` to the "Where from" page.
 
 ## With the script
 
