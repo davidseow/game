@@ -1,5 +1,5 @@
 // Your save, your numbers, your gear and your purse. No drawing.
-import { TIERS, RARITY, WEAPONS, SLOTS, AFFIX, UNIQUES, OUTFITS, TREES, MERCHANTS, PAY, BREWS, RELICS, FOES, LANDS, OUTLAWS, BOUNTY, ELITES } from './data.js';
+import { TIERS, RARITY, WEAPONS, SLOTS, AFFIX, UNIQUES, OUTFITS, TREES, MERCHANTS, PAY, BREWS, RELICS, FOES, LANDS, PETS, PET_AT, OUTLAWS, BOUNTY, ELITES } from './data.js';
 export const KEY = 'climb-and-punishment.save';
 const rnd = Math.random, pick = a => a[rnd() * a.length | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Curves that everything hangs on: damage a fair weapon does, health a hero has, and damage a foe does, all by level. */
@@ -84,7 +84,7 @@ export function sum() {
   const dmg = (W ? itemPower(W) : 4) * (1 + st[w.stat] * .04) * (1 + (a.dmg + sk('fist') * 5 + (mas - 1) * 2) / 100 + pre + (S.brews.might ? .15 : 0));
   return { a, st, w, W, hp, dmg, mas, def: def * (1 + a.def / 100 + st.grit * .01), crit: .04 + (w.crit || 0) + a.crit / 100 + st.nimble * .003 + sk('crit') * .02 + (mas >= 10 ? .05 : 0), critd: 1.7 + a.critd / 100,
     rate: w.rate / (1 + a.haste / 100 + sk('hands') * .04), run: 1 + a.run / 100 + sk('legs') * .03, art: (1 + a.art / 100 + st.wit * .02 + sk('artful') * .08) * (mas >= 5 ? 1.15 : 1),
-    gold: 1 + a.gold / 100 + st.luck * .015 + sk('pockets') * .08, find: st.luck * 2 + sk('eye') * 8, xp: 1 + a.xp / 100 + sk('study') * .05 + pre, flasks: 3 + sk('flask') + (S.brews.flask || 0), brew: .4 + sk('brew') * .06, spirit: 100 };
+    gold: 1 + (S.pet === 'hog' ? petV() / 100 : 0) + a.gold / 100 + st.luck * .015 + sk('pockets') * .08, find: st.luck * 2 + sk('eye') * 8, xp: 1 + a.xp / 100 + sk('study') * .05 + pre, flasks: 3 + sk('flask') + (S.brews.flask || 0), brew: .4 + sk('brew') * .06, spirit: 100 };
 }
 /** Defence counts for less the stronger the foe is. */
 export const soften = (dmg, def, lv) => Math.max(1, dmg * (1 - def / (def + 30 + 7.5 * lv)) * (1 - sk('shrug') * .04) * (S.brews.hide ? .85 : 1) * (S.hard === 'gentle' ? .6 : 1));
@@ -156,6 +156,11 @@ export const featNow = f => ({ lv: S.lv, read: Object.keys(S.reads).length, room
 export const has = r => S.relics.includes(r), nextGoal = () => S.n.wins && !S.retrial && S.bosses.includes('judge') ? 'done' : ['bailiff', 'mole', 'clock', 'cold', 'prosecutor', 'judge'].find(b => !S.bosses.includes(b)) || 'done';
 /** One day in five it rains. Same day, same weather. */
 export const raining = () => (Math.imul(S.day + 3, 2654435761) >>> 0) % 5 === 0;
+// --- companions ---
+export const petNeed = l => 12 + l * 9, petOf = (k = S.pet) => S.pets?.[k], petV = (k = S.pet, l = petOf(k)?.l || 1) => Math.round(PETS[k].v[0] + (PETS[k].v[1] - PETS[k].v[0]) * (l - 1) / 9), petText = k => PETS[k].does.replace('#', petV(k));
+export function newPet() { const left = Object.keys(PETS).filter(k => !S.pets?.[k]); if (!left.length) return null; const k = pick(left); (S.pets ||= {})[k] = { l: 1, x: 0 }; S.pet = k; return k; }
+export const petDue = () => PET_AT.includes(S.n.bounties) && Object.keys(S.pets || {}).length < PET_AT.indexOf(S.n.bounties) + 1;
+export function petXp(n = 1) { const q = S.pet && petOf(); if (!q || q.l >= 10) return 0; q.x += n; if (q.x < petNeed(q.l)) return 0; q.x = 0; return ++q.l; }
 // --- wanted posters: three outlaws a day, hiding in rooms you already know. Chase one at a time. ---
 export function posters({ rooms, spots }) {
   if (S.posters?.day === S.day) return S.posters.list; const known = S.seen.map(id => rooms[id]).filter(R => R && !R.boss && R.land !== 'T' && spots.some(s => s.k === 'foe' && s.room === R.id && !s.boss) && foeLevel(R.lv) <= S.lv + 3); let list = [];

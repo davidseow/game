@@ -49,6 +49,7 @@ export class Play {
     this.spirit = Math.min(100, this.spirit + .045 * (1 + H.sk('focus') * .1)); if (this.flaskCd) this.flaskCd--;
     const slow = this.swing && h.on && this.sum.w.reach ? .45 : 1, ix = this.daze ? 0 : i.x * slow; if (this.daze) this.daze--;
     const ev = this.swing?.lunge ? this.lunge() : step(h, { ...i, x: ix }, this.W, this.moves); for (const e of ev) this.emit('move', { e });
+    if (S.pet) this.petTick(h, S);
     if (this.boss && !this.boss.gone) this.shut();
     if (ev.includes('land') && h.drop_ > 4.5 && H.sk('quake')) { this.emit('quake', { x: h.x, y: h.y }); this.blast(h.x, h.y, 46, H.sk('quake') * .4); }
     if (this.swing && i.x && !this.swing.turned && this.swing.t < 4) { h.face = Math.sign(i.x); this.swing.turned = 1; }
@@ -89,11 +90,11 @@ export class Play {
     if (f.hp <= 0 && !f.gone) this.beat(f);
   }
   beat(f) {
-    f.gone = 1; const S = H.S, F = f.F; S.n.kills++; S.trip.kills++; S.beasts[f.kind] = (S.beasts[f.kind] || 0) + 1; if (f.minion) { this.emit('beat', { f }); return; } H.addNerve(f.el ? .08 : .012); if (f.el) { S.n.elites++; this.did('elite'); } this.did('kills');
+    f.gone = 1; const S = H.S, F = f.F; S.n.kills++; S.trip.kills++; S.beasts[f.kind] = (S.beasts[f.kind] || 0) + 1; { const l = H.petXp(f.el ? 3 : 1); if (l) { this.refresh(); this.emit('petup', { l }); } } if (f.minion) { this.emit('beat', { f }); return; } H.addNerve(f.el ? .08 : .012); if (f.el) { S.n.elites++; this.did('elite'); } this.did('kills');
     const A = this.sum.a; if (A.leech) this.heal(A.leech, true); if (H.sk('drain')) this.heal(this.sum.hp * .01 * H.sk('drain'), true);
     const up = H.practise(this.sum.W?.c || 'sword'); if (up) { this.refresh(); this.emit('mastery', { c: this.sum.W?.c || 'sword', l: up }); }
     this.emit('beat', { f }); this.xp(H.foeXp(f.lv) * (F.xp || 1) * (F.boss ? 14 : f.el ? 3 : 1)); this.coins(f.x, f.y - 8, H.coin(f.lv) * (F.boss ? 24 * (f.pay || 1) : f.el === 'rich' ? 9 : f.el ? 3 : 1) + (f.stolen || 0), F.boss ? 14 : f.el ? 6 : 3);
-    if (f.title) { const B = BOUNTY[f.wanted]; const w = S.posters?.list.find(p => p.name === f.title); if (w) w.done = 1; S.bounty = null; S.n.bounties = (S.n.bounties || 0) + 1; H.addNerve(.15); this.coins(f.x, f.y - 10, H.coin(f.lv) * B.pay, 10); this.drop(f.x, f.y - 14, f.wanted === 2 && rnd() < .4 ? this.special(f.lv) : H.makeItem(f.lv + 1, { r: B.r })); this.emit('bounty', { f }); }
+    if (f.title) { const B = BOUNTY[f.wanted]; const w = S.posters?.list.find(p => p.name === f.title); if (w) w.done = 1; S.bounty = null; S.n.bounties = (S.n.bounties || 0) + 1; H.addNerve(.15); this.coins(f.x, f.y - 10, H.coin(f.lv) * B.pay, 10); this.drop(f.x, f.y - 14, f.wanted === 2 && rnd() < .4 ? this.special(f.lv) : H.makeItem(f.lv + 1, { r: B.r })); this.emit('bounty', { f, pet: H.petDue() ? H.newPet() : null }); this.refresh(); }
     const luck = this.sum.find + (S.nerve - 1) * 45; if (F.boss) this.won(f); else if (rnd() < (f.el ? 1 : .12 + (S.nerve - 1) * .02)) { const r = H.rollRarity(luck + (f.el ? 120 : 0)); this.drop(f.x, f.y - 10, r === 4 ? this.special(f.lv) : H.makeItem(f.lv + between(-1, 1.5), { r })); } if (rnd() < .07) this.loot.push({ k: 'heart', x: f.x, y: f.y - 8, vx: 0, vy: -2.4, t: 0 }); if (rnd() < .1 + (f.el ? .5 : 0)) this.loot.push({ k: 'ore', x: f.x, y: f.y - 8, vx: between(-1, 1), vy: -2.6, t: 0 });
   }
   special(lv) { const left = H.unfound(); return left.length && rnd() < .75 ? H.makeUnique(pick(left), lv) : H.makeItem(lv + 1, { r: 4 }); }
@@ -103,8 +104,14 @@ export class Play {
     if (k === 'judge') { S.n.wins++; } const r = f.F.relic; if (r && !S.relics.includes(r)) { S.relics.push(r); this.refresh(); } this.hp = this.sum.hp; this.emit('bossdown', { k, relic: r });
   }
   // --- getting hit ---
+  /** Your companion walks in your footsteps, so it can go anywhere you can. */
+  petTick(h, S) {
+    const q = this.trail ||= [], end = q.at(-1); if (!end || Math.hypot(h.x - end.x, h.y - end.y) > 80) q.length = 0; if (!end || Math.hypot(h.x - end.x, h.y - end.y) > 1) q.push({ x: h.x, y: h.y, f: h.face }); if (q.length > 17) q.shift(); this.petCd = Math.max(0, (this.petCd || 0) - 1); if (this.petGo && --this.petGo.t <= 0) this.petGo = null;
+    if (this.petCd || this.dead) return; if (S.pet === 'cat') { const f = this.foes.filter(f => !f.under && !f.gone && !f.hang && Math.hypot(f.x - h.x, f.y - h.y) < 76).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0]; if (f) { this.petCd = 180; this.petGo = { x: f.x, y: f.y - f.hgt / 2, t: 16, n: 16 }; this.emit('pet', { k: 'cat' }); this.hitFoe(f, H.petV() / 100, null, false, false); } }
+    else if (S.pet === 'bee' && this.hp < this.sum.hp / 2 && !H.atHome()) { this.petCd = 240; this.heal(this.sum.hp * H.petV() / 100, true); this.emit('pet', { k: 'bee' }); }
+  }
   damage(raw, fromX, why, lv = null) {
-    if (this.dead || this.hurt) return; const h = this.h, s = this.sum; let d = lv === null ? raw : H.soften(raw * between(.9, 1.1), s.def, lv); if (lv !== null && H.S.gear.shield && rnd() < .12) { d *= .35; this.emit('block'); }
+    if (this.dead || this.hurt) return; if (H.S.pet === 'duck' && lv !== null && !this.petCd) { this.petCd = H.petV() * 60; this.hurt = 60; this.petGo = { x: this.h.x + (Math.sign(fromX - this.h.x) || 1) * 12, y: this.h.y - 8, t: 20, n: 20 }; this.emit('pet', { k: 'duck' }); return; } const h = this.h, s = this.sum; let d = lv === null ? raw : H.soften(raw * between(.9, 1.1), s.def, lv); if (lv !== null && H.S.gear.shield && rnd() < .12) { d *= .35; this.emit('block'); }
     d = Math.max(1, Math.round(d)); this.hp -= d; this.hurt = Math.round(74 * (1 + H.sk('steady') * .12)); this.why = why; if (lv !== null || why === 'thorns') { h.vx = (Math.sign(h.x - fromX) || 1) * 2.3; h.vy = -2.4; h.climb = false; h.lock = 10; this.daze = 9; } this.combo = 0; this.emit('ouch', { d, why, big: d > s.hp * .25 });
     if (this.hp <= 0) { if (H.sk('last') && !this.saved) { this.saved = true; this.hp = Math.round(s.hp * .35); this.hurt = 120; this.emit('saved'); return; } this.hp = 0; this.dead = true; if (this.boss) { const q = H.S.lost ||= {}; q[this.boss.kind] = (q[this.boss.kind] || 0) + 1; } this.emit('dead', { why, room: this.room, land: this.room.land }); }
   }
@@ -141,7 +148,7 @@ export class Play {
   drop(x, y, it) { this.loot.push({ k: 'item', it, x, y, vx: between(-.8, .8), vy: -3.2, t: 0 }); this.emit('drop', { it }); }
   gather() {
     const h = this.h, S = H.S; for (const l of this.loot) {
-      l.t++; const d = Math.hypot(h.x - l.x, h.y - 10 - l.y); if (l.k !== 'grave') { if (l.t > 22 && d < (l.k === 'item' ? 26 : 44) && !(l.k === 'item' && S.sack.length >= H.sackSize())) { l.x += (h.x - l.x) / d * 3.6; l.y += (h.y - 10 - l.y) / d * 3.6; } else { l.vy = Math.min(5, l.vy + .22); const r = slide(l, this.W, 3, 6, {}); if (r.floor >= 0) { l.vx *= .7; } } }
+      l.t++; const d = Math.hypot(h.x - l.x, h.y - 10 - l.y); if (l.k !== 'grave') { if (l.t > 22 && d < (l.k === 'item' ? 26 : 44) * (S.pet === 'dog' ? 1 + H.petV() / 100 : 1) && !(l.k === 'item' && S.sack.length >= H.sackSize())) { l.x += (h.x - l.x) / d * 3.6; l.y += (h.y - 10 - l.y) / d * 3.6; } else { l.vy = Math.min(5, l.vy + .22); const r = slide(l, this.W, 3, 6, {}); if (r.floor >= 0) { l.vx *= .7; } } }
       if (l.t > 14 && d < 13) this.take(l); if (this.W.at(Math.floor(l.x / T), Math.floor(l.y / T)) === LAVA) l.vy = -3.5;
     } this.loot = this.loot.filter(l => !l.got && (l.t < 3600 || l.k === 'item')); const g = S.grave; if (g && this.room && Math.hypot(h.x - g.x, h.y - g.y) < 20) { const size = H.sackSize(), room = g.items.splice(0, Math.max(0, size - S.sack.length)); S.sackGold += g.gold; S.sack.push(...room); S.grave = null; this.emit('grave', { gold: g.gold, n: room.length }); }
   }

@@ -170,6 +170,15 @@ export const BREWS = {
   hide: { name: 'Thick Gravy', does: '-15% damage taken until you come home', cost: 40 }, bond: { name: 'Bail Bond', does: 'If you fall, keep half your sack', cost: 60 },
 };
 export const ELITES = { swift: { name: 'Hasty', c: '#7fe6ff' }, tough: { name: 'Stubborn', c: '#9fe06a' }, angry: { name: 'Furious', c: '#ff6a4a' }, rich: { name: 'Wealthy', c: '#ffc42e' }, thorny: { name: 'Prickly', c: '#c77bff' } };
+// Companions. One walks with you at a time; v is the strength of its trick at level 1 and level 10.
+export const PETS = {
+  cat: { name: 'Purr-jury', say: 'Was never there. Would do it again.', does: 'Pounces on a nearby foe every 3 seconds for #% of your damage', v: [40, 110] },
+  dog: { name: 'Paw Enforcement', say: 'A good boy. In fact, the best on the force.', does: 'Fetches loot from #% further away', v: [60, 240] },
+  duck: { name: 'Witness Pro-duck-tion', say: 'Not its real name. Not a real duck, officially.', does: 'Takes a hit for you, once every # seconds', v: [40, 18] },
+  hog: { name: 'Hedge Fund', say: 'Past performance is no guide to future prickles.', does: 'Finds you #% more gold', v: [10, 35] },
+  bee: { name: 'Plea Bee', say: 'Honey, I am out on bail.', does: 'Heals #% every 4 seconds while you are under half health', v: [2, 5] },
+};
+export const PET_AT = [1, 3, 6, 10, 15]; // outlaws caught when a new one joins you
 // Outlaws on the village posters. None of them is anybody real.
 export const OUTLAWS = ['Jay Walker', 'Lou Pole', 'Miss Demeanour', 'Rob Berry', 'Al Ibi', 'Sue Yoo', 'Grand Theft Otto', 'Barb Dwyer', 'Phil T. Lucre', 'Laurence Disorder', 'Perry Jury', 'Art Heist', 'Hugh Dunnit', 'Connie Artist', 'Bill Dodger', 'Stan Dover', 'Nick Nack', 'Polly Graph', 'Mo Tive', 'Crystal Meddler', 'Robyn Graves', 'Emma Bezzle', 'Paul Tree Crime', 'Ann Archy'];
 export const BOUNTY = [{ name: 'Easy', up: 0, hp: 1, r: 2, pay: 7 }, { name: 'Fair', up: 2, hp: 1.25, r: 3, pay: 14 }, { name: 'Bold', up: 4, hp: 1.5, r: 3, pay: 28 }];
