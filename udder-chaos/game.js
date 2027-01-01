@@ -249,8 +249,8 @@ function go(name) { unbored(); inRound(name === 'over'); clearTimers(); hush(); 
 function title() {
   go('title'); cow = COWS[0]; build();
   show(`<h1>Udder<br>Chaos</h1>${headSvg(cow, 0)}<p>First full bowl ends the round. The emptiest gets kicked out, until one farmer is left.</p>
-    <h2>How many farmers?</h2><div class="row">${[2, 3, 4].map(n => `<button class="go hot num" id="n${n}">${n}</button>`).join('')}</div><button class="soft" id="mute">${isMuted() ? 'Sound is off' : 'Sound is on'}</button><p class="tiny credit">Real cows by JarredGibb. Instruments: FluidR3 by Frank Wen, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>`,
-  { n2: () => setup(2), n3: () => setup(3), n4: () => setup(4), mute: () => { setMuted(!isMuted()); $('mute').textContent = isMuted() ? 'Sound is off' : 'Sound is on'; } });
+    <h2>How many farmers?</h2><div class="row">${[2, 3, 4].map(n => `<button class="go hot num" id="n${n}">${n}</button>`).join('')}</div><button class="soft" id="mute">${isMuted() ? 'Sound is off' : 'Sound is on'}</button><button class="soft" id="games">More games</button><p class="tiny credit">Real cows by JarredGibb. Instruments: FluidR3 by Frank Wen, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>`,
+  { n2: () => setup(2), n3: () => setup(3), n4: () => setup(4), games: () => { track('more_games'); location.href = '../'; }, mute: () => { setMuted(!isMuted()); $('mute').textContent = isMuted() ? 'Sound is off' : 'Sound is on'; } });
 }
 function setup(n) { names = ['', '', '', '']; wins = [0, 0, 0, 0]; games = 0; track('setup', { players: n }); choose(seats(n), 0); }
 /** Each farmer picks a name in turn. Names already taken are not offered. */
