@@ -1,5 +1,5 @@
 // Your save, your numbers, your gear and your purse. No drawing.
-import { TIERS, RARITY, WEAPONS, SLOTS, AFFIX, UNIQUES, TREES, MERCHANTS, PAY, BREWS, RELICS, FOES } from './data.js';
+import { TIERS, RARITY, WEAPONS, SLOTS, AFFIX, UNIQUES, OUTFITS, TREES, MERCHANTS, PAY, BREWS, RELICS, FOES } from './data.js';
 export const KEY = 'climb-and-punishment.save';
 const rnd = Math.random, pick = a => a[rnd() * a.length | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Curves that everything hangs on: damage a fair weapon does, health a hero has, and damage a foe does, all by level. */
@@ -31,7 +31,12 @@ export function makeItem(l, o = {}) {
   return it;
 }
 export function makeUnique(u, l) { const U = UNIQUES[u], it = { id: S.next++, s: U.s, l: Math.max(1, Math.round(l)), r: 4, p: 0, u, a: {} }; if (U.c) it.c = U.c; for (const k in U.a) it.a[k] = Math.round(U.a[k] * (AFFIX[k].g ? .7 + l / 40 : 1)); return it; }
-export const unfound = () => Object.keys(UNIQUES).filter(u => !S.found.includes(u) && u !== 'gavel' && u !== 'scone');
+/** What can still turn up: anything new first, then anything you sold or melted. */
+export const owns = u => [...Object.values(S.gear), ...S.stash, ...S.sack, ...(S.grave?.items || [])].some(i => i?.u === u);
+export const unfound = () => { const all = Object.keys(UNIQUES), fresh = all.filter(u => !S.found.includes(u) && u !== 'gavel' && u !== 'scone'); return fresh.length ? fresh : all.filter(u => !owns(u) && S.found.includes(u)); };
+export const renewCost = it => ({ gold: Math.round(Math.max(40, (valueOf({ ...it, l: S.lv }) - valueOf(it)) * 1.1)), ore: 4 + (S.lv / 5 | 0) }), canRenew = it => it.u && S.lv >= it.l + 3;
+/** Bring a one-of-a-kind thing up to your own level, keeping its plusses. */
+export function renew(it) { const c = renewCost(it); if (!canRenew(it) || S.gold < c.gold || S.ore < c.ore) return false; S.gold -= c.gold; S.ore -= c.ore; const q = makeUnique(it.u, S.lv); S.next--; it.l = q.l; it.a = q.a; return true; }
 export const nameOf = it => it.u ? UNIQUES[it.u].name : `${TIERS[tierFor(it.l)].name} ${(it.c ? WEAPONS[it.c] : SLOTS[it.s]).forms[Math.min(2, it.r >> 1)]}`;
 export const fullName = it => nameOf(it) + (it.p ? ` +${it.p}` : ''), tierOf = it => tierFor(it.l), colourOf = it => it.u ? UNIQUES[it.u].col : TIERS[tierFor(it.l)].c;
 const plus = it => 1 + it.p * .07;
@@ -45,7 +50,7 @@ export function score(it) {
   return Math.round((it.c ? itemPower(it) / WEAPONS[it.c].m : itemDef(it) + (SLOTS[it.s].def ? 0 : lv * .8 * (1 + it.l / 60))) * m * 10) / 10;
 }
 const bestStat = () => S.gear.weapon ? WEAPONS[S.gear.weapon.c].stat : 'might';
-export const slotFor = it => it.s, isBetter = it => it.s === 'weapon' ? (it.c === S.gear.weapon?.c || !S.gear.weapon) && score(it) > score(S.gear.weapon) * 1.02 : score(it) > score(S.gear[it.s]) * 1.02;
+export const slotFor = it => it.s, isBetter = it => !held(S.gear[it.s], it) && (it.s === 'weapon' ? (it.c === S.gear.weapon?.c || !S.gear.weapon) && score(it) > score(S.gear.weapon) * 1.02 : score(it) > score(S.gear[it.s]) * 1.02);
 export const bag = () => atHome() ? S.stash : S.sack;
 let home = true; export const atHome = () => home, setHome = v => { home = v; };
 export function wear(it, slot = it.s) {
@@ -68,8 +73,12 @@ export const respecCost = () => 25 * S.lv;
 export function respec() { const c = respecCost(); if (S.gold < c) return false; S.gold -= c; for (const k in S.stats) { S.pts += S.stats[k]; S.stats[k] = 0; } for (const k in S.skills) S.skillPts += S.skills[k]; S.skills = {}; return true; }
 export const masteryNeed = l => Math.round(12 * l ** 1.6), masteryOf = c => S.mastery[c] || { l: 1, x: 0 };
 export function practise(c) { const m = S.mastery[c] = masteryOf(c); if (m.l >= 20) return 0; if (++m.x >= masteryNeed(m.l)) { m.x = 0; m.l++; return m.l; } return 0; }
+/** Outfits you have on in full, and how far along any other is. */
+export const wearing = u => Object.values(S.gear).some(i => i?.u === u), outfitOn = o => o.of.every(wearing), outfits = () => Object.values(OUTFITS).filter(outfitOn), outfitsOf = u => Object.values(OUTFITS).filter(o => o.of.includes(u));
+const held = (it, k) => it?.u && score(k) < score(it) * 1.35 && outfitsOf(it.u).some(outfitOn); // never talk you out of a full outfit for a small gain
 export function sum() {
   const a = {}; for (const k in AFFIX) a[k] = 0; let def = 0; for (const s in S.gear) { const it = S.gear[s]; if (!it || s === 'weapon2') continue; for (const k in it.a) a[k] += it.a[k]; def += itemDef(it); }
+  for (const o of outfits()) for (const k in o.a) a[k] += o.a[k];
   const st = {}; for (const k in S.stats) st[k] = S.stats[k] + a[k]; if (S.brews.luck) st.luck += 15; const W = S.gear.weapon, w = W ? WEAPONS[W.c] : WEAPONS.sword, mas = masteryOf(W?.c || 'sword').l, pre = S.retrial * .05;
   const hp = Math.round(vigour(S.lv) * (1 + st.grit * .03 + a.hp / 100 + sk('thick') * .06 + pre) * (S.hard === 'gentle' ? 1.5 : 1));
   const dmg = (W ? itemPower(W) : 4) * (1 + st[w.stat] * .04) * (1 + (a.dmg + sk('fist') * 5 + (mas - 1) * 2) / 100 + pre + (S.brews.might ? .15 : 0));
@@ -140,7 +149,7 @@ export const jobText = j => JOBS[j.j].t(j.n);
 /** set: the job wants a best-in-one-go number, not a running total. */
 export function work(k, n = 1, set = false) { const out = []; for (const j of jobs().list) if (j.k === k && !j.done) { j.at = set ? Math.max(j.at, n) : j.at + n; if (j.at >= j.n) { j.at = j.n; j.done = 1; out.push(j); S.n.jobs++; S.gold += jobPay(); S.ore += 2; if (S.jobs.list.every(x => x.done)) { S.jobStreak++; const it = makeItem(S.lv + 1, { r: Math.min(4, 2 + (S.jobStreak >= 7)) }); S.stash.push(it); out.prize = it; } } } return out; }
 export const jobPay = () => Math.round(coin(S.lv) * 14);
-export const featNow = f => ({ lv: S.lv, read: Object.keys(S.reads).length, rooms: S.seen.length, uniques: S.found.length }[f.of] ?? S.n[f.of] ?? 0);
+export const featNow = f => ({ lv: S.lv, read: Object.keys(S.reads).length, rooms: S.seen.length, uniques: S.found.length, outfits: outfits().length }[f.of] ?? S.n[f.of] ?? 0);
 export const has = r => S.relics.includes(r), nextGoal = () => S.n.wins && !S.retrial && S.bosses.includes('judge') ? 'done' : ['bailiff', 'mole', 'clock', 'cold', 'prosecutor', 'judge'].find(b => !S.bosses.includes(b)) || 'done';
 // --- Today's Climb: the same hero, kit, mountain and starting fire for everybody, one go a day. Nothing here may use rnd(). ---
 const DAILY = ['7,6', '8,5', '1,7', '5,8', '8,8', '4,5', '1,4', '8,4'];

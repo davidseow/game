@@ -108,6 +108,19 @@ export const UNIQUES = {
   scone: { s: 'charm', name: 'Exhibit A', say: 'The scone. THE scone.', a: { dmg: 18, hp: 18, xp: 18, gold: 18, luck: 6 }, col: '#f0c070' },
 };
 
+/** One-of-a-kind things that belong together. Wear them all for the bonus. Weapons count in your spare hand too. */
+export const OUTFITS = {
+  court: { name: 'The Defence Rests', of: ['objection', 'wig', 'lawsuit'], a: { def: 40, hp: 25, thorn: 80 } },
+  getaway: { name: 'A Clean Getaway', of: ['hoodie', 'slippers', 'foot'], a: { run: 12, gold: 40, crit: 10 } },
+  english: { name: 'The Full English', of: ['baguette', 'lid', 'doughnut'], a: { hp: 35, leech: 12 } },
+  spark: { name: 'Bright Spark', of: ['meeting', 'thinking', 'chain'], a: { zap: 40, wit: 8, art: 20 } },
+  poison: { name: 'Poison Pen Pals', of: ['pen', 'letter'], a: { critd: 60, haste: 10 } },
+  grudge: { name: 'Walking Grudge', of: ['grind', 'sole'], a: { dmg: 18, grit: 6 } },
+  boss: { name: 'The Ringleader', of: ['influence', 'crown', 'ring'], a: { luck: 12, gold: 40, art: 30 } },
+  frost: { name: 'Hot and Cold', of: ['freezer', 'torch'], a: { burn: 20, chill: 12, dmg: 10 } },
+  record: { name: 'Broken Record', of: ['selecta', 'scone'], a: { haste: 16, zap: 15 } },
+  shut: { name: 'Open and Shut Case', of: ['gavel', 'scone'], a: { dmg: 22, art: 35 } },
+};
 export const STATS = {
   might: { name: 'Might', does: '+4% damage with swords, axes and spears' }, nimble: { name: 'Nimble', does: '+4% damage with daggers and bows, +0.3% critical' },
   wit: { name: 'Wit', does: '+4% damage with staffs, +2% weapon art damage' }, grit: { name: 'Grit', does: '+3% health, +1% defence' }, luck: { name: 'Luck', does: '+1.5% gold and +2% rarer finds' },
@@ -163,6 +176,6 @@ export const FEATS = {
   nerve2: { name: 'Bold as Brass', does: 'Bring a sack home at x2 nerve', need: 2, of: 'bestNerve' }, nerve4: { name: 'Nerves of Steel Wool', does: 'Bring a sack home at x4 nerve', need: 4, of: 'bestNerve' },
   haul1: { name: 'Nice Little Earner', does: 'Bank 1,000 gold in one trip', need: 1000, of: 'bestHaul' }, haul2: { name: 'Daylight Robbery', does: 'Bank 25,000 gold in one trip', need: 25000, of: 'bestHaul' },
   sold: { name: 'Fence', does: 'Sell 100 things', need: 100, of: 'sold' }, read: { name: 'Judge of Character', does: 'Work out all five merchants', need: 5, of: 'read' },
-  rooms: { name: 'Know the Area', does: 'See 60 rooms', need: 60, of: 'rooms' }, uniq: { name: 'Collector', does: 'Find 12 one-of-a-kind items', need: 12, of: 'uniques' }, elite: { name: 'Repeat Offenders', does: 'Beat 50 named foes', need: 50, of: 'elites' },
+  rooms: { name: 'Know the Area', does: 'See 60 rooms', need: 60, of: 'rooms' }, fits: { name: 'Dressed for the Occasion', does: 'Wear a full outfit', need: 1, of: 'outfits' }, uniq: { name: 'Collector', does: 'Find 12 one-of-a-kind items', need: 12, of: 'uniques' }, elite: { name: 'Repeat Offenders', does: 'Beat 50 named foes', need: 50, of: 'elites' },
   forge: { name: 'Plus One', does: 'Forge something to +10', need: 10, of: 'bestPlus' }, lv50: { name: 'Half-Century', does: 'Reach level 50', need: 50, of: 'lv' }, days: { name: 'Community Spirit', does: 'Finish 30 community service jobs', need: 30, of: 'jobs' }, free: { name: 'Case Dismissed', does: 'Beat the Judge', need: 1, of: 'wins' },
 };
