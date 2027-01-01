@@ -170,6 +170,11 @@ export const BREWS = {
   hide: { name: 'Thick Gravy', does: '-15% damage taken until you come home', cost: 40 }, bond: { name: 'Bail Bond', does: 'If you fall, keep half your sack', cost: 60 },
 };
 export const ELITES = { swift: { name: 'Hasty', c: '#7fe6ff' }, tough: { name: 'Stubborn', c: '#9fe06a' }, angry: { name: 'Furious', c: '#ff6a4a' }, rich: { name: 'Wealthy', c: '#ffc42e' }, thorny: { name: 'Prickly', c: '#c77bff' } };
+// The village fund: big things to spend gold on. Each one appears in the village for good.
+export const FUND = {
+  lamps: { name: 'Street lamps', does: '+6% XP', cost: 800 }, well: { name: 'A wishing well', does: 'One more flask on every climb', cost: 2500 }, bunting: { name: 'Bunting', does: 'Shops pay you 8% more', cost: 8000 },
+  garden: { name: 'A flower garden', does: '+8% health', cost: 20000 }, bell: { name: 'A bell tower', does: 'Every climb starts at x1.15 nerve', cost: 60000 }, statue: { name: 'A statue of you', does: '+12% gold. The nose is not quite right', cost: 200000 },
+};
 // Today's Climb has one twist for each day of the week, Sunday first, so people can learn the week and have a favourite.
 export const TWISTS = [
   { k: 'sharp', name: 'Sharp-Tongue Sunday', does: 'Objections do triple damage' }, { k: 'money', name: 'Money Monday', does: 'Double gold, but foes hit a third harder' },
@@ -194,6 +199,7 @@ export const FEATS = {
   honour: { name: 'Honour Among Thieves', does: 'Split a chest fairly with 5 convicts', need: 5, of: 'splits' }, rat: { name: 'No Honour At All', does: 'Steal a chest from 5 trusting convicts', need: 5, of: 'steals' },
   first: { name: 'First Offence', does: 'Beat a foe', need: 1, of: 'kills' }, k100: { name: 'Serial Offender', does: 'Beat 100 foes', need: 100, of: 'kills' }, k1000: { name: 'Menace to Society', does: 'Beat 1,000 foes', need: 1000, of: 'kills' },
   again: { name: 'Double Jeopardy', does: 'Beat 3 reopened bosses', need: 3, of: 'rematches' },
+  fund: { name: 'Pillar of the Community', does: 'Build everything in the village fund', need: 6, of: 'fund' },
   lots: { name: 'Going, Going, Gone', does: 'Win 5 auctions', need: 5, of: 'lots' },
   objects: { name: 'Sustained', does: 'Hit 25 foes as their ! turns red', need: 25, of: 'objections' },
   nerve2: { name: 'Bold as Brass', does: 'Bring a sack home at x2 nerve', need: 2, of: 'bestNerve' }, nerve4: { name: 'Nerves of Steel Wool', does: 'Bring a sack home at x4 nerve', need: 4, of: 'bestNerve' },
