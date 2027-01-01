@@ -1,6 +1,6 @@
 // How you move: run, jump, climb, dash, cling. Used by the game and by check.mjs, which proves every room can be reached. No drawing.
-export const T = 16, AIR = 0, ROCK = 1, LEDGE = 2, LADDER = 3, SPIKE = 4, LAVA = 5, CRACK = 6, SEAL = 7, SPRING = 8, CRUMB = 9, BELTL = 10, BELTR = 11;
-const SOLID = [0, 1, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1].map(Boolean); export const solid = t => SOLID[t];
+export const T = 16, AIR = 0, ROCK = 1, LEDGE = 2, LADDER = 3, SPIKE = 4, LAVA = 5, CRACK = 6, SEAL = 7, SPRING = 8, CRUMB = 9, BELTL = 10, BELTR = 11, FALSE = 12;
+const SOLID = [0, 1, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1].map(Boolean); export const solid = t => SOLID[t];
 export const HW = 5, HH = 20, GRAV = .32, JUMP = 6.35;
 /** x is the middle, y is the soles of the feet. */
 export const body = (x, y) => ({ x, y, vx: 0, vy: 0, on: false, face: 1, climb: false, coyote: 0, buf: 0, air: 0, dash: 0, cd: 0, wall: 0, drop: 0, under: 0, fell: 0, lock: 0 });

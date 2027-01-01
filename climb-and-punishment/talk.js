@@ -1,5 +1,5 @@
 // What the villagers say. Each climb they ask one question; you reply kindly, cheekily or bluntly. Each of them loves one way of talking and cannot stand another.
-import * as H from './hero.js'; import { MERCHANTS } from './data.js';
+import * as H from './hero.js'; import { MERCHANTS, WAY } from './data.js';
 export const STYLE = { hob: ['blunt', 'cheeky'], dolores: ['cheeky', 'kind'], bless: ['kind', 'blunt'], slick: ['cheeky', 'blunt'], pavlova: ['kind', 'cheeky'] }; // loves, hates
 // Questions: [what they say, [kind, their answer], [cheeky, their answer], [blunt, their answer]]. Their face follows from whether they like the style.
 const ASK = {
@@ -56,7 +56,7 @@ export function reply(k, r) {
   if (warmth(k) >= (nextGift(k) || 99)) { const n = (s.gifts ||= {})[k] = (s.gifts[k] || 0) + 1, M = MERCHANTS[k]; if (M.sells[0] === 'brew' || s.stash.length >= H.STASH) { s.ore += n * 12; gift = { ore: n * 12 }; } else { const it = H.makeItem(s.lv + 1, { s: M.sells[(s.day + n) % M.sells.length], r: n + 1, c: s.gear.weapon?.c }); s.stash.push(it); gift = { it }; } }
   return { mood: r.like > 0 ? 'happy' : r.like < 0 ? (k === 'bless' ? 'sad' : 'angry') : 'think', gift };
 }
-export const about = k => pickBy(ME[k], k), gossip = k => pickBy(GOSSIP[k], k), road = () => ['calm', ROAD[H.nextGoal()] || ROAD.done];
+export const about = k => pickBy(ME[k], k), gossip = k => pickBy(GOSSIP[k], k), road = () => { const g = H.nextGoal(); return ['calm', `${WAY[g] || ''} ${ROAD[g] || ROAD.done}`.trim()]; };
 /** How they look as you walk up: the last deal and your friendship both show. The shark smiles whatever happens. */
 export function greeting(k) {
   const last = S().deals[k]?.at(-1), M = MERCHANTS[k], hi = M.hi[S().day % M.hi.length].replace(/[“”]/g, ''); if (k === 'slick') return ['sly', hi];

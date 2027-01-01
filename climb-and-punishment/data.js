@@ -43,12 +43,26 @@ export const FOES = {
   judge: { name: 'The Judge', w: 40, h: 46, boss: 1, lv: 55, hp: 1.7, atk: 1.25, moves: ['leap', 'fan', 'blink', 'rain', 'charge', 'summon'], shot: 'bolt', say: 'Order! I will have order. And a scone.' },
 };
 
+/** Hidden treasure: five pieces a land, one in each secret. A full set does something for good that no shop sells. */
+export const SETS = {
+  W: { name: 'The Missing Picnic', does: 'One more flask on every climb', of: ['A gingham blanket', 'Half a pork pie', 'A wasp in a jar', 'The good scissors', 'Somebody’s thermos'] },
+  M: { name: 'Miner Offences', does: 'The forge charges you 20% less', of: ['A canary’s tiny helmet', 'A lamp that hums', 'Fool’s gold', 'Wise man’s gold', 'A pickaxe for earwax'] },
+  K: { name: 'The Overdue Library', does: '+10% XP', of: ['How to Be on Time, Volume 2', 'The Joy of Stapling', 'A map of this map', 'Knitting for Knights', 'The Great Escape (abridged)'] },
+  F: { name: 'Cold Comforts', does: '+10% health', of: ['One mitten', 'A snow globe of itself', 'Soup, frozen, 1974', 'A penguin’s passport', 'The other mitten'] },
+  E: { name: 'Hot Property', does: '+10% damage', of: ['A burnt love letter', 'A fire extinguisher, empty', 'A marshmallow on a stick', 'Sun cream, factor 9000', 'The Devil’s bus pass'] },
+  S: { name: 'The Silver Service', does: 'Every climb starts with a quarter more nerve', of: ['The Judge’s teacup', 'A sugar lump, in evidence', 'A butter knife, blunt', 'A doily under oath', 'The missing jam'] },
+};
+/** How to get to each boss, for the map and for the people in the village. */
+export const WAY = {
+  bailiff: 'Right from the village, as far as the woods go.', mole: 'Go to the far left of the woods, down the ladder, then smash the cracked wall.', clock: 'Up from the village: jump twice to the ledge above the noticeboard.',
+  cold: 'From the left side of Overdue Keep, jump up between two bare walls.', prosecutor: 'Down the long ladder in the middle of the Undermines.', judge: 'Through the big doors at the top of Cold Case Ridge.',
+};
 export const RELICS = {
-  ram: { name: 'The Battering Ram', does: 'Dash. Smashes cracked walls, and nothing can hurt you mid-dash.', how: 'Tap Dash' },
-  spring: { name: 'Spring Heels', does: 'Jump again in mid-air.', how: 'Tap Jump twice' },
-  sticky: { name: 'Sticky Fingers', does: 'Cling to walls and jump off them. Exactly what the police said you had.', how: 'Push into a wall, then Jump' },
-  cold: { name: 'Cold Feet', does: 'Walk on lava as if it were a pavement.', how: 'Just keep walking' },
-  appeal: { name: 'Letter of Appeal', does: 'Opens the doors of the High Court.', how: 'Walk up to the court doors on Cold Case Ridge' },
+  ram: { name: 'The Battering Ram', does: 'Dash. Smashes cracked walls, and nothing can hurt you mid-dash.', how: 'Tap Dash', now: 'Try it on the cracked wall in the Undermines.' },
+  spring: { name: 'Spring Heels', does: 'Jump again in mid-air.', how: 'Tap Jump twice', now: 'Try it in the village: the ledge above the noticeboard leads up to Overdue Keep.' },
+  sticky: { name: 'Sticky Fingers', does: 'Cling to walls and jump off them. Exactly what the police said you had.', how: 'Push into a wall, then Jump', now: 'Try it at the top of Overdue Keep: two bare walls lead up to Cold Case Ridge.' },
+  cold: { name: 'Cold Feet', does: 'Walk on lava as if it were a pavement.', how: 'Just keep walking', now: 'Try it under the Undermines, on the lava lakes of The Burning Question.' },
+  appeal: { name: 'Letter of Appeal', does: 'Opens the doors of the High Court.', how: 'Walk up to them', now: 'They are at the top of Cold Case Ridge.' },
 };
 
 // --- gear ---
@@ -205,6 +219,7 @@ export const FEATS = {
   nerve2: { name: 'Bold as Brass', does: 'Bring a sack home at x2 nerve', need: 2, of: 'bestNerve' }, nerve4: { name: 'Nerves of Steel Wool', does: 'Bring a sack home at x4 nerve', need: 4, of: 'bestNerve' },
   haul1: { name: 'Nice Little Earner', does: 'Bank 1,000 gold in one trip', need: 1000, of: 'bestHaul' }, haul2: { name: 'Daylight Robbery', does: 'Bank 25,000 gold in one trip', need: 25000, of: 'bestHaul' },
   sold: { name: 'Fence', does: 'Sell 100 things', need: 100, of: 'sold' }, read: { name: 'Judge of Character', does: 'Work out all five merchants', need: 5, of: 'read' },
+  nose: { name: 'Nosy', does: 'Find 5 hidden treasures', need: 5, of: 'pieces' }, setone: { name: 'The Full Set', does: 'Finish one set of hidden treasure', need: 1, of: 'sets' }, setall: { name: 'Nothing Left to Hide', does: 'Finish every set of hidden treasure', need: Object.keys(SETS).length, of: 'sets' },
   rooms: { name: 'Know the Area', does: 'See 60 rooms', need: 60, of: 'rooms' }, fits: { name: 'Dressed for the Occasion', does: 'Wear a full outfit', need: 1, of: 'outfits' }, uniq: { name: 'Collector', does: 'Find 12 one-of-a-kind items', need: 12, of: 'uniques' }, elite: { name: 'Repeat Offenders', does: 'Beat 50 named foes', need: 50, of: 'elites' },
   forge: { name: 'Plus One', does: 'Forge something to +10', need: 10, of: 'bestPlus' }, lv50: { name: 'Half-Century', does: 'Reach level 50', need: 50, of: 'lv' }, days: { name: 'Community Spirit', does: 'Finish 30 community service jobs', need: 30, of: 'jobs' }, free: { name: 'Case Dismissed', does: 'Beat the Judge', need: 1, of: 'wins' },
 };

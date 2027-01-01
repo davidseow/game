@@ -1,6 +1,6 @@
 // The live game: you, foes, shots, loot and danger, one sixtieth of a second at a time. No drawing: it reports what happened through emit().
 import { World, SEEDS, RW, RH, BOSSES } from './world.js';
-import { T, CRACK, SEAL, LADDER, LAVA, ROCK, body, step, slide, touching, hitWall, solid, HH } from './move.js';
+import { T, CRACK, SEAL, FALSE, LADDER, LAVA, ROCK, body, step, slide, touching, hitWall, solid, HH } from './move.js';
 import { FOES, LANDS, ELITES, BOUNTY, RELICS, UNIQUES, WEAPONS } from './data.js';
 import * as H from './hero.js';
 const rnd = Math.random, pick = a => a[rnd() * a.length | 0], between = (a, b) => a + rnd() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -18,10 +18,10 @@ export class Play {
   constructor(emit) { this.emit = emit; this.t = 0; this.rebuild(); }
   get S() { return H.S; }
   rebuild() {
-    const S = H.S; this.W = new World(SEEDS[(S.seed ?? S.retrial) % SEEDS.length]); this.foes = []; this.shots = []; this.loot = []; this.things = []; this.hurt = 0; this.stop = 0; this.awake = new Set(); this.boss = null; this.sum = H.sum(); this.hp = this.sum.hp; this.spirit = 50; this.combo = 0; this.comboT = 0; this.swing = null; this.st = {}; this.queue = []; this.saved = false;
-    this.W.onSmash = list => { S.smashed.push(...list.map(([x, y]) => y * this.W.w + x)); this.emit('smash', { list }); }; this.W.onCrumble = (x, y) => this.emit('crumble', { x, y });
-    for (const k of S.smashed) this.W.t[k] = 0; if (S.bosses.includes('prosecutor')) for (let i = 0; i < this.W.t.length; i++) if (this.W.t[i] === SEAL && H.has('appeal') && S.smashed.includes(i)) this.W.t[i] = 0;
-    this.things = this.W.spots.filter(s => s.k !== 'foe').map((s, i) => ({ ...s, id: s.k + i })); this.place('4,6');
+    const S = H.S; this.W = new World(SEEDS[(S.seed ?? S.retrial) % SEEDS.length], { plain: !!S.daily }); this.foes = []; this.shots = []; this.loot = []; this.things = []; this.hurt = 0; this.stop = 0; this.awake = new Set(); this.boss = null; this.sum = H.sum(); this.hp = this.sum.hp; this.spirit = 50; this.combo = 0; this.comboT = 0; this.swing = null; this.st = {}; this.queue = []; this.saved = false;
+    this.W.onSmash = list => { S.cuts.push(...list); this.emit('smash', { list }); }; this.W.onCrumble = (x, y) => this.emit('crumble', { x, y });
+    for (const k of S.smashed) this.W.set(k % 200, k / 200 | 0, 0); for (const [x, y] of S.cuts) this.W.set(x, y, 0); // smashed: saves from before the secrets kept walls as one number, on a map 200 tiles wide
+    this.things = this.W.spots.filter(s => s.k !== 'foe').map((s, i) => ({ id: s.k + i, ...s })); this.place('4,6');
   }
   /** Stand next to a campfire, or in the village. */
   place(room) { const f = this.things.find(t => t.k === 'fire' && t.room === room) || this.things.find(t => t.k === 'fire' && t.room === '4,6'), dx = room === '4,6' ? -40 : 0; this.h = body(f.x + dx, f.y); this.h.on = true; this.room = null; this.foes = []; this.shots = []; this.loot = []; this.awake.clear(); this.boss = null; this.refresh(); this.hp = this.sum.hp; this.spirit = Math.max(50, this.spirit); this.saved = false; this.swing = null; H.setHome(this.W.rooms[f.room].land === 'T'); this.hurt = H.atHome() ? 0 : 60; this.enter(); }
@@ -58,8 +58,18 @@ export class Play {
     const sealX = h.x + (i.x || h.face) * 12; if (H.has('appeal') && this.W.at(Math.floor(sealX / T), Math.floor((h.y - 6) / T)) === SEAL) { this.W.smash(Math.floor(sealX / T), Math.floor((h.y - 6) / T)); this.emit('unseal'); } else if (i.x && this.W.at(Math.floor(sealX / T), Math.floor((h.y - 6) / T)) === SEAL) this.emit('sealed');
     if (i.x && !H.has('ram') && this.W.at(Math.floor(sealX / T), Math.floor((h.y - 6) / T)) === CRACK) this.emit('cracked');
     const bad = touching(h, this.W, this.moves); if (bad && !this.hurt && !h.dash) { this.damage(this.sum.hp * (bad === 'lava' ? .22 : .13), h.x, bad); h.vy = bad === 'lava' ? -6.6 : -4.6; h.climb = false; h.on = false; h.air = this.moves.spring ? 1 : 0; }
-    this.enter(); if (this.dead) return; this.fight(i); for (const f of this.foes) this.think(f); this.foes = this.foes.filter(f => !f.gone); this.shoot(); this.gather(); this.near(); this.bossroom();
+    this.lean(h, i); this.enter(); if (this.dead) return; this.fight(i); for (const f of this.foes) this.think(f); this.foes = this.foes.filter(f => !f.gone); this.shoot(); this.gather(); this.near(); this.bossroom();
   }
+  /** A false wall gives way when you lean on it, stand on it, bump your head on it or hit it. */
+  lean(h, i) {
+    const W = this.W; if (!W.secrets.length) return; const at = (x, y) => { const a = Math.floor(x / T), b = Math.floor(y / T); return W.at(a, b) === FALSE && [a, b]; }, side = i.x && (at(h.x + i.x * 8, h.y - 4) || at(h.x + i.x * 8, h.y - 17)), q = side || h.on && at(h.x, h.y + 3) || h.vy <= 0 && at(h.x, h.y - HH - 4);
+    this.push = q ? (this.push || 0) + 1 : 0; if (q && this.push > 7) this.reveal(q);
+    for (const p of this.things) if (p.k === 'piece' && !H.S.pieces.includes(p.id) && Math.abs(p.x - h.x) < 13 && Math.abs(p.y - h.y) < 22 && W.at(Math.floor(p.x / T), Math.floor((p.y - 2) / T)) !== FALSE) this.find(p);
+    if (H.S.pet === 'dog' && this.t % 150 === 0) { const s = W.secrets.find(s => W.at(...s.cells[0]) === FALSE && Math.hypot(s.cells[0][0] * T - h.x, s.cells[0][1] * T - h.y) < 90); if (s) this.emit('sniff', { x: s.cells[0][0] * T + 8, y: s.cells[0][1] * T }); }
+  }
+  reveal([x, y]) { const s = this.W.secrets.find(s => s.cells.some(c => c[0] === x && c[1] === y)); this.push = 0; this.W.smash(x, y); if (s) this.emit('reveal', { s, x: x * T + 8, y: y * T + 8 }); }
+  /** One piece of hidden treasure, with gold and XP. The fifth finishes the set. */
+  find(p) { const S = H.S, L = p.id[0], lv = H.foeLevel(this.W.rooms[p.room].lv); S.pieces.push(p.id); const count = H.piecesOf(L), full = count === 5; this.refresh(); if (full && L === 'W') S.flasks++; H.addNerve(.1); this.coins(p.x, p.y - 8, H.coin(lv) * (full ? 60 : 12), full ? 14 : 7); S.ore += full ? 10 : 2; this.emit('secret', { land: L, n: +p.id[1], count, full, x: p.x, y: p.y }); this.xp(H.foeXp(lv) * (full ? 12 : 4)); }
   lunge() { const h = this.h; h.vx = h.face * 6; h.vy = 0; slide(h, this.W, 5, HH, { cold: this.moves.cold }); h.on = false; h.fell = h.y; return []; }
   // --- hitting things ---
   fight(i) {
@@ -75,6 +85,7 @@ export class Play {
   loose(dx, dy, m, o = {}) { const h = this.h, orb = this.sum.w.shot === 'orb', sp = orb ? 2.9 : 5.6, d = Math.hypot(dx, dy) || 1; this.shots.push({ mine: 1, k: this.sum.w.shot || 'orb', x: h.x + h.face * 8, y: h.y - 12, vx: dx / d * sp, vy: dy / d * sp, r: orb ? 8 : 5, life: orb ? 66 : 50, m, hit: new Set(), pierce: orb ? 3 : 0, ...o }); }
   strike(x, y, rx, ry, m, a) {
     for (const f of this.foes) if (!a.hit.has(f) && !f.under && Math.abs(f.x - x) < rx + f.hw && Math.abs(f.y - f.hgt / 2 - y) < ry + f.hgt / 2) { a.hit.add(f); this.hitFoe(f, m, this.h.x, a.art); }
+    for (const a of [-1, 0, 1]) for (const b of [-6, 6]) { const c = Math.floor((x + a * rx * .8) / T), d = Math.floor((y + b) / T); if (this.W.at(c, d) === FALSE) this.reveal([c, d]); }
     for (const t of this.things) if (t.k === 'pot' && !t.gone && Math.abs(t.x - x) < rx + 7 && Math.abs(t.y - 7 - y) < ry + 8) this.smashPot(t);
     for (const s of this.shots) if (!s.mine && s.k !== 'wave' && Math.abs(s.x - x) < rx + 3 && Math.abs(s.y - y) < ry + 3) { s.life = 0; this.emit('parry', s); this.spirit = Math.min(100, this.spirit + 5); }
   }
@@ -139,7 +150,7 @@ export class Play {
   shoot() {
     const h = this.h; for (const s of this.shots) {
       s.life--; s.vy += s.g || 0; s.x += s.vx; s.y += s.vy; s.a = (s.a || 0) + .2;
-      if (s.k === 'quake' || s.k === 'wave') { if (!solid(this.W.at(Math.floor(s.x / T), Math.floor((s.y + 8) / T))) || hitWall(this.W, s.x, s.y, 2, 6)) s.life = 0; } else if (!s.ghost && solid(this.W.at(Math.floor(s.x / T), Math.floor(s.y / T)))) { s.life = 0; this.emit('puff', s); }
+      if (s.k === 'quake' || s.k === 'wave') { if (!solid(this.W.at(Math.floor(s.x / T), Math.floor((s.y + 8) / T))) || hitWall(this.W, s.x, s.y, 2, 6)) s.life = 0; } else if (!s.ghost && solid(this.W.at(Math.floor(s.x / T), Math.floor(s.y / T)))) { if (s.mine && this.W.at(Math.floor(s.x / T), Math.floor(s.y / T)) === FALSE) this.reveal([Math.floor(s.x / T), Math.floor(s.y / T)]); s.life = 0; this.emit('puff', s); }
       if (s.life <= 0) continue;
       if (s.mine) { for (const f of this.foes) if (!s.hit.has(f) && !f.under && Math.abs(f.x - s.x) < f.hw + s.r && Math.abs(f.y - f.hgt / 2 - s.y) < f.hgt / 2 + s.r) { s.hit.add(f); this.hitFoe(f, s.m, s.x - s.vx * 4, s.art); if (!s.pierce--) { s.life = 0; break; } } for (const t of this.things) if (t.k === 'pot' && !t.gone && Math.abs(t.x - s.x) < 9 && Math.abs(t.y - 7 - s.y) < 11) this.smashPot(t); }
       else if (!h.dash && Math.abs(h.x - s.x) < 5 + s.r * .6 && Math.abs(h.y - 10 - s.y) < 10 + s.r * .6) { if (!this.hurt) { this.damage(s.atk, s.x - s.vx * 3, s.by, s.lv); if (s.k !== 'wave') s.life = 0; } }
@@ -160,7 +171,7 @@ export class Play {
   }
   /** What is close enough to use. */
   near() {
-    const h = this.h; let best = null, bd = 24; for (const t of this.things) { if (t.room !== this.room.id || t.k === 'pot') continue; const d = Math.abs(t.x - h.x) + Math.abs(t.y - h.y) * .8; if (t.k === 'coins') { if (d < 20 && !t.gone) { t.gone = 1; const lv = this.room.lv; if (!H.S.trip.fires.includes('c' + t.id)) { H.S.trip.fires.push('c' + t.id); this.coins(t.x, t.y - 6, H.coin(lv) * 1.6, 5); } } continue; } if (t.k === 'chest' && H.S.opened.includes(this.chestId(t))) continue; if (d < bd) { bd = d; best = t; } } this.by = best;
+    const h = this.h; let best = null, bd = 24; for (const t of this.things) { if (t.room !== this.room.id || ['pot', 'piece', 'sign'].includes(t.k)) continue; const d = Math.abs(t.x - h.x) + Math.abs(t.y - h.y) * .8; if (t.k === 'coins') { if (d < 20 && !t.gone) { t.gone = 1; const lv = this.room.lv; if (!H.S.trip.fires.includes('c' + t.id)) { H.S.trip.fires.push('c' + t.id); this.coins(t.x, t.y - 6, H.coin(lv) * 1.6, 5); } } continue; } if (t.k === 'chest' && H.S.opened.includes(this.chestId(t))) continue; if (d < bd) { bd = d; best = t; } } this.by = best;
   }
   chestId(t) { return t.room + '/' + t.id; }
   openChest(t) { const S = H.S, id = this.chestId(t); if (S.opened.includes(id)) return; S.opened.push(id); const lv = H.foeLevel(this.room.lv), luck = this.sum.find + (S.nerve - 1) * 45; this.coins(t.x, t.y - 10, H.coin(lv) * (t.rare ? 9 : 4), t.rare ? 9 : 5); this.drop(t.x, t.y - 12, t.rare ? (rnd() < .45 ? this.special(lv + 1) : H.makeItem(lv + 2, { r: Math.max(2, H.rollRarity(luck, 2)) })) : H.makeItem(lv + 1, { r: H.rollRarity(luck + 40, 1) })); this.emit('chest', { t }); }
