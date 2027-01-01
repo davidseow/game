@@ -8,6 +8,8 @@ const SHOTS = { spore: { g: .06, r: 5 }, paper: { g: .09, r: 5 }, ice: { g: 0, r
 
 /** A boss you have lost to is tired: you hit it 6% harder for each loss, up to 48%. */
 export const tired = k => 1 + Math.min(8, H.S.lost?.[k] || 0) * .06;
+// How long foes show a yellow ! before they strike. People need about a quarter of a second just to see it, so bots cannot judge this.
+const WARN = 1.45;
 export class Play {
   constructor(emit) { this.emit = emit; this.t = 0; this.rebuild(); }
   get S() { return H.S; }
@@ -34,7 +36,7 @@ export class Play {
   wake(id) { const R = this.W.rooms[id]; if (!R || R.land === 'T') return; for (const s of this.W.spots) if (s.k === 'foe' && s.room === id) { const key = id + ':' + (s.n ?? 'b'); if (this.awake.has(key)) continue; if (s.boss && H.S.bosses.includes(s.foe)) continue; this.awake.add(key); this.spawn(s.foe, s.x, s.y, R, key); } }
   spawn(kind, x, y, R, key = '', o = {}) {
     const F = FOES[kind], lv = H.foeLevel(F.lv || Math.max(1, R.lv + (rnd() < .3 ? 1 : 0))), brave = 1 + (H.S.nerve - 1) * .12, el = !F.boss && !o.plain && lv > 2 && rnd() < .045 + (H.S.nerve - 1) * .03 ? pick(Object.keys(ELITES)) : null;
-    const hp = H.foeHp(lv) * F.hp * (F.boss ? 17 : 1) * (el ? 2.2 : 1) * (el === 'tough' ? 1.6 : 1); const f = { ...body(x, y), kind, F, lv, w: F.w, hgt: F.h, hp, max: hp, atk: H.menace(lv) * Math.min(1, .5 + lv * .07) * F.atk * brave * (F.boss ? 1.45 : 1) * (el === 'angry' ? 1.5 : 1), el, key, room: R.id, x0: x, y0: y, t: rnd() * 100 | 0, mode: '', mt: 0, sp: (F.sp || 1) * (el === 'swift' ? 1.5 : 1), face: x > this.h.x ? -1 : 1, flash: 0, burn: 0, chill: 0, hue: 0, hw: F.w / 2 - 1, ...o };
+    const hp = H.foeHp(lv) * F.hp * (F.boss ? 17 : 1) * (el ? 2.2 : 1) * (el === 'tough' ? 1.6 : 1); const f = { ...body(x, y), kind, F, lv, w: F.w, hgt: F.h, hp, max: hp, atk: .88 * H.menace(lv) * Math.min(1, .5 + lv * .07) * F.atk * brave * (F.boss ? 1.45 : 1) * (el === 'angry' ? 1.5 : 1), el, key, room: R.id, x0: x, y0: y, t: rnd() * 100 | 0, mode: '', mt: 0, sp: (F.sp || 1) * (el === 'swift' ? 1.5 : 1), face: x > this.h.x ? -1 : 1, flash: 0, burn: 0, chill: 0, hue: 0, hw: F.w / 2 - 1, ...o };
     if (F.ai === 'drop') { f.hang = true; } this.foes.push(f); return f;
   }
   // --- the frame ---
@@ -98,7 +100,7 @@ export class Play {
   // --- getting hit ---
   damage(raw, fromX, why, lv = null) {
     if (this.dead || this.hurt) return; const h = this.h, s = this.sum; let d = lv === null ? raw : H.soften(raw * between(.9, 1.1), s.def, lv); if (lv !== null && H.S.gear.shield && rnd() < .12) { d *= .35; this.emit('block'); }
-    d = Math.max(1, Math.round(d)); this.hp -= d; this.hurt = Math.round(52 * (1 + H.sk('steady') * .12)); this.why = why; if (lv !== null || why === 'thorns') { h.vx = (Math.sign(h.x - fromX) || 1) * 2.3; h.vy = -2.4; h.climb = false; h.lock = 10; this.daze = 9; } this.combo = 0; this.emit('ouch', { d, why, big: d > s.hp * .25 });
+    d = Math.max(1, Math.round(d)); this.hp -= d; this.hurt = Math.round(74 * (1 + H.sk('steady') * .12)); this.why = why; if (lv !== null || why === 'thorns') { h.vx = (Math.sign(h.x - fromX) || 1) * 2.3; h.vy = -2.4; h.climb = false; h.lock = 10; this.daze = 9; } this.combo = 0; this.emit('ouch', { d, why, big: d > s.hp * .25 });
     if (this.hp <= 0) { if (H.sk('last') && !this.saved) { this.saved = true; this.hp = Math.round(s.hp * .35); this.hurt = 120; this.emit('saved'); return; } this.hp = 0; this.dead = true; if (this.boss) { const q = H.S.lost ||= {}; q[this.boss.kind] = (q[this.boss.kind] || 0) + 1; } this.emit('dead', { why, room: this.room, land: this.room.land }); }
   }
   /** After a fall: the sack drops where you stood, and you wake up in the village. */
@@ -178,7 +180,7 @@ export class Play {
     if (f.burn) { f.burn--; if (f.burn % 30 === 0) { const d = Math.max(1, Math.round(this.sum.dmg * .16)); f.hp -= d; this.emit('hit', { f, d, soft: 1 }); if (f.hp <= 0 && !f.gone) { this.beat(f); return; } } }
     if (f.chill) { f.chill--; if (!F.boss) { f.vx = 0; if (!this.fly(F)) this.fallBy(f); return; } } const see = far < 130 && Math.abs(dy) < 70;
     if (f.stun) { f.stun--; f.vx *= .86; if (this.fly(F)) slide(f, W, f.hw, f.hgt, {}); else this.fallBy(f); this.touch(f); return; }
-    if (F.boss) { if (this.boss === f) this.bossMind(f, dx, dy); this.touch(f); return; } const say = (m, n) => { f.mode = m; f.mt = n; };
+    if (F.boss) { if (this.boss === f) this.bossMind(f, dx, dy); this.touch(f); return; } const say = (m, n) => { f.mode = m; f.mt = /^wind|^w_/.test(m) ? Math.round(n * WARN) : n; };
     switch (F.ai) {
       case 'hop': if (f.on) { f.vx = 0; if (f.mt <= 0) { f.face = see ? Math.sign(dx) || 1 : rnd() < .5 ? 1 : -1; if (!this.edge(f, 24)) { f.vx = f.face * 1.25 * f.sp; f.vy = see ? -4.1 : -3; f.on = false; } f.mt = see ? 34 : 70; } } this.fallBy(f); break;
       case 'walk': this.patrol(f, f.sp * (see ? 1.25 : 1), see && Math.abs(dy) < 24 ? dx : 0); if (F.guard && see && Math.abs(dx) < 30 && f.mt < -50) { say('wind', 20); } if (f.mode === 'wind' && f.mt <= 0) { say('open', 34); f.vx = f.face * 3.2; } if (f.mode === 'open' && f.mt <= 0) say('', 0); break;
@@ -208,7 +210,7 @@ export class Play {
     }
   }
   bossMind(f, dx, dy) {
-    const F = f.F, h = this.h, R = this.W.rooms[f.room], left = R.x * RW * T + 30, right = left + RW * T - 60, mad = f.hp < f.max * .45; if (mad && !f.mad) { f.mad = 1; this.emit('mad', { f }); } const say = (m, n) => { f.mode = m; f.mt = Math.round(n * (mad ? .78 : 1)); }; f.soft = f.mode === 'rest' ? .25 : 0; let fall = true;
+    const F = f.F, h = this.h, R = this.W.rooms[f.room], left = R.x * RW * T + 30, right = left + RW * T - 60, mad = f.hp < f.max * .45; if (mad && !f.mad) { f.mad = 1; this.emit('mad', { f }); } const say = (m, n) => { f.mode = m; f.mt = Math.round(n * (m.startsWith('w_') ? 1.35 * (mad ? .85 : 1) : mad ? .78 : 1)); }; f.soft = f.mode === 'rest' ? .25 : 0; let fall = true;
     const aim = n => { for (let k = 0; k < n; k++) { const g = Math.atan2(h.y - 10 - f.y + f.hgt * .6, h.x - f.x) + (k - (n - 1) / 2) * .3; this.fire(f, F.shot, Math.cos(g), Math.sin(g) - (SHOTS[F.shot].g ? .5 : 0), 2.3 + (SHOTS[F.shot].g ? 1 : 0), .75); this.shots.at(-1).ghost = 1; } this.emit('spit', f); };
     switch (f.mode) {
       case 'roar': f.vx = 0; f.face = Math.sign(dx) || 1; if (f.mt <= 0) say('rest', 20); break;
