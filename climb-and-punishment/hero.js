@@ -1,5 +1,5 @@
 // Your save, your numbers, your gear and your purse. No drawing.
-import { TIERS, RARITY, WEAPONS, SLOTS, AFFIX, UNIQUES, OUTFITS, TREES, MERCHANTS, PAY, BREWS, RELICS, FOES } from './data.js';
+import { TIERS, RARITY, WEAPONS, SLOTS, AFFIX, UNIQUES, OUTFITS, TREES, MERCHANTS, PAY, BREWS, RELICS, FOES, LANDS, OUTLAWS, BOUNTY, ELITES } from './data.js';
 export const KEY = 'climb-and-punishment.save';
 const rnd = Math.random, pick = a => a[rnd() * a.length | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Curves that everything hangs on: damage a fair weapon does, health a hero has, and damage a foe does, all by level. */
@@ -153,6 +153,12 @@ export const featNow = f => ({ lv: S.lv, read: Object.keys(S.reads).length, room
 export const has = r => S.relics.includes(r), nextGoal = () => S.n.wins && !S.retrial && S.bosses.includes('judge') ? 'done' : ['bailiff', 'mole', 'clock', 'cold', 'prosecutor', 'judge'].find(b => !S.bosses.includes(b)) || 'done';
 /** One day in five it rains. Same day, same weather. */
 export const raining = () => (Math.imul(S.day + 3, 2654435761) >>> 0) % 5 === 0;
+// --- wanted posters: three outlaws a day, hiding in rooms you already know. Chase one at a time. ---
+export function posters({ rooms, spots }) {
+  if (S.posters?.day === S.day) return S.posters.list; const known = S.seen.map(id => rooms[id]).filter(R => R && !R.boss && R.land !== 'T' && spots.some(s => s.k === 'foe' && s.room === R.id && !s.boss) && foeLevel(R.lv) <= S.lv + 3); let list = [];
+  if (known.length > 2) { known.sort((a, b) => a.lv - b.lv); const top = known.slice(-Math.max(5, known.length >> 1)), names = [...OUTLAWS], used = []; list = BOUNTY.map((B, i) => { const R = top.splice(Math.min(top.length - 1, (i / 3 + rnd() / 3) * top.length | 0), 1)[0], kinds = LANDS[R.land].foes.filter(k => !['drop', 'ghost', 'bomb'].includes(FOES[k].ai)); const kind = pick(kinds.filter(k => !used.includes(k)).concat(used.length > 1 ? kinds : [])) || kinds[0]; used.push(kind); return { t: i, room: R.id, land: R.land, kind, el: pick(Object.keys(ELITES).filter(e => e !== 'tough')), name: names.splice(rnd() * names.length | 0, 1)[0], lv: Math.max(S.lv - 3, Math.min(S.lv, foeLevel(R.lv))) + B.up }; }); }
+  S.posters = { day: S.day, list }; return list;
+}
 // --- Today's Climb: the same hero, kit, mountain and starting fire for everybody, one go a day. Nothing here may use rnd(). ---
 const DAILY = ['7,6', '8,5', '1,7', '5,8', '8,8', '4,5', '1,4', '8,4'];
 export const dayNo = (d = new Date()) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
@@ -169,6 +175,6 @@ export const honour = () => { const r = S.rep || []; return (r.filter(c => c ===
 export const planOf = who => rnd() < ({ robin: .1 + .6 * honour(), justin: .9 * honour(), faye: .25 + .6 * honour() })[who] ? 'P' : 'S';
 export function splitOrSteal(plan, you) { (S.rep ||= []).push(you); if (S.rep.length > 8) S.rep.shift(); const r = you + plan; if (r === 'PP') S.n.splits = (S.n.splits || 0) + 1; if (r === 'SP') S.n.steals = (S.n.steals || 0) + 1; return r; }
 /** Start again on a fresh, harder mountain with everything you own. */
-export function retrial() { S.retrial++; Object.assign(S, { bosses: [], lost: {}, relics: [], camps: ['4,6'], seen: [], opened: [], smashed: [], grave: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
+export function retrial() { S.retrial++; Object.assign(S, { bosses: [], lost: {}, relics: [], camps: ['4,6'], seen: [], opened: [], smashed: [], grave: null, bounty: null, posters: null, lot: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
 export const foeLevel = l => l + S.retrial * 50;
 void RELICS; void FOES;

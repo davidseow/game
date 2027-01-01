@@ -1,7 +1,7 @@
 // The live game: you, foes, shots, loot and danger, one sixtieth of a second at a time. No drawing: it reports what happened through emit().
 import { World, SEEDS, RW, RH, BOSSES } from './world.js';
 import { T, CRACK, SEAL, LADDER, LAVA, ROCK, body, step, slide, touching, hitWall, solid, HH } from './move.js';
-import { FOES, LANDS, ELITES, RELICS, UNIQUES, WEAPONS } from './data.js';
+import { FOES, LANDS, ELITES, BOUNTY, RELICS, UNIQUES, WEAPONS } from './data.js';
 import * as H from './hero.js';
 const rnd = Math.random, pick = a => a[rnd() * a.length | 0], between = (a, b) => a + rnd() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SHOTS = { spore: { g: .06, r: 5 }, paper: { g: .09, r: 5 }, ice: { g: 0, r: 5 }, fire: { g: 0, r: 5 }, bolt: { g: 0, r: 5 }, key: { g: .12, r: 7 }, rock: { g: .14, r: 7 } };
@@ -35,10 +35,11 @@ export class Play {
     for (const k of [R.id, `${R.x - 1},${R.y}`, `${R.x + 1},${R.y}`, `${R.x},${R.y - 1}`, `${R.x},${R.y + 1}`]) this.wake(k);
     this.foes = this.foes.filter(f => Math.abs(f.x / T / RW - R.x - .5) < 2.2 && Math.abs(f.y / T / RH - R.y - .5) < 2.2 || (this.awake.delete(f.key), false));
   }
-  wake(id) { const R = this.W.rooms[id]; if (!R || R.land === 'T') return; for (const s of this.W.spots) if (s.k === 'foe' && s.room === id) { const key = id + ':' + (s.n ?? 'b'); if (this.awake.has(key)) continue; if (s.boss && H.S.bosses.includes(s.foe)) continue; this.awake.add(key); this.spawn(s.foe, s.x, s.y, R, key); } }
+  wake(id) { const R = this.W.rooms[id]; if (!R || R.land === 'T') return; for (const s of this.W.spots) if (s.k === 'foe' && s.room === id) { const key = id + ':' + (s.n ?? 'b'); if (this.awake.has(key)) continue; if (s.boss && H.S.bosses.includes(s.foe)) continue; this.awake.add(key); this.spawn(s.foe, s.x, s.y, R, key); }
+    const b = H.S.bounty; if (b?.room === id && !this.awake.has('wanted')) { const s = this.W.spots.find(s => s.k === 'foe' && s.room === id && !s.boss); if (s) { this.awake.add('wanted'); this.spawn(b.kind, s.x, s.y - 2, R, 'wanted', { plain: 1, el: b.el, lv: b.lv, more: BOUNTY[b.t].hp, title: b.name, wanted: b.t }); } } }
   spawn(kind, x, y, R, key = '', o = {}) {
-    const F = FOES[kind], lv = H.foeLevel(F.lv || Math.max(1, R.lv + (rnd() < .3 ? 1 : 0))), brave = 1 + (H.S.nerve - 1) * .12, el = !F.boss && !o.plain && lv > 2 && rnd() < .045 + (H.S.nerve - 1) * .03 ? pick(Object.keys(ELITES)) : null;
-    const hp = H.foeHp(lv) * F.hp * (F.boss ? 17 : 1) * (el ? 2.2 : 1) * (el === 'tough' ? 1.6 : 1); const f = { ...body(x, y), kind, F, lv, w: F.w, hgt: F.h, hp, max: hp, atk: .88 * H.menace(lv) * Math.min(1, .5 + lv * .07) * F.atk * brave * (F.boss ? 1.45 : 1) * (el === 'angry' ? 1.5 : 1), el, key, room: R.id, x0: x, y0: y, t: rnd() * 100 | 0, mode: '', mt: 0, sp: (F.sp || 1) * (el === 'swift' ? 1.5 : 1), face: x > this.h.x ? -1 : 1, flash: 0, burn: 0, chill: 0, hue: 0, hw: F.w / 2 - 1, ...o };
+    const F = FOES[kind], lv = o.lv || H.foeLevel(F.lv || Math.max(1, R.lv + (rnd() < .3 ? 1 : 0))), brave = 1 + (H.S.nerve - 1) * .12, el = !F.boss && !o.plain && lv > 2 && rnd() < .045 + (H.S.nerve - 1) * .03 ? pick(Object.keys(ELITES)) : o.el || null;
+    const hp = H.foeHp(lv) * F.hp * (F.boss ? 17 : 1) * (el ? 2.2 : 1) * (el === 'tough' ? 1.6 : 1) * (o.more || 1); const f = { ...body(x, y), kind, F, lv, w: F.w, hgt: F.h, hp, max: hp, atk: .88 * H.menace(lv) * Math.min(1, .5 + lv * .07) * F.atk * brave * (F.boss ? 1.45 : 1) * (el === 'angry' ? 1.5 : 1), el, key, room: R.id, x0: x, y0: y, t: rnd() * 100 | 0, mode: '', mt: 0, sp: (F.sp || 1) * (el === 'swift' ? 1.5 : 1), face: x > this.h.x ? -1 : 1, flash: 0, burn: 0, chill: 0, hue: 0, hw: F.w / 2 - 1, ...o };
     if (F.ai === 'drop') { f.hang = true; } this.foes.push(f); return f;
   }
   // --- the frame ---
@@ -92,6 +93,7 @@ export class Play {
     const A = this.sum.a; if (A.leech) this.heal(A.leech, true); if (H.sk('drain')) this.heal(this.sum.hp * .01 * H.sk('drain'), true);
     const up = H.practise(this.sum.W?.c || 'sword'); if (up) { this.refresh(); this.emit('mastery', { c: this.sum.W?.c || 'sword', l: up }); }
     this.emit('beat', { f }); this.xp(H.foeXp(f.lv) * (F.xp || 1) * (F.boss ? 14 : f.el ? 3 : 1)); this.coins(f.x, f.y - 8, H.coin(f.lv) * (F.boss ? 24 * (f.pay || 1) : f.el === 'rich' ? 9 : f.el ? 3 : 1) + (f.stolen || 0), F.boss ? 14 : f.el ? 6 : 3);
+    if (f.title) { const B = BOUNTY[f.wanted]; const w = S.posters?.list.find(p => p.name === f.title); if (w) w.done = 1; S.bounty = null; S.n.bounties = (S.n.bounties || 0) + 1; H.addNerve(.15); this.coins(f.x, f.y - 10, H.coin(f.lv) * B.pay, 10); this.drop(f.x, f.y - 14, f.wanted === 2 && rnd() < .4 ? this.special(f.lv) : H.makeItem(f.lv + 1, { r: B.r })); this.emit('bounty', { f }); }
     const luck = this.sum.find + (S.nerve - 1) * 45; if (F.boss) this.won(f); else if (rnd() < (f.el ? 1 : .12 + (S.nerve - 1) * .02)) { const r = H.rollRarity(luck + (f.el ? 120 : 0)); this.drop(f.x, f.y - 10, r === 4 ? this.special(f.lv) : H.makeItem(f.lv + between(-1, 1.5), { r })); } if (rnd() < .07) this.loot.push({ k: 'heart', x: f.x, y: f.y - 8, vx: 0, vy: -2.4, t: 0 }); if (rnd() < .1 + (f.el ? .5 : 0)) this.loot.push({ k: 'ore', x: f.x, y: f.y - 8, vx: between(-1, 1), vy: -2.6, t: 0 });
   }
   special(lv) { const left = H.unfound(); return left.length && rnd() < .75 ? H.makeUnique(pick(left), lv) : H.makeItem(lv + 1, { r: 4 }); }

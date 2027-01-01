@@ -170,7 +170,11 @@ export const BREWS = {
   hide: { name: 'Thick Gravy', does: '-15% damage taken until you come home', cost: 40 }, bond: { name: 'Bail Bond', does: 'If you fall, keep half your sack', cost: 60 },
 };
 export const ELITES = { swift: { name: 'Hasty', c: '#7fe6ff' }, tough: { name: 'Stubborn', c: '#9fe06a' }, angry: { name: 'Furious', c: '#ff6a4a' }, rich: { name: 'Wealthy', c: '#ffc42e' }, thorny: { name: 'Prickly', c: '#c77bff' } };
+// Outlaws on the village posters. None of them is anybody real.
+export const OUTLAWS = ['Jay Walker', 'Lou Pole', 'Miss Demeanour', 'Rob Berry', 'Al Ibi', 'Sue Yoo', 'Grand Theft Otto', 'Barb Dwyer', 'Phil T. Lucre', 'Laurence Disorder', 'Perry Jury', 'Art Heist', 'Hugh Dunnit', 'Connie Artist', 'Bill Dodger', 'Stan Dover', 'Nick Nack', 'Polly Graph', 'Mo Tive', 'Crystal Meddler', 'Robyn Graves', 'Emma Bezzle', 'Paul Tree Crime', 'Ann Archy'];
+export const BOUNTY = [{ name: 'Easy', up: 0, hp: 1, r: 2, pay: 7 }, { name: 'Fair', up: 2, hp: 1.25, r: 3, pay: 14 }, { name: 'Bold', up: 4, hp: 1.5, r: 3, pay: 28 }];
 export const FEATS = {
+  wanted: { name: 'Bounty Hunter', does: 'Bring down 10 outlaws from the posters', need: 10, of: 'bounties' },
   honour: { name: 'Honour Among Thieves', does: 'Split a chest fairly with 5 convicts', need: 5, of: 'splits' }, rat: { name: 'No Honour At All', does: 'Steal a chest from 5 trusting convicts', need: 5, of: 'steals' },
   first: { name: 'First Offence', does: 'Beat a foe', need: 1, of: 'kills' }, k100: { name: 'Serial Offender', does: 'Beat 100 foes', need: 100, of: 'kills' }, k1000: { name: 'Menace to Society', does: 'Beat 1,000 foes', need: 1000, of: 'kills' },
   lots: { name: 'Going, Going, Gone', does: 'Win 5 auctions', need: 5, of: 'lots' },
