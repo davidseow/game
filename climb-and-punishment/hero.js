@@ -1,0 +1,147 @@
+// Your save, your numbers, your gear and your purse. No drawing.
+import { TIERS, RARITY, WEAPONS, SLOTS, AFFIX, UNIQUES, TREES, MERCHANTS, PAY, BREWS, RELICS, FOES } from './data.js';
+export const KEY = 'climb-and-punishment.save';
+const rnd = Math.random, pick = a => a[rnd() * a.length | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** Curves that everything hangs on: damage a fair weapon does, health a hero has, and damage a foe does, all by level. */
+export const power = l => 6 + 2.1 * l + .055 * l * l, vigour = l => 48 + 8 * l + .16 * l * l, menace = l => 1.25 * (7 + 1.75 * l + .034 * l * l) * (1 + .065 * Math.max(0, l - 2)), xpNeed = l => Math.round(16 + 11 * l ** 1.75);
+export const foeHp = l => power(l) * 3.5 * (1 + .18 * Math.max(0, l - 3)), foeXp = l => 5 + 2.3 * l ** 1.2, coin = l => 2 + .9 * l + .02 * l * l;
+
+export const fresh = () => ({
+  v: 1, lv: 1, xp: 0, pts: 0, skillPts: 0, stats: { might: 0, nimble: 0, wit: 0, grit: 0, luck: 0 }, skills: {}, mastery: {},
+  gold: 0, ore: 0, stash: [], sack: [], sackGold: 0, nerve: 1, gear: {}, relics: [], flasks: 3, brews: {}, grave: null,
+  day: 1, camps: [], seen: [], opened: [], bosses: [], trip: { rooms: [], fires: [], kills: 0, t: 0 }, smashed: [],
+  deals: {}, reads: {}, tried: {}, stock: {}, hand: {}, beasts: {}, found: [], feats: [], jobs: null, jobStreak: 0,
+  n: { kills: 0, sold: 0, falls: 0, bestNerve: 1, bestHaul: 0, elites: 0, bestPlus: 0, jobs: 0, wins: 0, earned: 0, trips: 0, time: 0 }, retrial: 0, tips: {}, next: 1, at: null, hard: 'fair', born: Date.now(),
+});
+export let S = fresh();
+export const setS = s => { S = { ...fresh(), ...s, n: { ...fresh().n, ...s.n }, stats: { ...fresh().stats, ...s.stats } }; return S; };
+
+// --- gear ---
+const tierFor = l => clamp(Math.floor((l - 1) / 6), 0, TIERS.length - 1);
+export function rollRarity(luck = 0, floor = 0) {
+  const w = RARITY.map((r, i) => i < floor ? 0 : r.w * (i ? (1 + luck / 100) ** (i * .75) : 1)); let k = rnd() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < w.length; i++) { k -= w[i]; if (k <= 0) return i; } return floor;
+}
+export function makeItem(l, o = {}) {
+  l = Math.max(1, Math.round(l)); const s = o.s || pick(['weapon', 'weapon', 'weapon', 'shield', 'head', 'body', 'feet', 'ring', 'charm']), c = s === 'weapon' ? o.c || pick(Object.keys(WEAPONS)) : undefined;
+  const r = o.r ?? rollRarity(o.luck), it = { id: S.next++, s, l, r, p: 0, a: {} }; if (c) it.c = c;
+  const names = Object.keys(AFFIX).filter(k => !AFFIX[k].w || s === 'weapon'), n = RARITY[r].n + (s === 'ring' || s === 'charm' ? 1 : 0);
+  for (let i = 0; i < n; i++) { const k = names.splice(rnd() * names.length | 0, 1)[0], A = AFFIX[k]; it.a[k] = Math.max(1, Math.round(A.v * (.55 + rnd() * .45) * (.8 + r * .16) * (A.g ? 1 + l / 22 : 1))); }
+  return it;
+}
+export function makeUnique(u, l) { const U = UNIQUES[u], it = { id: S.next++, s: U.s, l: Math.max(1, Math.round(l)), r: 4, p: 0, u, a: {} }; if (U.c) it.c = U.c; for (const k in U.a) it.a[k] = Math.round(U.a[k] * (AFFIX[k].g ? .7 + l / 40 : 1)); return it; }
+export const unfound = () => Object.keys(UNIQUES).filter(u => !S.found.includes(u) && u !== 'gavel' && u !== 'scone');
+export const nameOf = it => it.u ? UNIQUES[it.u].name : `${TIERS[tierFor(it.l)].name} ${(it.c ? WEAPONS[it.c] : SLOTS[it.s]).forms[Math.min(2, it.r >> 1)]}`;
+export const fullName = it => nameOf(it) + (it.p ? ` +${it.p}` : ''), tierOf = it => tierFor(it.l), colourOf = it => it.u ? UNIQUES[it.u].col : TIERS[tierFor(it.l)].c;
+const plus = it => 1 + it.p * .07;
+export const itemPower = it => it.c ? power(it.l) * WEAPONS[it.c].m * RARITY[it.r].m * plus(it) : 0, itemDef = it => SLOTS[it.s].def ? (5 + 1.5 * it.l) * SLOTS[it.s].def * RARITY[it.r].m * plus(it) : 0;
+export const valueOf = it => Math.round((6 + 3.2 * it.l + .12 * it.l * it.l) * [1, 1.9, 3.8, 8, 20][it.r] * (1 + it.p * .22));
+export const affixText = it => Object.entries(it.a).map(([k, v]) => AFFIX[k].t.replace('+#', v < 0 ? v : '+' + v).replace('#', v));
+/** One number for "is this better?": what the item is worth to a hero built like you. */
+export function score(it) {
+  if (!it) return 0; const A = it.a, lv = 10 + S.lv, st = it.c ? WEAPONS[it.c].stat : bestStat(); let m = 1;
+  for (const k in A) { const v = A[k]; m += k === st ? v * .035 : k === 'grit' ? v * .03 : ({ dmg: .01, crit: .012, critd: .003, hp: .009, def: .005, haste: .01, xp: .004, gold: .003, burn: .005, chill: .006, zap: .006, art: .003, thorn: .001, run: .004 }[k] || .008) * v; }
+  return Math.round((it.c ? itemPower(it) / WEAPONS[it.c].m : itemDef(it) + (SLOTS[it.s].def ? 0 : lv * .8 * (1 + it.l / 60))) * m * 10) / 10;
+}
+const bestStat = () => S.gear.weapon ? WEAPONS[S.gear.weapon.c].stat : 'might';
+export const slotFor = it => it.s, isBetter = it => it.s === 'weapon' ? (it.c === S.gear.weapon?.c || !S.gear.weapon) && score(it) > score(S.gear.weapon) * 1.02 : score(it) > score(S.gear[it.s]) * 1.02;
+export const bag = () => atHome() ? S.stash : S.sack;
+let home = true; export const atHome = () => home, setHome = v => { home = v; };
+export function wear(it, slot = it.s) {
+  for (const b of [S.sack, S.stash]) { const i = b.indexOf(it); if (i < 0) continue; const old = S.gear[slot]; b.splice(i, 1); if (old) b.splice(i, 0, old); S.gear[slot] = it; it.seen = 1; return true; } return false;
+}
+export function takeOff(slot) { const it = S.gear[slot]; if (!it || slot === 'weapon' || (!home && S.sack.length >= sackSize())) return false; delete S.gear[slot]; bag().push(it); return true; }
+export const swapWeapon = () => { const a = S.gear.weapon, b = S.gear.weapon2; if (!b) return false; S.gear.weapon = b; S.gear.weapon2 = a; return true; };
+export const sackSize = () => 16 + 4 * sk('sack'), STASH = 240;
+export const forgeCost = it => ({ gold: Math.round((14 + valueOf({ ...it, p: 0, r: Math.min(2, it.r) }) * .55) * (1 + it.p * .6)), ore: 1 + it.p + (it.l / 9 | 0) });
+export function forge(it) { const c = forgeCost(it); if (it.p >= 10 || S.gold < c.gold || S.ore < c.ore) return false; S.gold -= c.gold; S.ore -= c.ore; it.p++; S.n.bestPlus = Math.max(S.n.bestPlus, it.p); return true; }
+export const oreFrom = it => 1 + it.r * 2 + (it.l / 8 | 0) + it.p;
+export function melt(it) { const b = bag(), i = b.indexOf(it); if (i < 0 || it.lock) return 0; b.splice(i, 1); const n = oreFrom(it); S.ore += n; return n; }
+
+// --- you ---
+export const sk = k => S.skills[k] || 0, treePts = t => Object.keys(TREES[t].skills).reduce((a, k) => a + sk(k), 0);
+export const treeOf = k => Object.keys(TREES).find(t => TREES[t].skills[k]), rowNeed = (t, k) => (Object.keys(TREES[t].skills).indexOf(k) >> 1) * 4;
+export const canLearn = k => { const t = treeOf(k); return S.skillPts > 0 && sk(k) < TREES[t].skills[k].max && treePts(t) >= rowNeed(t, k); };
+export const learn = k => { if (!canLearn(k)) return false; S.skills[k] = sk(k) + 1; S.skillPts--; return true; };
+export const respecCost = () => 25 * S.lv;
+export function respec() { const c = respecCost(); if (S.gold < c) return false; S.gold -= c; for (const k in S.stats) { S.pts += S.stats[k]; S.stats[k] = 0; } for (const k in S.skills) S.skillPts += S.skills[k]; S.skills = {}; return true; }
+export const masteryNeed = l => Math.round(12 * l ** 1.6), masteryOf = c => S.mastery[c] || { l: 1, x: 0 };
+export function practise(c) { const m = S.mastery[c] = masteryOf(c); if (m.l >= 20) return 0; if (++m.x >= masteryNeed(m.l)) { m.x = 0; m.l++; return m.l; } return 0; }
+export function sum() {
+  const a = {}; for (const k in AFFIX) a[k] = 0; let def = 0; for (const s in S.gear) { const it = S.gear[s]; if (!it || s === 'weapon2') continue; for (const k in it.a) a[k] += it.a[k]; def += itemDef(it); }
+  const st = {}; for (const k in S.stats) st[k] = S.stats[k] + a[k]; if (S.brews.luck) st.luck += 15; const W = S.gear.weapon, w = W ? WEAPONS[W.c] : WEAPONS.sword, mas = masteryOf(W?.c || 'sword').l, pre = S.retrial * .05;
+  const hp = Math.round(vigour(S.lv) * (1 + st.grit * .03 + a.hp / 100 + sk('thick') * .06 + pre) * (S.hard === 'gentle' ? 1.5 : 1));
+  const dmg = (W ? itemPower(W) : 4) * (1 + st[w.stat] * .04) * (1 + (a.dmg + sk('fist') * 5 + (mas - 1) * 2) / 100 + pre + (S.brews.might ? .15 : 0));
+  return { a, st, w, W, hp, dmg, mas, def: def * (1 + a.def / 100 + st.grit * .01), crit: .04 + (w.crit || 0) + a.crit / 100 + st.nimble * .003 + sk('crit') * .02 + (mas >= 10 ? .05 : 0), critd: 1.7 + a.critd / 100,
+    rate: w.rate / (1 + a.haste / 100 + sk('hands') * .04), run: 1 + a.run / 100 + sk('legs') * .03, art: (1 + a.art / 100 + st.wit * .02 + sk('artful') * .08) * (mas >= 5 ? 1.15 : 1),
+    gold: 1 + a.gold / 100 + st.luck * .015 + sk('pockets') * .08, find: st.luck * 2 + sk('eye') * 8, xp: 1 + a.xp / 100 + sk('study') * .05 + pre, flasks: 3 + sk('flask') + (S.brews.flask || 0), brew: .4 + sk('brew') * .06, spirit: 100 };
+}
+/** Defence counts for less the stronger the foe is. */
+export const soften = (dmg, def, lv) => Math.max(1, dmg * (1 - def / (def + 30 + 7.5 * lv)) * (1 - sk('shrug') * .04) * (S.brews.hide ? .85 : 1) * (S.hard === 'gentle' ? .6 : 1));
+export function gainXp(n) { S.xp += Math.round(n); let up = 0; while (S.lv < 99 && S.xp >= xpNeed(S.lv)) { S.xp -= xpNeed(S.lv); S.lv++; S.pts += 3; S.skillPts++; up++; } return up; }
+
+// --- bank or climb ---
+export const MAXNERVE = 5;
+export const addNerve = n => { S.nerve = Math.min(MAXNERVE, Math.round((S.nerve + n * (1 + sk('nerve') * .1)) * 100) / 100); };
+export const sackWorth = () => Math.round(S.sackGold * S.nerve);
+export function bankSack() {
+  const worth = sackWorth(), out = { gold: worth, raw: S.sackGold, items: S.sack.length, nerve: S.nerve, list: [...S.sack] }; S.gold += worth; S.n.earned += worth; S.n.bestHaul = Math.max(S.n.bestHaul, worth); if (worth > 0) S.n.bestNerve = Math.max(S.n.bestNerve, S.nerve);
+  while (S.stash.length + S.sack.length > STASH && S.sack.length) S.gold += valueOf(S.sack.pop()) >> 1; S.stash.push(...S.sack); S.sack = []; S.sackGold = 0; endTrip(); S.n.trips++; return out;
+}
+function endTrip() { S.nerve = 1; S.trip = { rooms: [], fires: [], kills: 0, t: 0 }; S.brews = {}; S.day++; S.hand = {}; S.stock = {}; S.flasks = sum().flasks; home = true; }
+/** You fell. Some is kept, the rest waits where you dropped it, until you fall again. */
+export function fall(x, y, room) {
+  const keep = Math.min(.9, sk('bail') * .1 + (S.brews.bond ? .5 : 0) + (S.lv < 4 ? .5 : 0)), gold = Math.round(S.sackGold * keep), n = Math.round(S.sack.length * keep);
+  const sorted = [...S.sack].sort((a, b) => valueOf(b) - valueOf(a)), kept = sorted.slice(0, n), lost = sorted.slice(n), out = { kept: gold, lostGold: S.sackGold - gold, keptItems: n, lostItems: lost.length, nerve: S.nerve, hadGrave: !!S.grave };
+  S.grave = out.lostGold || lost.length ? { x, y, room, gold: out.lostGold, items: lost } : null; S.gold += gold; S.stash.push(...kept); S.sack = []; S.sackGold = 0; S.n.falls++; endTrip(); return out;
+}
+
+// --- merchants ---
+/** What a merchant will do today, given every past deal. Each past deal is two letters: you, then them. */
+export function strategy(nature, past) {
+  const last = past.at(-1); if (nature === 'shark') return 'C'; if (!last) return 'F';
+  if (nature === 'copy') return last[0]; if (nature === 'grudge') return past.some(d => d[0] === 'C') ? 'C' : 'F';
+  if (nature === 'saint') return last[0] === 'C' && past.at(-2)?.[0] === 'C' ? 'C' : 'F';
+  return last[0] === 'F' ? last[1] : last[1] === 'F' ? 'C' : 'F'; // habit: happy if you were fair, so repeat; unhappy if you cheated, so change
+}
+const pastOf = m => S.deals[m] || (S.deals[m] = []);
+export function shake(m, you) { const M = MERCHANTS[m], them = strategy(M.nature, pastOf(m)), d = you + them; pastOf(m).push(d); if (pastOf(m).length > 60) pastOf(m).shift(); S.hand[m] = d; return d; }
+/** Dolores forgives a public apology. It costs more each time. */
+export const sorryCost = m => 60 * S.lv * (1 + (S.tried['sorry' + m] || 0)); export function sayLovelySorry(m) { const c = sorryCost(m); if (S.gold < c) return false; S.gold -= c; S.tried['sorry' + m] = (S.tried['sorry' + m] || 0) + 1; S.deals[m] = []; return true; }
+const haggle = m => (S.reads[m] ? .1 : 0) + sk('silver') * .03;
+export const sellPrice = (it, m) => Math.max(1, Math.round(valueOf(it) * PAY[S.hand[m] || 'FF'] * (1 + haggle(m)) * (m === 'slick' ? 1.25 : 1)));
+export const buyPrice = (base, m) => Math.max(1, Math.round(base * ({ FF: 1, CF: .74, FC: 1.45, CC: 1.25 }[S.hand[m] || 'FF']) * (1 - haggle(m))));
+/** Guess a merchant's nature. Right: better prices for good. Wrong: wait three days. */
+export function readThem(m, nature) { if (S.reads[m] || (S.tried[m] || 0) > S.day) return null; if (MERCHANTS[m].nature === nature) { S.reads[m] = nature; return true; } S.tried[m] = S.day + 3; return false; }
+export const trust = m => pastOf(m).filter(d => d === 'FF').length;
+export function stockOf(m) {
+  if (S.stock[m]) return S.stock[m]; const M = MERCHANTS[m], out = []; if (M.sells[0] === 'brew') return S.stock[m] = [];
+  const t = Math.min(12, trust(m)), deep = Math.max(S.lv, ...Object.values(S.gear).filter(Boolean).map(i => i.l)); for (let i = 0; i < 5 + (t > 3) + (t > 8); i++) out.push(makeItem(Math.max(1, deep * .6 + S.lv * .4 + rnd() * 4 - 2), { s: pick(M.sells), r: rollRarity(t * 7 + sum().find * .4, i === 0 && t >= 3 ? 2 : i < 2 ? 1 : 0) })); return S.stock[m] = out;
+}
+export const askPrice = (it, m) => buyPrice(valueOf(it) * 3.2, m);
+export function buy(it, m) { const c = askPrice(it, m), L = stockOf(m), i = L.indexOf(it); if (i < 0 || S.gold < c || S.stash.length >= STASH) return false; S.gold -= c; L.splice(i, 1); S.stash.push(it); return true; }
+export function sell(it, m) { const i = S.stash.indexOf(it); if (i < 0 || it.lock) return 0; const c = sellPrice(it, m); S.stash.splice(i, 1); S.gold += c; S.n.sold++; S.n.earned += c; return c; }
+export const brewPrice = k => buyPrice(BREWS[k].cost * (1 + S.lv * .22) * (k === 'flask' ? 1 + (S.brews.flask || 0) : 1), 'bless');
+export function brew(k) { const c = brewPrice(k); if (S.gold < c || (k === 'flask' ? (S.brews.flask || 0) >= 3 : S.brews[k])) return false; S.gold -= c; S.brews[k] = (S.brews[k] || 0) + 1; S.flasks = sum().flasks; return true; }
+
+// --- community service: three jobs a day, the same for everyone that day ---
+export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const JOBS = [
+  { k: 'kills', t: n => `Beat ${n} foes`, n: () => 25 }, { k: 'rooms', t: n => `Look round ${n} rooms in one climb`, n: () => 10 }, { k: 'bank', t: n => `Bring home ${n} gold in one climb`, n: () => Math.round(coin(S.lv) * 32 / 10) * 10 },
+  { k: 'nerve', t: n => `Come home at x${n} nerve or more`, n: () => 1.8 }, { k: 'sell', t: n => `Sell ${n} things`, n: () => 6 }, { k: 'elite', t: n => `Beat ${n} named foes`, n: () => 2 }, { k: 'art', t: n => `Use ${n} weapon arts`, n: () => 12 }, { k: 'deal', t: n => `Shake hands with ${n} merchants`, n: () => 3 },
+];
+export function jobs() {
+  const d = today(); if (S.jobs?.d === d) return S.jobs; let h = 7; for (const c of d) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; const left = JOBS.map((_, i) => i), list = [];
+  for (let i = 0; i < 3; i++) { h = Math.imul(h ^ h >>> 13, 1274126177); const j = left.splice((h >>> 0) % left.length, 1)[0]; list.push({ j, k: JOBS[j].k, n: JOBS[j].n(), at: 0, done: 0 }); }
+  const y = new Date(); y.setDate(y.getDate() - 1); if (S.jobs && S.jobs.d !== today(y)) S.jobStreak = Math.max(0, S.jobStreak - 1); return S.jobs = { d, list, paid: 0 };
+}
+export const jobText = j => JOBS[j.j].t(j.n);
+/** set: the job wants a best-in-one-go number, not a running total. */
+export function work(k, n = 1, set = false) { const out = []; for (const j of jobs().list) if (j.k === k && !j.done) { j.at = set ? Math.max(j.at, n) : j.at + n; if (j.at >= j.n) { j.at = j.n; j.done = 1; out.push(j); S.n.jobs++; S.gold += jobPay(); S.ore += 2; if (S.jobs.list.every(x => x.done)) { S.jobStreak++; const it = makeItem(S.lv + 1, { r: Math.min(4, 2 + (S.jobStreak >= 7)) }); S.stash.push(it); out.prize = it; } } } return out; }
+export const jobPay = () => Math.round(coin(S.lv) * 14);
+export const featNow = f => ({ lv: S.lv, read: Object.keys(S.reads).length, rooms: S.seen.length, uniques: S.found.length }[f.of] ?? S.n[f.of] ?? 0);
+export const has = r => S.relics.includes(r), nextGoal = () => S.n.wins && !S.retrial && S.bosses.includes('judge') ? 'done' : ['bailiff', 'mole', 'clock', 'cold', 'prosecutor', 'judge'].find(b => !S.bosses.includes(b)) || 'done';
+/** Start again on a fresh, harder mountain with everything you own. */
+export function retrial() { S.retrial++; Object.assign(S, { bosses: [], relics: [], camps: [], seen: [], opened: [], smashed: [], grave: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
+export const foeLevel = l => l + S.retrial * 50;
+void RELICS; void FOES;
