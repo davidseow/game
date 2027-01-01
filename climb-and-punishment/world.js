@@ -92,6 +92,7 @@ export class World {
     if (dir === 'r') {
       if (A.kind || B.kind) up = false; const y0 = oy + (up ? 1 : 7), c = kind === 'crack' ? CRACK : kind === 'seal' ? SEAL : AIR; for (let y = y0; y < y0 + 3; y++) for (const x of [ox + 19, ox + 20]) this.set(x, y, c);
       for (let y = y0; y < y0 + 3; y++) for (const x of [ox + 17, ox + 18, ox + 21, ox + 22]) if (this.at(x, y) !== LADDER) this.set(x, y, AIR);
+      const wide = kind === 'door' && !up && !A.boss && !B.boss && 'WTFS'.includes(A.land) && 'WTFS'.includes(B.land); if (wide) for (let y = oy + 2; y < oy + 7; y++) for (const x of [ox + 19, ox + 20]) this.set(x, y, AIR); // outdoors, rooms run into each other
       if (up) { for (const x of [ox + 16, ox + 17, ox + 18, ox + 21, ox + 22, ox + 23]) if (this.at(x, oy + 4) === AIR) this.set(x, oy + 4, LEDGE); for (const x of [ox + 14, ox + 15, ox + 16, ox + 23, ox + 24, ox + 25]) if (this.at(x, oy + 7) === AIR) this.set(x, oy + 7, LEDGE); for (const x of [ox + 19, ox + 20]) this.set(x, oy + 4, ROCK); }
       else for (const x of [ox + 17, ox + 18, ox + 21, ox + 22]) if (this.at(x, oy + 10) !== LAVA || kind !== 'door') this.set(x, oy + 10, ROCK);
       return;
