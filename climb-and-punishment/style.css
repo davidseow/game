@@ -50,3 +50,6 @@ h2 { font-size: 21px; line-height: 1.2; } h3 { font-size: 14px; } small, .s { fo
 }
 .lefty #pad, .lefty #pad button, .lefty #stick { transform: scaleX(-1); } .lefty #pad button.on { transform: scaleX(-1) translateY(2px); }
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; align-items: end; height: 76px; } .week div { display: grid; justify-items: center; align-content: end; height: 100%; font-size: 12px; } .week i { width: 100%; background: var(--paper2); border: 2px solid var(--ink); min-height: 6px; } .week .now i { background: var(--gold); } .week .none i { background: none; border-style: dotted; }
+
+.bidders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .bidders .card { display: grid; gap: 2px; padding: 0 0 7px; text-align: center; align-content: start; } .bidders canvas { width: 100%; display: block; border-bottom: 3px solid var(--bark2); } .bidders .lead { border-color: var(--gold); box-shadow: 0 0 0 3px var(--ink); } .bidders .gone { opacity: .55; filter: grayscale(.8); } .bidders small { padding: 0 6px; }
+.card.dark .s { color: #d8c8b8; }
