@@ -1,5 +1,5 @@
 // Your save, your numbers, your gear and your purse. No drawing.
-import { TIERS, RARITY, WEAPONS, SLOTS, AFFIX, UNIQUES, OUTFITS, TREES, MERCHANTS, PAY, BREWS, RELICS, FOES, LANDS, PETS, PET_AT, TWISTS, FUND, OUTLAWS, BOUNTY, ELITES } from './data.js';
+import { TIERS, RARITY, WEAPONS, SLOTS, AFFIX, UNIQUES, OUTFITS, TREES, MERCHANTS, PAY, BREWS, RELICS, FOES, LANDS, PETS, PET_AT, TWISTS, FUND, OUTLAWS, BOUNTY, ELITES, SETS, ORDER } from './data.js';
 export const KEY = 'climb-and-punishment.save';
 const rnd = Math.random, pick = a => a[rnd() * a.length | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Curves that everything hangs on: damage a fair weapon does, health a hero has, and damage a foe does, all by level. */
@@ -9,7 +9,7 @@ export const foeHp = l => power(l) * 3.5 * (1 + .18 * Math.max(0, l - 3)), foeXp
 export const fresh = () => ({
   v: 1, lv: 1, xp: 0, pts: 0, skillPts: 0, stats: { might: 0, nimble: 0, wit: 0, grit: 0, luck: 0 }, skills: {}, mastery: {},
   gold: 0, ore: 0, stash: [], sack: [], sackGold: 0, nerve: 1, gear: {}, relics: [], flasks: 3, brews: {}, grave: null,
-  day: 1, camps: [], seen: [], opened: [], bosses: [], trip: { rooms: [], fires: [], kills: 0, t: 0 }, smashed: [],
+  day: 1, camps: [], seen: [], opened: [], bosses: [], trip: { rooms: [], fires: [], kills: 0, t: 0 }, smashed: [], cuts: [], pieces: [],
   deals: {}, reads: {}, tried: {}, stock: {}, hand: {}, beasts: {}, found: [], feats: [], jobs: null, jobStreak: 0,
   n: { kills: 0, sold: 0, falls: 0, bestNerve: 1, bestHaul: 0, elites: 0, bestPlus: 0, jobs: 0, wins: 0, earned: 0, trips: 0, time: 0, splits: 0, steals: 0 }, retrial: 0, tips: {}, next: 1, at: null, hard: 'fair', born: Date.now(),
 });
@@ -58,8 +58,8 @@ export function wear(it, slot = it.s) {
 }
 export function takeOff(slot) { const it = S.gear[slot]; if (!it || slot === 'weapon' || (!home && S.sack.length >= sackSize())) return false; delete S.gear[slot]; bag().push(it); return true; }
 export const swapWeapon = () => { const a = S.gear.weapon, b = S.gear.weapon2; if (!b) return false; S.gear.weapon = b; S.gear.weapon2 = a; return true; };
-export const sackSize = () => 16 + 4 * sk('sack'), STASH = 240;
-export const forgeCost = it => ({ gold: Math.round((14 + valueOf({ ...it, p: 0, r: Math.min(2, it.r) }) * .55) * (1 + it.p * .6)), ore: 1 + it.p + (it.l / 9 | 0) });
+export const sackSize = () => 16 + 4 * sk('sack') + (has('ticket') ? 8 : 0), STASH = 240;
+export const forgeCost = it => ({ gold: Math.round((full('M') ? .8 : 1) * (14 + valueOf({ ...it, p: 0, r: Math.min(2, it.r) }) * .55) * (1 + it.p * .6)), ore: 1 + it.p + (it.l / 9 | 0) });
 export function forge(it) { const c = forgeCost(it); if (it.p >= 10 || S.gold < c.gold || S.ore < c.ore) return false; S.gold -= c.gold; S.ore -= c.ore; it.p++; S.n.bestPlus = Math.max(S.n.bestPlus, it.p); return true; }
 export const oreFrom = it => 1 + it.r * 2 + (it.l / 8 | 0) + it.p;
 export function melt(it) { const b = bag(), i = b.indexOf(it); if (i < 0 || it.lock) return 0; b.splice(i, 1); const n = oreFrom(it); S.ore += n; return n; }
@@ -80,11 +80,11 @@ export function sum() {
   const a = {}; for (const k in AFFIX) a[k] = 0; let def = 0; for (const s in S.gear) { const it = S.gear[s]; if (!it || s === 'weapon2') continue; for (const k in it.a) a[k] += it.a[k]; def += itemDef(it); }
   for (const o of outfits()) for (const k in o.a) a[k] += o.a[k];
   const st = {}; for (const k in S.stats) st[k] = S.stats[k] + a[k]; if (S.brews.luck) st.luck += 15; const W = S.gear.weapon, w = W ? WEAPONS[W.c] : WEAPONS.sword, mas = masteryOf(W?.c || 'sword').l, pre = S.retrial * .05;
-  const hp = Math.round(vigour(S.lv) * (1 + st.grit * .03 + a.hp / 100 + sk('thick') * .06 + pre) * (S.hard === 'gentle' ? 1.5 : 1) * (twist() === 'glass' ? .67 : 1) * (built('garden') ? 1.08 : 1));
-  const dmg = (W ? itemPower(W) : 4) * (1 + st[w.stat] * .04) * (1 + (a.dmg + sk('fist') * 5 + (mas - 1) * 2) / 100 + pre + (S.brews.might ? .15 : 0)) * (twist() === 'glass' ? 2 : 1);
+  const hp = Math.round(vigour(S.lv) * (1 + st.grit * .03 + a.hp / 100 + sk('thick') * .06 + pre) * (S.hard === 'gentle' ? 1.5 : 1) * (twist() === 'glass' ? .67 : 1) * (built('garden') ? 1.08 : 1) * (full('F') ? 1.1 : 1));
+  const dmg = (W ? itemPower(W) : 4) * (1 + st[w.stat] * .04) * (1 + (a.dmg + sk('fist') * 5 + (mas - 1) * 2) / 100 + pre + (S.brews.might ? .15 : 0)) * (twist() === 'glass' ? 2 : 1) * (full('E') ? 1.1 : 1);
   return { a, st, w, W, hp, dmg, mas, def: def * (1 + a.def / 100 + st.grit * .01), crit: .04 + (w.crit || 0) + a.crit / 100 + st.nimble * .003 + sk('crit') * .02 + (mas >= 10 ? .05 : 0), critd: 1.7 + a.critd / 100,
     rate: w.rate / (1 + a.haste / 100 + sk('hands') * .04), run: 1 + a.run / 100 + sk('legs') * .03, art: (1 + a.art / 100 + st.wit * .02 + sk('artful') * .08) * (mas >= 5 ? 1.15 : 1),
-    gold: (twist() === 'money' ? 1 : 0) + (built('statue') ? .12 : 0) + 1 + (S.pet === 'hog' ? petV() / 100 : 0) + a.gold / 100 + st.luck * .015 + sk('pockets') * .08, find: st.luck * 2 + sk('eye') * 8, xp: 1 + (built('lamps') ? .06 : 0) + a.xp / 100 + sk('study') * .05 + pre, flasks: twist() === 'dry' ? 0 : 3 + built('well') + sk('flask') + (S.brews.flask || 0), brew: .4 + sk('brew') * .06, spirit: 100 };
+    gold: (twist() === 'money' ? 1 : 0) + (built('statue') ? .12 : 0) + (full('H') ? .15 : 0) + 1 + (S.pet === 'hog' ? petV() / 100 : 0) + a.gold / 100 + st.luck * .015 + sk('pockets') * .08, find: st.luck * 2 + sk('eye') * 8 + (full('L') ? 25 : 0), xp: 1 + (built('lamps') ? .06 : 0) + (full('K') ? .1 : 0) + a.xp / 100 + sk('study') * .05 + pre, flasks: twist() === 'dry' ? 0 : 3 + built('well') + full('W') + sk('flask') + (S.brews.flask || 0), brew: .4 + sk('brew') * .06, spirit: 100 };
 }
 /** Defence counts for less the stronger the foe is. */
 export const soften = (dmg, def, lv) => Math.max(1, dmg * (1 - def / (def + 30 + 7.5 * lv)) * (1 - sk('shrug') * .04) * (S.brews.hide ? .85 : 1) * (S.hard === 'gentle' ? .6 : 1));
@@ -103,10 +103,12 @@ export function bankSack() {
 }
 export const built = k => !!S.fund?.includes(k);
 export function build(k) { if (built(k) || S.gold < FUND[k].cost) return false; S.gold -= FUND[k].cost; (S.fund ||= []).push(k); return true; }
-function endTrip() { S.nerve = built('bell') ? 1.15 : 1; S.trip = { rooms: [], fires: [], kills: 0, t: 0 }; S.brews = {}; S.day++; S.hand = {}; S.stock = {}; S.flasks = sum().flasks; home = true; }
+/** How many pieces of a land's hidden treasure you have, and whether that is all of them. */
+export const piecesOf = L => S.pieces.filter(p => p[0] === L).length, full = L => piecesOf(L) === 5;
+function endTrip() { S.nerve = 1 + (built('bell') ? .15 : 0) + (full('S') ? .25 : 0); S.trip = { rooms: [], fires: [], kills: 0, t: 0 }; S.brews = {}; S.day++; S.hand = {}; S.stock = {}; S.flasks = sum().flasks; home = true; }
 /** You fell. Some is kept, the rest waits where you dropped it, until you fall again. */
 export function fall(x, y, room) {
-  const keep = Math.min(.9, sk('bail') * .1 + (S.brews.bond ? .5 : 0) + (S.lv < 4 ? .5 : 0)), gold = Math.round(S.sackGold * keep), n = Math.round(S.sack.length * keep);
+  const keep = Math.min(.9, sk('bail') * .1 + (S.brews.bond ? .5 : 0) + (S.lv < 4 ? .5 : 0) + (has('parole') ? .5 : 0) + (full('D') ? .25 : 0)), gold = Math.round(S.sackGold * keep), n = Math.round(S.sack.length * keep);
   const sorted = [...S.sack].sort((a, b) => valueOf(b) - valueOf(a)), kept = sorted.slice(0, n), lost = sorted.slice(n), out = { kept: gold, lostGold: S.sackGold - gold, keptItems: n, lostItems: lost.length, nerve: S.nerve, hadGrave: !!S.grave };
   S.grave = out.lostGold || lost.length ? { x, y, room, gold: out.lostGold, items: lost } : null; S.gold += gold; S.stash.push(...kept); S.sack = []; S.sackGold = 0; S.n.falls++; endTrip(); return out;
 }
@@ -124,7 +126,7 @@ export function shake(m, you) { const M = MERCHANTS[m], them = strategy(M.nature
 /** Dolores forgives a public apology. It costs more each time. */
 export const sorryCost = m => 60 * S.lv * (1 + (S.tried['sorry' + m] || 0)); export function sayLovelySorry(m) { const c = sorryCost(m); if (S.gold < c) return false; S.gold -= c; S.tried['sorry' + m] = (S.tried['sorry' + m] || 0) + 1; S.deals[m] = []; return true; }
 const haggle = m => (S.reads[m] ? .1 : 0) + sk('silver') * .03;
-export const sellPrice = (it, m) => Math.max(1, Math.round(valueOf(it) * PAY[S.hand[m] || 'FF'] * (1 + haggle(m)) * (m === 'slick' ? 1.25 : 1) * (built('bunting') ? 1.08 : 1)));
+export const sellPrice = (it, m) => Math.max(1, Math.round(valueOf(it) * PAY[S.hand[m] || 'FF'] * (1 + haggle(m)) * (m === 'slick' ? 1.25 : 1) * (built('bunting') ? 1.08 : 1) * (full('R') ? 1.1 : 1)));
 export const buyPrice = (base, m) => Math.max(1, Math.round(base * ({ FF: 1, CF: .74, FC: 1.45, CC: 1.25 }[S.hand[m] || 'FF']) * (1 - haggle(m))));
 /** Guess a merchant's nature. Right: better prices for good. Wrong: wait three days. */
 export function readThem(m, nature) { if (S.reads[m] || (S.tried[m] || 0) > S.day) return null; if (MERCHANTS[m].nature === nature) { S.reads[m] = nature; return true; } S.tried[m] = S.day + 3; return false; }
@@ -154,8 +156,8 @@ export const jobText = j => JOBS[j.j].t(j.n);
 /** set: the job wants a best-in-one-go number, not a running total. */
 export function work(k, n = 1, set = false) { const out = []; for (const j of jobs().list) if (j.k === k && !j.done) { j.at = set ? Math.max(j.at, n) : j.at + n; if (j.at >= j.n) { j.at = j.n; j.done = 1; out.push(j); S.n.jobs++; S.gold += jobPay(); S.ore += 2; if (S.jobs.list.every(x => x.done)) { S.jobStreak++; const it = makeItem(S.lv + 1, { r: Math.min(4, 2 + (S.jobStreak >= 7)) }); S.stash.push(it); out.prize = it; } } } return out; }
 export const jobPay = () => Math.round(coin(S.lv) * 14);
-export const featNow = f => ({ lv: S.lv, read: Object.keys(S.reads).length, rooms: S.seen.length, uniques: S.found.length, outfits: outfits().length, fund: S.fund?.length || 0 }[f.of] ?? S.n[f.of] ?? 0);
-export const has = r => S.relics.includes(r), nextGoal = () => S.n.wins && !S.retrial && S.bosses.includes('judge') ? 'done' : ['bailiff', 'mole', 'clock', 'cold', 'prosecutor', 'judge'].find(b => !S.bosses.includes(b)) || 'done';
+export const featNow = f => ({ lv: S.lv, read: Object.keys(S.reads).length, rooms: S.seen.length, uniques: S.found.length, outfits: outfits().length, fund: S.fund?.length || 0, pieces: S.pieces.length, sets: Object.keys(SETS).filter(full).length }[f.of] ?? S.n[f.of] ?? 0);
+export const has = r => S.relics.includes(r), nextGoal = () => ORDER.find(b => !S.bosses.includes(b)) || 'done';
 /** One day in five it rains. Same day, same weather. */
 export const raining = () => (Math.imul(S.day + 3, 2654435761) >>> 0) % 5 === 0;
 export const twistOf = no => TWISTS[new Date(no * 864e5).getUTCDay()], twist = () => S.daily && twistOf(S.daily.no).k;
@@ -189,6 +191,7 @@ export const honour = () => { const r = S.rep || []; return (r.filter(c => c ===
 export const planOf = who => rnd() < ({ robin: .1 + .6 * honour(), justin: .9 * honour(), faye: .25 + .6 * honour() })[who] ? 'P' : 'S';
 export function splitOrSteal(plan, you) { (S.rep ||= []).push(you); if (S.rep.length > 8) S.rep.shift(); const r = you + plan; if (r === 'PP') S.n.splits = (S.n.splits || 0) + 1; if (r === 'SP') S.n.steals = (S.n.steals || 0) + 1; return r; }
 /** Start again on a fresh, harder mountain with everything you own. */
-export function retrial() { S.retrial++; Object.assign(S, { bosses: [], lost: {}, relics: [], camps: ['4,6'], seen: [], opened: [], smashed: [], grave: null, bounty: null, posters: null, again: null, lot: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
-export const foeLevel = l => l + S.retrial * 50;
+export function retrial() { S.retrial++; S.floor = Math.max(0, S.lv - 8); Object.assign(S, { bosses: [], lost: {}, relics: [], camps: ['4,6'], seen: [], opened: [], smashed: [], cuts: [], grave: null, bounty: null, posters: null, again: null, lot: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
+/** A retrial starts near your own level, or 50 levels up, and never runs far past level 99, where you stop. */
+export const foeLevel = l => S.retrial ? Math.round(Math.min(Math.max(l + S.retrial * 50, (S.floor || 0) + l * .12), 96 + l * .1 + S.retrial * 4)) : l;
 void RELICS; void FOES;
