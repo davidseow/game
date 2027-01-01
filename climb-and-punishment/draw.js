@@ -15,7 +15,7 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 
 const STONE = new Float32Array(1 << 21); // stone centres, kept once worked out
 export class View {
-  constructor(el) { this.el = el; this.c = el.getContext('2d', { alpha: false }); this.rooms = new Map(); this.jobs = new Map(); this.stale = new Set(); this.calm = ''; this.bits = []; this.words = []; this.shake = 0; this.cam = null; this.flash = 0; this.t = 0; this.motes = Array.from({ length: 26 }, (_, i) => ({ x: hash(i, 1) * 600, y: hash(i, 2) * 500, s: .4 + hash(i, 3) })); }
+  constructor(el) { this.el = el; this.c = el.getContext('2d', { alpha: false }); this.rooms = new Map(); this.jobs = new Map(); this.stale = new Set(); this.calm = ''; this.bits = []; this.words = []; this.shake = 0; this.cam = null; this.flash = 0; this.dark = 0; this.t = 0; this.motes = Array.from({ length: 26 }, (_, i) => ({ x: hash(i, 1) * 600, y: hash(i, 2) * 500, s: .4 + hash(i, 3) })); }
   size() { const r = this.el.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1), k = Math.max(1, Math.round(Math.min(r.width, r.height * 1.25) * d / 262)); this.w = this.el.width = Math.max(1, Math.ceil(r.width * d / k)); this.h = this.el.height = Math.max(1, Math.ceil(r.height * d / k)); this.c.imageSmoothingEnabled = false; }
   reset() { this.rooms.clear(); this.jobs.clear(); this.stale.clear(); this.calm = ''; this.cam = null; this.bits = []; this.words = []; }
   // --- the far view: painted once a land, then slid past at different speeds ---
@@ -105,8 +105,14 @@ export class View {
     for (let y = Math.floor(cy / PH); y <= (cy + this.h) / PH; y++) for (let x = Math.floor(cx / PW); x <= (cx + this.w) / PW; x++) { const Q = W.rooms[x + ',' + y]; if (Q) this.back(LOOK[Q.land], Q, cx, cy, t); } c.translate(-cx, -cy);
     for (let y = Math.floor(cy / PH); y <= (cy + this.h) / PH; y++) for (let x = Math.floor(cx / PW); x <= (cx + this.w) / PW; x++) { const Q = W.rooms[x + ',' + y]; if (Q) c.drawImage(this.bake(W, Q), x * PW, y * PH); else { c.fillStyle = L.rock; c.fillRect(x * PW, y * PH, PW, PH); } }
     this.live(W, cx, cy, t); this.gates(P); this.air(L, R, cx, cy, t); this.stuff(P, t); for (const f of P.foes) this.foe(f, P, t); this.hero(P, t, o); for (const s of P.shots) this.shot(s, t); this.fx(c, t);
+    if (this.dark > 0) this.dusk(h.x - cx, h.y - 14 - cy);
     if (this.flash > 0) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = Math.min(.5, this.flash); c.fillStyle = this.flashC || '#ffffff'; c.fillRect(0, 0, this.w, this.h); c.globalAlpha = 1; this.flash -= .04; }
     if (P.hp < P.sum.hp * .28 && !P.dead && !o.pan) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#ff2038'; c.globalAlpha = .12 + sin(t / 9) * .07; for (const [x, y, w, n] of [[0, 0, this.w, 5], [0, this.h - 5, this.w, 5], [0, 0, 5, this.h], [this.w - 5, 0, 5, this.h]]) c.fillRect(x, y, w, n); c.globalAlpha = 1; }
+  }
+  /** Night falls in steps, with a ring of lantern light round you. Painted once, then only moved and faded. */
+  dusk(x, y) {
+    const c = this.c, N = 72, K = 10; if (!this.night) { this.night = canvas(N * 2, N * 2); const g = this.night.getContext('2d'); for (let j = 0; j < N * 2; j++) for (let i = 0; i < N * 2; i++) { const d = Math.hypot(i - N + .5, j - N + .5) + ((i + j) & 1) * .5, k = d < 5 ? 0 : d < 7 ? .25 : d < 9.5 ? .5 : d < 13 ? .75 : 1; if (k) { g.fillStyle = `rgba(16,12,58,${k})`; g.fillRect(i, j, 1, 1); } } }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#ff7a2a'; c.globalAlpha = .2 * sin(Math.min(1, this.dark * 1.15) * Math.PI); c.fillRect(0, 0, this.w, this.h); c.globalAlpha = Math.max(0, this.dark - .3) * .95; c.imageSmoothingEnabled = false; c.drawImage(this.night, Math.round(x - N * K), Math.round(y - N * K), N * 2 * K, N * 2 * K); c.globalAlpha = 1;
   }
   /** Iron bars drop across every way out while a boss is up. */
   gates(P) {
