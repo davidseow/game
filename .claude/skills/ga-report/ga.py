@@ -4,6 +4,8 @@
 Standard library only. Auth: an OAuth token from gcloud (never printed).
 
   ga.py check                      # auth, property and custom dimensions OK?
+  ga.py games    [--days N]        # every game side by side
+  ga.py pulse GAME [--days N]      # the full picture of one game, against the N days before
   ga.py events   [--days N]        # event counts by name
   ga.py retry    [--days N]        # Endless deaths, retries, retry rate (by app_version if registered)
   ga.py blocks   [--days N]        # run_end count by mode and floor (where runs end)
@@ -20,6 +22,7 @@ Config (env vars or config.json next to this file):
 """
 
 import argparse
+import functools
 import json
 import os
 import shlex
@@ -27,14 +30,31 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 API = 'https://analyticsdata.googleapis.com/v1beta/properties/{pid}:{method}'
 
-# Event parameters the games send that need registering as custom dimensions
-# (event scope) in GA4 before they can be queried. Registration is not
-# retroactive: data only appears from the day a dimension is registered.
-WANTED_DIMS = ['game', 'mode', 'floor', 'rule', 'result', 'app_version', 'run_index', 'new_best']
+SITE = '/game/'  # the games live at <site>/game/<folder>/
+
+
+def games():
+    """What to ask of each game: folder name -> funnel, step and ask (see games.json)."""
+    with open(os.path.join(HERE, 'games.json')) as f:
+        return json.load(f)
+
+
+def wanted_dims():
+    """Event parameters that must be registered as custom dimensions (event scope) in GA4
+    before they can be queried. Registration is not retroactive. GA allows 50 a property."""
+    out = ['app_version']
+    for g in games().values():
+        for p in g.get('step', [])[1:] + [p for a in g['ask'] for p in a[2]]:
+            if p not in out:
+                out.append(p)
+    return out
+
+
 WANTED_METRICS = ['run_seconds']
 
 
@@ -63,12 +83,12 @@ def gcloud_project():
         return None
 
 
+@functools.lru_cache(maxsize=1)
 def token(cmd):
     r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=60)
     if r.returncode != 0 or not r.stdout.strip():
-        sys.exit('Could not get an access token. Run:\n  gcloud auth application-default login '
-                 '--scopes=https://www.googleapis.com/auth/analytics.readonly,'
-                 'https://www.googleapis.com/auth/cloud-platform')
+        sys.exit('Could not get an access token. gcloud said:\n  ' + r.stderr.strip()[-600:]
+                 + '\nSee Setup in SKILL.md.')
     return r.stdout.strip()
 
 
@@ -148,7 +168,7 @@ def cmd_check(_):
     print(f'property\t{pid}\nquota_project\t{quota or "(none)"}')
     dims, mets = registered()
     print('auth\tok')
-    for d in WANTED_DIMS:
+    for d in wanted_dims():
         print(f'dimension\t{d}\t{"registered" if has_dim(d, dims) else "MISSING"}')
     for m in WANTED_METRICS:
         print(f'metric\t{m}\t{"registered" if f"customEvent:{m}" in mets else "MISSING"}')
@@ -214,6 +234,153 @@ def cmd_users(a):
     show(['date', 'active_users', 'new_users', 'sessions', 'runs', 'runs_per_session'], out)
 
 
+# ---- one game at a time. Filtering by page path works for every event, registered or not.
+
+def span(days, back=0):
+    """The last N full days, or the N before those. Today is left out: it is not over yet."""
+    return {'startDate': f'{days * (back + 1)}daysAgo', 'endDate': f'{days * back + 1}daysAgo'}
+
+
+def ask(game, dims, metrics, when, event=None, limit=25):
+    parts = [{'filter': {'fieldName': 'pagePath', 'stringFilter':
+              {'matchType': 'BEGINS_WITH', 'value': f'{SITE}{game}/'}}}]
+    if event:
+        parts.append({'filter': {'fieldName': 'eventName', 'stringFilter': {'value': event}}})
+    res = call('runReport', {
+        'dateRanges': [when], 'dimensions': [{'name': d} for d in dims],
+        'metrics': [{'name': m} for m in metrics], 'limit': limit,
+        'dimensionFilter': {'andGroup': {'expressions': parts}},
+        'orderBys': [{'metric': {'metricName': metrics[0]}, 'desc': True}]})
+    hidden = res.get('metadata', {}).get('subjectToThresholding', False)
+    return [[v['value'] for v in r.get('dimensionValues', [])]
+            + [float(v['value']) for v in r.get('metricValues', [])]
+            for r in res.get('rows', [])], hidden
+
+
+def likely(k, n):
+    """A share as 'k/n = x% (lo-hi%)', where lo-hi is the 95% Wilson range."""
+    if not n:
+        return '-'
+    k = min(k, n)
+    p, z = k / n, 1.96
+    mid, half = p + z * z / (2 * n), z * (p * (1 - p) / n + z * z / (4 * n * n)) ** .5
+    lo, hi = ((mid + d * half) / (1 + z * z / n) for d in (-1, 1))
+    return f'{k:.0f}/{n:.0f} = {p:.0%} ({max(lo, 0):.0%}-{min(hi, 1):.0%})'
+
+
+def change(now, was):
+    return 'new' if now and not was else '-' if not was else f'{(now - was) / was:+.0%}'
+
+
+def size(n):
+    return ('NOBODY YET' if not n else 'TOO FEW to judge, only look for bugs' if n < 20
+            else 'HUNCHES only' if n < 100 else 'enough for big differences')
+
+
+TOP = ['activeUsers', 'newUsers', 'sessions', 'userEngagementDuration']
+
+
+def cmd_games(a):
+    names = list(games())
+    jobs = [(g, b) for g in names for b in (0, 1)]
+    with ThreadPoolExecutor(4) as pool:
+        got = list(pool.map(lambda j: ask(j[0], [], TOP, span(a.days, j[1]))[0], jobs))
+    at = {j: (r[0] if r else [0] * 4) for j, r in zip(jobs, got)}
+    rows = []
+    for g in sorted(names, key=lambda g: -at[g, 0][0]):
+        n, w = at[g, 0], at[g, 1]
+        rows.append([g, f'{n[0]:.0f}', change(n[0], w[0]), f'{n[1]:.0f}', f'{n[2]:.0f}',
+                     f'{n[3] / n[0] / 60:.1f}' if n[0] else '-', size(n[0])])
+    print(f'# last {a.days} full days, against the {a.days} before')
+    show(['game', 'players', 'change', 'new', 'sessions', 'minutes_each', 'sample'], rows)
+
+
+def cmd_pulse(a):
+    G = games().get(a.game)
+    if not G:
+        sys.exit(f'Unknown game {a.game}. Known: {", ".join(games())}. Add new ones to games.json.')
+    dims, _ = registered()
+    now, was = span(a.days), span(a.days, 1)
+    jobs = {
+        'top': ([], TOP, now), 'top0': ([], TOP, was),
+        'day': (['date'], ['activeUsers', 'newUsers', 'sessions'], now, None, 400),
+        'src': (['sessionSourceMedium'], ['activeUsers', 'sessions'], now, None, 10),
+        'dev': (['deviceCategory', 'operatingSystem'], ['activeUsers'], now, None, 8),
+        'ret': (['newVsReturning'], ['activeUsers', 'sessions'], now),
+        'ev': (['eventName'], ['totalUsers', 'eventCount'], now, None, 200),
+        'ev0': (['eventName'], ['totalUsers', 'eventCount'], was, None, 200),
+    }
+    missing = []
+    if has_dim('app_version', dims):
+        jobs['ver'] = (['customEvent:app_version', 'eventName'], ['totalUsers', 'eventCount'], now, None, 400)
+    else:
+        missing.append(('app_version', 'Did a release help?'))
+    if 'step' in G:
+        ev, p = G['step']
+        if has_dim(p, dims):
+            jobs['step'] = ([f'customEvent:{p}'], ['totalUsers'], now, ev, 40)
+        else:
+            missing.append((p, 'What do new players reach, step by step?'))
+    for n, (why, ev, ps) in enumerate(G['ask']):
+        gone = [p for p in ps if not has_dim(p, dims)]
+        if gone:
+            missing += [(p, why) for p in gone]
+        else:
+            jobs[n] = ([f'customEvent:{p}' for p in ps], ['eventCount', 'totalUsers'], now, ev, 15)
+    with ThreadPoolExecutor(5) as pool:
+        got = dict(zip(jobs, pool.map(lambda j: ask(a.game, *j), jobs.values())))
+    R = {k: v[0] for k, v in got.items()}
+    top, top0 = (R[k][0] if R[k] else [0] * 4 for k in ('top', 'top0'))
+    people = top[0]
+
+    def table(title, header, rows):
+        if rows:
+            print(f'\n## {title}')
+            show(header, rows)
+
+    def whole(rows):
+        return [[f'{c:.0f}' if isinstance(c, float) else c or '(none)' for c in r] for r in rows]
+
+    print(f'# {a.game}: last {a.days} full days, against the {a.days} before\n'
+          f'# sample: {people:.0f} players, {size(people)}')
+    if any(h for _, h in got.values()):
+        print('# GA hid some small counts (thresholding)')
+    each, each0 = (t[3] / t[0] / 60 if t[0] else 0 for t in (top, top0))
+    table('Audience', ['what', 'now', 'before', 'change'],
+          [[w, f'{n:.0f}', f'{o:.0f}', change(n, o)] for w, n, o in
+           zip(['players', 'new players', 'sessions'], top, top0)]
+          + [['minutes each', f'{each:.1f}', f'{each0:.1f}', change(each, each0)]])
+    table('By day', ['date', 'players', 'new', 'sessions'], whole(sorted(R['day'])[-31:]))
+    table('New or returning', ['type', 'players', 'sessions'], whole(R['ret']))
+    table('Where from', ['source', 'players', 'sessions'], whole(R['src']))
+    table('Devices', ['device', 'system', 'players'], whole(R['dev']))
+    ev, ev0 = ({r[0]: r[1:] for r in R[k]} for k in ('ev', 'ev0'))
+    table('How many players ever do this (not a strict order)', ['event', 'players = share (likely range)', 'times each', 'players before'],
+          [[e, likely(ev.get(e, [0])[0], people), f'{ev[e][1] / ev[e][0]:.1f}' if ev.get(e, [0])[0] else '-',
+            f'{ev0.get(e, [0])[0]:.0f}'] for e in G['funnel']])
+    if 'step' in R:
+        first = max((r[1] for r in R['step']), default=0)
+        table('First times, for players who began in this period', ['step', 'players = share of the top step'],
+              [[r[0], likely(r[1], first)] for r in R['step']])
+    if 'ver' in R:
+        # Shares are of the players on that version who sent any event at all.
+        by = {}
+        for v, e, u, _ in R['ver']:
+            by.setdefault(v, {})[e] = u
+        by = {v: d for v, d in by.items() if v not in ('', '(not set)')}
+        table('By version', ['version', 'players (at least)'] + G['funnel'],
+              [[v, f'{max(d.values()):.0f}'] + [likely(d.get(e, 0), max(d.values())) for e in G['funnel']]
+               for v, d in sorted(by.items())])
+    for n, (why, e, ps) in enumerate(G['ask']):
+        if n in R:
+            table(f'{why} [{e}]', ps + ['times', 'players'], whole(R[n]))
+    table('Everything else they did', ['event', 'players', 'times'],
+          whole([[e, *c] for e, c in ev.items() if e not in G['funnel']])[:40])
+    if missing:
+        table('Cannot answer yet: register these in GA (data only counts from that day)', ['parameter', 'question'],
+              [list(m) for m in dict.fromkeys(missing)])
+
+
 def cmd_raw(a):
     show(*report(a.dims.split(','), a.metrics.split(','), a.days, event=a.event, limit=a.limit))
 
@@ -223,10 +390,13 @@ def main():
     sub = p.add_subparsers(dest='cmd', required=True)
     for name, fn in [('check', cmd_check), ('events', cmd_events), ('retry', cmd_retry),
                      ('blocks', cmd_blocks), ('daily', cmd_daily), ('users', cmd_users),
+                     ('games', cmd_games), ('pulse', cmd_pulse),
                      ('raw', cmd_raw)]:
         s = sub.add_parser(name)
         s.add_argument('--days', type=int, default=30, help='look back this many days (default 30)')
         s.set_defaults(fn=fn)
+        if name == 'pulse':
+            s.add_argument('game', help='folder name, e.g. climb-and-punishment')
         if name == 'raw':
             s.add_argument('--dims', required=True, help='e.g. date,eventName,customEvent:floor')
             s.add_argument('--metrics', required=True, help='e.g. eventCount,totalUsers')

@@ -1,5 +1,5 @@
 {
   "property_id": "566711662",
-  "quota_project": "gemini-langchain",
-  "token_cmd": "gcloud auth print-access-token --impersonate-service-account=ga-reader@gemini-langchain.iam.gserviceaccount.com --scopes=https://www.googleapis.com/auth/analytics.readonly"
+  "quota_project": "gemini-langchain-444817",
+  "token_cmd": "gcloud auth print-access-token --impersonate-service-account=ga-reader@gemini-langchain-444817.iam.gserviceaccount.com --scopes=https://www.googleapis.com/auth/analytics.readonly"
 }

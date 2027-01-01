@@ -1,0 +1,64 @@
+{
+  "climb-and-punishment": {
+    "funnel": ["cp_session", "cp_talk", "cp_bank", "cp_deal", "cp_boss_start", "cp_boss", "cp_daily_start", "cp_bounty"],
+    "step": ["cp_step", "step"],
+    "ask": [
+      ["Do they come back, and after how long?", "cp_session", ["player_type"]],
+      ["Which links bring them?", "cp_session", ["source"]],
+      ["Where and why do they fall?", "cp_fall", ["land", "why"]],
+      ["Is the gamble working? Most trips should bank at nerve 1.5 to 3", "cp_bank", ["nerve"]],
+      ["Which bosses get beaten (compare with the next table)?", "cp_boss_start", ["boss"]],
+      ["Bosses beaten", "cp_boss", ["boss"]],
+      ["Is it too hard? How many switch to gentle", "cp_difficulty", ["to"]],
+      ["How do dailies end?", "cp_daily_end", ["how"]],
+      ["Do merchants get worked out?", "cp_read", ["who", "right"]]
+    ]
+  },
+  "udder-chaos": {
+    "funnel": ["uc_setup", "uc_game_start", "uc_round_start", "uc_round_end", "uc_game_end", "uc_again", "uc_photo_taken", "uc_photo_keep"],
+    "ask": [
+      ["How many play together?", "uc_game_start", ["players"]],
+      ["How do rounds end, by cow?", "uc_round_end", ["cow", "outcome"]],
+      ["Where do they quit?", "uc_quit", ["screen"]]
+    ]
+  },
+  "lesser-evils": {
+    "funnel": ["le_new_game", "le_stage_start", "le_stage_done", "le_choice", "le_boss_won", "le_ending", "le_harvest_won"],
+    "ask": [
+      ["How far do they get?", "le_stage_done", ["stage"]],
+      ["Where do they go down?", "le_down", ["stage"]],
+      ["Which powers get picked?", "le_choice", ["took"]]
+    ]
+  },
+  "half-past-here": {
+    "funnel": ["hp_day_start", "hp_day_won", "hp_day_lost", "hp_share"],
+    "ask": [
+      ["Which days get started (compare with the next table)?", "hp_day_start", ["day"]],
+      ["Days won", "hp_day_won", ["day"]],
+      ["What ends a day?", "hp_day_lost", ["hazard"]]
+    ]
+  },
+  "pun-is-mightier": {
+    "funnel": ["pm_intro_done", "pm_duel_start", "pm_duel_end", "pm_puzzle", "pm_perk", "pm_daily_start", "pm_mic_start", "pm_share"],
+    "ask": [
+      ["Which foes win?", "pm_duel_end", ["foe", "result"]],
+      ["Are replies being learned?", "pm_reply", ["result"]],
+      ["Are the puzzles fair?", "pm_puzzle", ["kind", "result"]]
+    ]
+  },
+  "beast-intentions": {
+    "funnel": ["bi_new_game", "bi_fight_start", "bi_fight_end", "bi_level_up", "bi_mastered", "bi_area_cleared", "bi_daily_won", "bi_ending"],
+    "ask": [
+      ["Which beasts win?", "bi_fight_end", ["beast", "result"]],
+      ["Which areas get cleared?", "bi_area_cleared", ["area"]],
+      ["Which beasts get retried?", "bi_retry", ["beast"]]
+    ]
+  },
+  "pocket-heist": {
+    "funnel": ["run_start", "run_end", "retry", "daily_start", "daily_end", "share_copy"],
+    "ask": [
+      ["Where do runs end?", "run_end", ["mode", "floor"]],
+      ["Which daily rules get played?", "daily_start", ["rule"]]
+    ]
+  }
+}
