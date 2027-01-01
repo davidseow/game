@@ -7,7 +7,14 @@ export const LANDS = {
   F: { id: 'F', name: 'Cold Case Ridge', lv: [27, 37], tune: 'frost', foes: ['yeti', 'wisp', 'owl', 'penguin'], note: 'Unsolved since the ice age' },
   E: { id: 'E', name: 'The Burning Question', lv: [37, 47], tune: 'ember', foes: ['imp', 'slug', 'hound', 'golem'], note: 'Under everything, and furious' },
   S: { id: 'S', name: 'The High Court', lv: [47, 55], tune: 'court', foes: ['gargoyle', 'juror', 'guard', 'axeman'], note: 'All rise' },
+  C: { id: 'C', name: 'Cloud Nine to Five', lv: [55, 64], tune: 'cloud', foes: ['chair', 'stapler', 'mug', 'memo'], note: 'Heaven, but with meetings' },
+  L: { id: 'L', name: 'The Lost Property', lv: [64, 73], tune: 'lost', foes: ['brolly', 'sock', 'baggage', 'glove'], note: 'Everything you ever left on a bus' },
+  R: { id: 'R', name: 'The Red Tape', lv: [73, 82], tune: 'tape', foes: ['tape', 'stamp', 'form', 'worm'], note: 'A jungle of it. Fill this in first' },
+  D: { id: 'D', name: 'Cell Division', lv: [82, 91], tune: 'cells', foes: ['cell', 'warder', 'ball', 'bail'], note: 'A prison that keeps splitting in two' },
+  H: { id: 'H', name: 'The Last Resort', lv: [91, 99], tune: 'resort', foes: ['gull', 'deck', 'lobster', 'jelly'], note: 'The very top. Full board, no refunds' },
 };
+/** The bosses, in the order the mountain puts them in your way. */
+export const ORDER = ['bailiff', 'mole', 'clock', 'cold', 'prosecutor', 'judge', 'manager', 'godmother', 'tiger', 'warden', 'bill'];
 
 // hp, atk and xp multiply the curve for the foe's level. ai says how it moves.
 export const FOES = {
@@ -35,12 +42,27 @@ export const FOES = {
   juror: { name: 'Hung Juror', w: 14, h: 15, hp: 1, atk: 1, xp: 1.2, ai: 'hover', shot: 'bolt' },
   guard: { name: 'Court Guard', w: 14, h: 21, hp: 1.7, atk: 1.3, xp: 1.5, ai: 'walk', sp: .8, guard: 1 },
   axeman: { name: 'Bear Chopper', w: 16, h: 22, hp: 1.9, atk: 1.6, xp: 1.8, ai: 'slam', sp: .9 },
+  chair: { name: 'Chairman of the Bored', w: 17, h: 25, hp: 1.3, atk: 1.25, xp: 1.4, ai: 'charge', sp: 3.2 }, stapler: { name: 'Staple Diet', w: 18, h: 13, hp: 1, atk: 1.1, xp: 1.2, ai: 'hop' },
+  mug: { name: 'Mug Shot', w: 15, h: 17, hp: 1.1, atk: 1, xp: 1.3, ai: 'spit', shot: 'tea' }, memo: { name: 'Head in the Clouds', w: 20, h: 18, hp: 1, atk: 1, xp: 1.4, ai: 'mage', shot: 'bolt' },
+  brolly: { name: 'Rain Check', w: 18, h: 19, hp: 1, atk: 1.15, xp: 1.3, ai: 'swoop' }, sock: { name: 'Odd Sock', w: 16, h: 18, hp: 1.1, atk: 1.15, xp: 1.3, ai: 'pounce', sp: 1.5 },
+  baggage: { name: 'Emotional Baggage', w: 20, h: 24, hp: 2.1, atk: 1.5, xp: 1.9, ai: 'slam', sp: .6 }, glove: { name: 'Slap on the Wrist', w: 14, h: 22, hp: 1.6, atk: 1.25, xp: 1.6, ai: 'walk', sp: .9, guard: 1 },
+  tape: { name: 'Sticky Situation', w: 16, h: 15, hp: 1.1, atk: 1.1, xp: 1.3, ai: 'drop' }, stamp: { name: 'Rubber Stamp', w: 18, h: 20, hp: 1.5, atk: 1.3, xp: 1.5, ai: 'hop' },
+  form: { name: 'Form of Attack', w: 15, h: 19, hp: 1, atk: 1, xp: 1.3, ai: 'hover', shot: 'paper' }, worm: { name: 'The Tapeworm', w: 22, h: 12, hp: 1.2, atk: 1.2, xp: 1.3, ai: 'charge', sp: 3.4 },
+  cell: { name: 'Split Personality', w: 20, h: 15, hp: 1.2, atk: 1.1, xp: 1.6, ai: 'hop', split: 'cellet' }, cellet: { name: 'Half a Mind', w: 10, h: 10, hp: .35, atk: .7, xp: .3, ai: 'hop' },
+  warder: { name: 'Key Worker', w: 13, h: 23, hp: 1.3, atk: 1.1, xp: 1.4, ai: 'lob', shot: 'key' }, ball: { name: 'Ball and Chain', w: 17, h: 16, hp: 1.7, atk: 1.35, xp: 1.5, ai: 'charge', sp: 3 }, bail: { name: 'Out on Bail', w: 14, h: 19, hp: 1, atk: 1.1, xp: 1.4, ai: 'ghost' },
+  gull: { name: 'Gull-ible', w: 18, h: 14, hp: 1, atk: 1.15, xp: 1.3, ai: 'swoop', sp: 1.2 }, deck: { name: 'Fold Enemy', w: 18, h: 22, hp: 1.6, atk: 1.3, xp: 1.6, ai: 'walk', sp: .8, guard: 1 },
+  lobster: { name: 'Shell Company', w: 22, h: 22, hp: 2.1, atk: 1.5, xp: 2, ai: 'slam', sp: .7 }, jelly: { name: 'Stinging Rebuke', w: 18, h: 18, hp: 1.1, atk: 1.05, xp: 1.4, ai: 'hover', shot: 'bolt' },
   bailiff: { name: 'The Bailiff', w: 30, h: 36, boss: 1, lv: 8, hp: .95, atk: .8, moves: ['leap', 'charge', 'lob'], shot: 'key', relic: 'ram', say: 'You are in contempt. And in my woods.' },
   mole: { name: 'The Digger of Dirt', w: 32, h: 28, boss: 1, lv: 17, hp: .95, atk: .9, moves: ['burrow', 'rain', 'charge'], shot: 'rock', relic: 'spring', say: 'I have dug up EVERYTHING about you.' },
   clock: { name: 'The Clerk of the Clock', w: 28, h: 38, boss: 1, lv: 27, hp: 1.25, atk: 1.05, moves: ['blink', 'fan', 'rain'], shot: 'paper', relic: 'sticky', say: 'You are late. Everyone is late. Forever.' },
   cold: { name: 'Cold Case', w: 36, h: 38, boss: 1, lv: 37, hp: 1.4, atk: 1.1, moves: ['leap', 'rain', 'fan', 'charge'], shot: 'ice', relic: 'cold', say: 'This case was closed. So is the exit.' },
   prosecutor: { name: 'The Hot-Headed Prosecutor', w: 34, h: 38, boss: 1, lv: 47, hp: 1.8, atk: 1.2, moves: ['hoverfan', 'leap', 'blink', 'rain'], shot: 'fire', relic: 'appeal', say: 'I put it to you that you are ON FIRE.' },
   judge: { name: 'The Judge', w: 40, h: 46, boss: 1, lv: 55, hp: 1.7, atk: 1.25, moves: ['leap', 'fan', 'blink', 'rain', 'charge', 'summon'], shot: 'bolt', say: 'Order! I will have order. And a scone.' },
+  manager: { name: 'The Line Manager', w: 28, h: 46, boss: 1, lv: 64, hp: 1.7, atk: 1.2, moves: ['blink', 'fan', 'sweep', 'summon'], minion: 'stapler', shot: 'paper', relic: 'brolly', say: 'Let us take this fight offline.' },
+  godmother: { name: 'The Brolly Godmother', w: 30, h: 42, boss: 1, lv: 73, hp: 1.75, atk: 1.2, moves: ['gust', 'hoverfan', 'rain', 'leap'], shot: 'drip', relic: 'ticket', say: 'You shall go to the ball. In this weather.' },
+  tiger: { name: 'The Paper Tiger', w: 42, h: 32, boss: 1, lv: 82, hp: 1.8, atk: 1.25, moves: ['charge', 'leap', 'sweep', 'lob'], shot: 'paper', relic: 'loop', say: 'Fear me. In triplicate.' },
+  warden: { name: 'The Split Warden', w: 32, h: 48, boss: 1, lv: 91, hp: 1.85, atk: 1.25, moves: ['summon', 'fan', 'leap', 'sweep', 'charge'], minion: 'cellet', shot: 'key', relic: 'parole', say: 'We are in two minds about you.' },
+  bill: { name: 'The Final Bill', w: 38, h: 52, boss: 1, lv: 99, hp: 2, atk: 1.25, moves: ['tide', 'hoverfan', 'rain', 'gust', 'charge', 'summon'], minion: 'gull', shot: 'penny', say: 'I have added it all up. There is a service charge.' },
 };
 
 /** Hidden treasure: five pieces a land, one in each secret. A full set does something for good that no shop sells. */
@@ -50,12 +72,18 @@ export const SETS = {
   K: { name: 'The Overdue Library', does: '+10% XP', of: ['How to Be on Time, Volume 2', 'The Joy of Stapling', 'A map of this map', 'Knitting for Knights', 'The Great Escape (abridged)'] },
   F: { name: 'Cold Comforts', does: '+10% health', of: ['One mitten', 'A snow globe of itself', 'Soup, frozen, 1974', 'A penguin’s passport', 'The other mitten'] },
   E: { name: 'Hot Property', does: '+10% damage', of: ['A burnt love letter', 'A fire extinguisher, empty', 'A marshmallow on a stick', 'Sun cream, factor 9000', 'The Devil’s bus pass'] },
+  C: { name: 'The Office Party', does: 'Spirit refills 20% faster', of: ['A stapler set in jelly', 'Kevin’s mug', 'The last biscuit', 'A birthday card nobody signed', 'The karaoke microphone'] },
+  L: { name: 'The Laundry Basket', does: '25% rarer finds', of: ['A sock, left', 'Another sock, also left', 'A sock with a hole', 'A hole with a sock', 'A glove that thinks it is a sock'] },
+  R: { name: 'The Stamp Collection', does: 'Shops pay you 10% more', of: ['APPROVED', 'DENIED', 'PENDING', 'APPROVED, but sideways', 'A potato'] },
+  D: { name: 'The Escape Kit', does: 'Keep a quarter of your sack when you fall', of: ['A spoon', 'A smaller spoon', 'A cake with a file in it', 'A file with a cake in it', 'A poster. Hole not included'] },
+  H: { name: 'Wish You Were Here', does: '+15% gold', of: ['A postcard to yourself', 'A stick of rock', 'Sand, from everywhere', 'A shell that reads the news', 'The scone recipe'] },
   S: { name: 'The Silver Service', does: 'Every climb starts with a quarter more nerve', of: ['The Judge’s teacup', 'A sugar lump, in evidence', 'A butter knife, blunt', 'A doily under oath', 'The missing jam'] },
 };
 /** How to get to each boss, for the map and for the people in the village. */
 export const WAY = {
   bailiff: 'Right from the village, as far as the woods go.', mole: 'Go to the far left of the woods, down the ladder, then smash the cracked wall.', clock: 'Up from the village: jump twice to the ledge above the noticeboard.',
   cold: 'From the left side of Overdue Keep, jump up between two bare walls.', prosecutor: 'Down the long ladder in the middle of the Undermines.', judge: 'Through the big doors at the top of Cold Case Ridge.',
+  manager: 'There is a door behind the Judge’s bench. It goes up.', godmother: 'Through the door behind the Line Manager.', tiger: 'Through the gate behind the Brolly Godmother.', warden: 'Past the Paper Tiger, and up.', bill: 'Past the Split Warden, up to the very top.',
 };
 export const RELICS = {
   ram: { name: 'The Battering Ram', does: 'Dash. Smashes cracked walls, and nothing can hurt you mid-dash.', how: 'Tap Dash', now: 'Try it on the cracked wall in the Undermines.' },
@@ -63,12 +91,17 @@ export const RELICS = {
   sticky: { name: 'Sticky Fingers', does: 'Cling to walls and jump off them. Exactly what the police said you had.', how: 'Push into a wall, then Jump', now: 'Try it at the top of Overdue Keep: two bare walls lead up to Cold Case Ridge.' },
   cold: { name: 'Cold Feet', does: 'Walk on lava as if it were a pavement.', how: 'Just keep walking', now: 'Try it under the Undermines, on the lava lakes of The Burning Question.' },
   appeal: { name: 'Letter of Appeal', does: 'Opens the doors of the High Court.', how: 'Walk up to them', now: 'They are at the top of Cold Case Ridge.' },
+  brolly: { name: 'The Golden Parachute', does: 'Float down gently. Only management ever gets one.', how: 'After your last jump, keep holding Jump', now: 'The door behind the Manager’s desk leads to The Lost Property.' },
+  ticket: { name: 'Left Luggage Ticket', does: 'Your sack holds 8 more things.', how: 'It just works', now: 'The gate behind her leads into The Red Tape.' },
+  loop: { name: 'The Loophole', does: 'Jump a third time in mid-air. Nobody has ever closed it.', how: 'Tap Jump three times', now: 'The way behind the Tiger leads up to Cell Division.' },
+  parole: { name: 'Good Behaviour', does: 'If you fall, you keep half your sack.', how: 'It just works', now: 'You can smell the sea. The Last Resort is next door.' },
 };
 
 // --- gear ---
 export const TIERS = [
   { name: 'Driftwood', c: '#a9713f' }, { name: 'Bone', c: '#d8cba0' }, { name: 'Copper', c: '#d2743c' }, { name: 'Iron', c: '#8f9bab' }, { name: 'Steel', c: '#b9d0e6' },
   { name: 'Jade', c: '#3fbf7a' }, { name: 'Silver', c: '#e4ecff' }, { name: 'Obsidian', c: '#6a4fa8' }, { name: 'Dragon', c: '#e0442e' }, { name: 'Starmetal', c: '#58d4f0' },
+  { name: 'Cumulus', c: '#dfe8ff' }, { name: 'Brollium', c: '#ff7ab8' }, { name: 'Redtape', c: '#ff4a50' }, { name: 'Jailbar', c: '#7f92aa' }, { name: 'Sunburnt', c: '#ffa03a' }, { name: 'Scone-grade', c: '#f4d08a' }, { name: 'Alibium', c: '#b0ff8a' },
 ];
 export const RARITY = [
   { name: 'Plain', c: '#d9d2c5', m: 1, n: 0, w: 100 }, { name: 'Decent', c: '#6fdc6a', m: 1.1, n: 1, w: 42 }, { name: 'Fine', c: '#5aa9ff', m: 1.22, n: 2, w: 15 },
@@ -119,6 +152,11 @@ export const UNIQUES = {
   ring: { s: 'ring', name: 'Ring of Truth', say: 'You can hear it from here.', a: { crit: 12, critd: 40, wit: 4 }, col: '#ffe86a' },
   doughnut: { s: 'ring', name: 'Doughnut', say: 'Technically jewellery.', a: { hp: 20, leech: 6 }, col: '#ff9ac8' },
   foot: { s: 'charm', name: 'Rabbit’s Other Foot', say: 'Now it is even.', a: { luck: 12, gold: 20 }, col: '#e8d8c0' },
+  remark: { s: 'weapon', c: 'spear', name: 'Pointed Remark', say: 'With respect.', a: { might: 6, crit: 12, art: 25 }, col: '#ff7ab8' },
+  policy: { s: 'shield', name: 'Umbrella Policy', say: 'Covers everything except rain.', a: { def: 26, hp: 16, luck: 5 }, col: '#8a4ab8' },
+  sunhat: { s: 'head', name: 'Sun Hat of Denial', say: 'What court case?', a: { hp: 20, gold: 22, grit: 5 }, col: '#ffe6a0' },
+  flops: { s: 'feet', name: 'Flip-Flops of Justice', say: 'On the one foot. On the other foot.', a: { run: 12, luck: 7, crit: 6 }, col: '#3ac8b8' },
+  month: { s: 'charm', name: 'Employee of the Month', say: 'It was a short month.', a: { xp: 22, haste: 10, wit: 5 }, col: '#ffcc44' },
   scone: { s: 'charm', name: 'Exhibit A', say: 'The scone. THE scone.', a: { dmg: 18, hp: 18, xp: 18, gold: 18, luck: 6 }, col: '#f0c070' },
 };
 
@@ -132,6 +170,7 @@ export const OUTFITS = {
   grudge: { name: 'Walking Grudge', of: ['grind', 'sole'], a: { dmg: 18, grit: 6 } },
   boss: { name: 'The Ringleader', of: ['influence', 'crown', 'ring'], a: { luck: 12, gold: 40, art: 30 } },
   frost: { name: 'Hot and Cold', of: ['freezer', 'torch'], a: { burn: 20, chill: 12, dmg: 10 } },
+  leave: { name: 'On Annual Leave', of: ['sunhat', 'flops', 'policy'], a: { hp: 25, gold: 40, run: 8 } },
   record: { name: 'Broken Record', of: ['selecta', 'scone'], a: { haste: 16, zap: 15 } },
   shut: { name: 'Open and Shut Case', of: ['gavel', 'scone'], a: { dmg: 22, art: 35 } },
 };
@@ -221,5 +260,5 @@ export const FEATS = {
   sold: { name: 'Fence', does: 'Sell 100 things', need: 100, of: 'sold' }, read: { name: 'Judge of Character', does: 'Work out all five merchants', need: 5, of: 'read' },
   nose: { name: 'Nosy', does: 'Find 5 hidden treasures', need: 5, of: 'pieces' }, setone: { name: 'The Full Set', does: 'Finish one set of hidden treasure', need: 1, of: 'sets' }, setall: { name: 'Nothing Left to Hide', does: 'Finish every set of hidden treasure', need: Object.keys(SETS).length, of: 'sets' },
   rooms: { name: 'Know the Area', does: 'See 60 rooms', need: 60, of: 'rooms' }, fits: { name: 'Dressed for the Occasion', does: 'Wear a full outfit', need: 1, of: 'outfits' }, uniq: { name: 'Collector', does: 'Find 12 one-of-a-kind items', need: 12, of: 'uniques' }, elite: { name: 'Repeat Offenders', does: 'Beat 50 named foes', need: 50, of: 'elites' },
-  forge: { name: 'Plus One', does: 'Forge something to +10', need: 10, of: 'bestPlus' }, lv50: { name: 'Half-Century', does: 'Reach level 50', need: 50, of: 'lv' }, days: { name: 'Community Spirit', does: 'Finish 30 community service jobs', need: 30, of: 'jobs' }, free: { name: 'Case Dismissed', does: 'Beat the Judge', need: 1, of: 'wins' },
+  forge: { name: 'Plus One', does: 'Forge something to +10', need: 10, of: 'bestPlus' }, lv50: { name: 'Half-Century', does: 'Reach level 50', need: 50, of: 'lv' }, days: { name: 'Community Spirit', does: 'Finish 30 community service jobs', need: 30, of: 'jobs' }, free: { name: 'Case Dismissed', does: 'Beat the Judge', need: 1, of: 'wins' }, top: { name: 'Paid in Full', does: 'Beat The Final Bill, at the very top', need: 1, of: 'finals' }, rooms2: { name: 'Estate Agent', does: 'See 150 rooms', need: 150, of: 'rooms' },
 };

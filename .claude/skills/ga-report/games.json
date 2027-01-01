@@ -11,7 +11,8 @@
       ["Bosses beaten", "cp_boss", ["boss"]],
       ["Is it too hard? How many switch to gentle", "cp_difficulty", ["to"]],
       ["How do dailies end?", "cp_daily_end", ["how"]],
-      ["Do merchants get worked out?", "cp_read", ["who", "right"]]
+      ["Do merchants get worked out?", "cp_read", ["who", "right"]],
+      ["Do hidden treasures get found, and where?", "cp_secret", ["land"]]
     ]
   },
   "udder-chaos": {

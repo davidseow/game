@@ -1,9 +1,9 @@
-// Close-up portraits: five villagers, three convicts and six bosses, seven expressions, blinking and talking. All drawn in code, 84 by 66 pixels.
+// Close-up portraits: five villagers, three convicts and eleven bosses, seven expressions, blinking and talking. All drawn in code, 84 by 66 pixels.
 import { G, ramp as R, flat, hash, noise } from './pixel.js';
 export const FW = 84, FH = 66, MOODS = ['calm', 'happy', 'angry', 'sad', 'sly', 'shock', 'think'];
 // Skin is shaded more softly than cloth, or cheeks look bruised.
 const mixHex = (h, t, k) => '#' + [1, 3, 5].map((i, j) => Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - k) + t[j] * k).toString(16).padStart(2, '0')).join(''), K = h => [mixHex(h, [120, 40, 50], .24), h, mixHex(h, [255, 244, 214], .26)].flatMap(flat);
-const INK = '#20101c', cache = new Map();
+const INK = '#20101c', INKY = flat('#5a1420'), cache = new Map();
 // Brows: how far the inner and outer ends move. Eyes: how tall. Look: where the pupils point.
 const M = { calm: [-1, 0, 5, 0, 0], happy: [-2, -1, 0, 0, 0], angry: [3, -2, 4, 0, 0], sad: [-3, 2, 4, 0, 1], sly: [2, -2, 3, 2, 0], shock: [-4, -4, 7, 0, 0], think: [-1, 0, 5, 2, -1] };
 /** Eyes, brows and mouth. o says where this face keeps them. */
@@ -109,9 +109,34 @@ const WHO = {
     g.e(0, 2, 16, 18, K('#ffbb99')); g.e(0, 15, 10, 5, K('#ffbb99')); for (const [x, y, r] of [[-15, -14, 7.4], [15, -14, 7.4], [-8, -22, 8], [8, -22, 8], [0, -25, 8], [0, -16, 6]]) g.e(x, y, r, r * .85, W); for (const s of [-1, 1]) for (const y of [-2, 10, 21]) g.ln(s * 17, y, s * 23, y, '#a8a0bc'); g.e(0, 5, 4.6, 4, K('#ff9a80'));
     looks(g, { x: 0, ex: 7, ey: -3, my: 13, brow: '#c8c0d8', thick: 3, iris: '#7744aa', shade: '#c87a60', blush: '#ff8a80' }, m, t, b); g.ln(4, 2, 11, 2, '#ffcc44'); g.ln(4, -7, 11, -7, '#ffcc44'); g.ln(3, -6, 3, 1, '#ffcc44'); g.ln(12, -6, 12, 1, '#ffcc44'); g.ln(12, 2, 14, 14, '#ffcc44');
   },
+  manager(g, m, t, b) {
+    coat(g, '#4a5a80', { neck: '#e0a888' }); g.p([[-10, 18], [10, 18], [0, 40]], R('#fff6e8')); g.p([[-3, 20], [3, 20], [5, 34], [0, 40], [-5, 34]], R('#e03a44')); g.p([[18, 24], [30, 24], [30, 36], [18, 36]], R('#fff6e8')); g.d(20, 27, '#3f78c8', 5, 5); g.d(26, 28, '#8a8fa4', 3, 1); g.d(26, 31, '#8a8fa4', 3, 1);
+    for (const s of [-1, 1]) { g.e(s * 16, 0, 3.4, 5, K('#f0b898')); g.e(s * 15, -8, 4, 7, R('#8a8fa4')); } g.e(0, -2, 15, 19, K('#f0b898')); for (const k of [-9, -4, 1, 6]) g.ln(k - 4, -19, k + 7, -21, '#8a8fa4'); g.e(0, 4, 4, 3.4, K('#e09a80'));
+    looks(g, { x: 0, ex: 7, ey: -3, my: 12, brow: '#6a6f84', iris: '#5577aa', shade: '#c08a70', blush: '#f09a80' }, m, t, b); for (const s of [-1, 1]) { g.d(s * 7 - 5, -8, '#33405e', 11, 1); g.d(s * 7 - 5, 2, '#33405e', 11, 1); g.d(s * 7 - 5, -7, '#33405e', 1, 9); g.d(s * 7 + 5, -7, '#33405e', 1, 9); } g.d(-2, -4, '#33405e', 4, 1);
+  },
+  godmother(g, m, t, b) {
+    const H = R('#d8d0e8'), P = R('#e0508a'); for (let i = 0; i < 6; i++) g.p([[0, -42], [-40 + i * 13.4, -18], [-26.6 + i * 13.4, -18]], i & 1 ? R('#fff2f6') : P); for (const s of [-1, 1]) g.p([[s * 14, 22], [s * 38, 6], [s * 36, 32]], R('#a8e4ff')); for (const [x, y, r] of [[-15, -8, 8], [15, -8, 8], [-9, -17, 8], [9, -17, 8], [0, -20, 8], [-17, 3, 6], [17, 3, 6]]) g.e(x, y, r, r * .9, H);
+    coat(g, '#8a4ab8', { neck: '#e0b090' }); g.e(0, 24, 15, 5, P); for (const x of [-22, -14, 15, 23]) g.star(x, 33, '#ffe26a'); g.e(0, 2, 14, 17, K('#f4c8a8')); g.e(0, 5, 3, 2.6, K('#e8a088')); g.d(8, 8, '#8a5a4a', 2, 2);
+    looks(g, { x: 0, ex: 6, ey: -2, my: 12, brow: '#a89ac0', iris: '#8a4ab8', shade: '#c89078', lip: '#c02a60', lash: 1, lid: '#a8e4ff', blush: '#ff8aa0' }, m, t, b); for (const s of [-1, 1]) g.e(s * 15, 9, 2, 3, R('#77ccff'));
+  },
+  tiger(g, m, t, b) {
+    const P = R('#fff2dc'), o = flat('#f08a2a'), k = flat('#3a2438'); g.p([[-34, 40], [-24, 18], [24, 18], [34, 40]], P); for (const x of [-22, -12, 10, 20]) g.p([[x, 22], [x + 5, 21], [x + 2, 36]], o); for (const s of [-1, 1]) { g.p([[s * 8, -20], [s * 22, -16], [s * 20, -34]], P); g.p([[s * 12, -21], [s * 19, -19], [s * 18, -29]], R('#ffb0a8')); }
+    g.p([[-16, -22], [16, -22], [24, -4], [19, 14], [8, 22], [-8, 22], [-19, 14], [-24, -4]], P); g.ln(-16, -22, -4, 22, '#e0cdae'); g.ln(16, -22, 4, 22, '#e0cdae'); for (const x of [-6, 0, 6]) g.p([[x - 2, -22], [x + 2, -22], [x, -11]], o); for (const s of [-1, 1]) for (const y of [-2, 5, 12]) g.p([[s * 23, y - 2], [s * 23, y + 2], [s * 14, y]], y === 5 ? k : o); g.p([[-10, 7], [10, 7], [12, 17], [0, 21], [-12, 17]], R('#ffffff')); g.p([[-4, 4], [4, 4], [0, 9]], R('#e0607a'));
+    for (const s of [-1, 1]) for (const y of [11, 14]) g.ln(s * 11, y, s * 27, y + (y - 12), '#b8a890'); looks(g, { x: 0, ex: 9, ey: -4, my: 14, brow: '#3a2438', thick: 3, iris: '#e0a020', shade: '#d8b890', blush: '#ffc0a0' }, m, t, b); if (m !== 'shock') for (const s of [-1, 1]) g.d(s * 5 - 1, 16, '#ffffff', 2, 4); g.p([[-9, 24], [0, 28], [9, 24], [9, 34], [0, 30], [-9, 34]], R('#e03a44'));
+  },
+  warden(g, m, t, b) { // two heads that never agree: the other one always wears the opposite face
+    coat(g, '#33507a', {}); g.p([[-34, 40], [-30, 24], [-16, 18], [0, 18], [0, 40]], R('#7a3350')); g.d(0, 18, '#fff6b0', 1, 22); for (const s of [-1, 1]) for (const y of [27, 34]) g.e(s * 9, y, 1.8, 1.8, R('#ffcc44')); const other = { calm: 'think', happy: 'sad', angry: 'happy', sad: 'sly', sly: 'shock', shock: 'sly', think: 'angry' };
+    for (const s of [-1, 1]) { const x = s * 17, c = s < 0 ? '#e8a890' : '#a8d0b0', u = s < 0 ? '#7a3350' : '#33507a'; g.p([[x - 5, 10], [x + 5, 10], [x + 6, 22], [x - 6, 22]], K(c)); g.e(x, 0, 14, 16, K(c)); g.p([[x - 15, -11], [x + 15, -11], [x + 13, -26], [x - 13, -26]], R(u)); g.p([[x - 16, -9], [x + 16, -9], [x + 16, -13], [x - 16, -13]], R('#20283c')); g.e(x, -18, 3.4, 3.4, R('#ffcc44')); g.e(x, 5, 3, 2.6, K(s < 0 ? '#d88a70' : '#88b898')); looks(g, { x, ex: 5, ey: -1, my: 11, brow: '#3a2438', iris: s < 0 ? '#aa4466' : '#3a8a6a', shade: s < 0 ? '#b87860' : '#7aa88a', blush: '#f09a90' }, s < 0 ? m : other[m], t && s < 0, b); }
+  },
+  bill(g, m, t, b) {
+    const W = R('#f8f4ec'), N = R('#2a4a8a'), O = R('#ff9a2a'); coat(g, '#2a4a8a', {}); g.p([[-12, 18], [12, 18], [9, 40], [-9, 40]], W); for (const y of [26, 33]) g.d(-1, y, '#f2b632', 3, 3); for (const s of [-1, 1]) { g.p([[s * 22, 22], [s * 36, 26], [s * 36, 31], [s * 20, 27]], R('#f2b632')); for (const k of [0, 4, 8]) g.d(s * 24 + s * k, 30, '#f2b632', 1, 5); }
+    g.e(0, 10, 12, 14, W); g.e(0, -6, 18, 16, W); g.p([[-19, -15], [19, -15], [17, -29], [-17, -29]], N); g.d(-21, -16, '#f2b632', 43, 3); g.e(0, -23, 4, 4, R('#f2b632')); const gape = t || m === 'shock' || m === 'happy' ? 4 : 0;
+    g.p([[-9, 8 + gape], [9, 8 + gape], [13, 20 + gape], [4, 33 + gape], [-4, 33 + gape], [-13, 20 + gape]], R('#ffc46a')); if (gape) g.p([[-10, 6], [10, 6], [9, 13], [-9, 13]], INKY); g.p([[-9, 1], [9, 1], [12, 8], [7, 12], [4, 32], [0, 35], [-4, 32], [-7, 12], [-12, 8]], O); g.ln(0, 3, 0, 31, '#c86a1a'); g.d(-3, 5, '#a8500a', 2, 1); g.d(3, 5, '#a8500a', 2, 1);
+    looks(g, { x: 0, ex: 9, ey: -6, my: 60, brow: '#20101c', thick: 3, iris: '#2a7ab8', shade: '#c8bca8', blush: '#ffb0a0' }, m, t, b);
+  },
 };
 // Each boss has their own sky: [sky, far peaks, their light side, near peaks, its speckle, two pines].
-const SKY = { mole: ['#2b6a80', '#1a4a5c', '#2c7a8a', '#1b1428', '#2a2040', '#120e1c', '#1b1428'], clock: ['#ffdd99', '#ee8866', '#ffaa77', '#bb5566', '#cc6a70', '#7a3358', '#662850'], cold: ['#d8f4ff', '#88bbee', '#ffffff', '#5588cc', '#bbddff', '#33558a', '#2a4878'], prosecutor: ['#ffaa44', '#cc4422', '#ff7733', '#661a22', '#882a22', '#3a1018', '#2a0c14'], judge: ['#ccbbff', '#8866cc', '#aa88ee', '#5a44a0', '#6a55b5', '#33286a', '#2a2058'] };
+const SKY = { manager: ['#aee4ff', '#ffd0e0', '#fff2f6', '#e4eeff', '#ffffff', '#7a9ad0', '#6a88c0'], godmother: ['#ffe2c4', '#f0a8a0', '#ffc8b8', '#8a3a6a', '#d8608a', '#543874', '#3a2450'], tiger: ['#fff0bc', '#7cc08a', '#b4e4a4', '#1f7a50', '#2a9a64', '#14553c', '#0e4432'], warden: ['#d4f2e4', '#8cc4c0', '#b8e0d8', '#5a8490', '#6c98a4', '#446674', '#365460'], bill: ['#8cecff', '#1a9ad0', '#7ae4f4', '#e0b070', '#f8dca0', '#1f9a70', '#15805e'], mole: ['#2b6a80', '#1a4a5c', '#2c7a8a', '#1b1428', '#2a2040', '#120e1c', '#1b1428'], clock: ['#ffdd99', '#ee8866', '#ffaa77', '#bb5566', '#cc6a70', '#7a3358', '#662850'], cold: ['#d8f4ff', '#88bbee', '#ffffff', '#5588cc', '#bbddff', '#33558a', '#2a4878'], prosecutor: ['#ffaa44', '#cc4422', '#ff7733', '#661a22', '#882a22', '#3a1018', '#2a0c14'], judge: ['#ccbbff', '#8866cc', '#aa88ee', '#5a44a0', '#6a55b5', '#33286a', '#2a2058'] };
 const AWN = { hob: '#d8642a', dolores: '#8a4ab0', bless: '#339955', slick: '#e0a82a', pavlova: '#e0689a' };
 /** Morning on the village street: sky, peaks, pines and the edge of their shop awning. */
 function street(who) {
