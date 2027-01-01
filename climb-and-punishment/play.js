@@ -14,7 +14,7 @@ export class Play {
   constructor(emit) { this.emit = emit; this.t = 0; this.rebuild(); }
   get S() { return H.S; }
   rebuild() {
-    const S = H.S; this.W = new World(SEEDS[S.retrial % SEEDS.length]); this.foes = []; this.shots = []; this.loot = []; this.things = []; this.hurt = 0; this.stop = 0; this.awake = new Set(); this.boss = null; this.sum = H.sum(); this.hp = this.sum.hp; this.spirit = 50; this.combo = 0; this.comboT = 0; this.swing = null; this.st = {}; this.queue = []; this.saved = false;
+    const S = H.S; this.W = new World(SEEDS[(S.seed ?? S.retrial) % SEEDS.length]); this.foes = []; this.shots = []; this.loot = []; this.things = []; this.hurt = 0; this.stop = 0; this.awake = new Set(); this.boss = null; this.sum = H.sum(); this.hp = this.sum.hp; this.spirit = 50; this.combo = 0; this.comboT = 0; this.swing = null; this.st = {}; this.queue = []; this.saved = false;
     this.W.onSmash = list => { S.smashed.push(...list.map(([x, y]) => y * this.W.w + x)); this.emit('smash', { list }); }; this.W.onCrumble = (x, y) => this.emit('crumble', { x, y });
     for (const k of S.smashed) this.W.t[k] = 0; if (S.bosses.includes('prosecutor')) for (let i = 0; i < this.W.t.length; i++) if (this.W.t[i] === SEAL && H.has('appeal') && S.smashed.includes(i)) this.W.t[i] = 0;
     this.things = this.W.spots.filter(s => s.k !== 'foe').map((s, i) => ({ ...s, id: s.k + i })); this.place('4,6');

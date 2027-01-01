@@ -142,6 +142,15 @@ export function work(k, n = 1, set = false) { const out = []; for (const j of jo
 export const jobPay = () => Math.round(coin(S.lv) * 14);
 export const featNow = f => ({ lv: S.lv, read: Object.keys(S.reads).length, rooms: S.seen.length, uniques: S.found.length }[f.of] ?? S.n[f.of] ?? 0);
 export const has = r => S.relics.includes(r), nextGoal = () => S.n.wins && !S.retrial && S.bosses.includes('judge') ? 'done' : ['bailiff', 'mole', 'clock', 'cold', 'prosecutor', 'judge'].find(b => !S.bosses.includes(b)) || 'done';
+// --- Today's Climb: the same hero, kit, mountain and starting fire for everybody, one go a day. Nothing here may use rnd(). ---
+const DAILY = ['7,6', '8,5', '1,7', '5,8', '8,8', '4,5', '1,4', '8,4'];
+export const dayNo = (d = new Date()) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+export function dailyHero(no, lvOf) {
+  const s = fresh(), q = (k, n) => ((Math.imul(no + k * 977, 2654435761) >>> 0) / 4294967296 * n) | 0, c = Object.keys(WEAPONS)[q(1, 6)], room = DAILY[q(2, DAILY.length)], seed = q(3, 10), lv = Math.max(4, lvOf(room, seed) + 1), main = WEAPONS[c].stat; Object.assign(s, { seed, lv, relics: ['ram', 'spring'], camps: ['4,6'], jobs: { d: today(), list: [] }, skillPts: 0, tips: { move: 1, jump: 1, nerve: 1, level: 1 } });
+  s.stats[main] += lv * 2; s.stats.grit += lv; for (const k of ['weapon', 'shield', 'head', 'body', 'feet']) { s.gear[k] = { id: s.next++, s: k, l: lv, r: 1, p: 1, a: {} }; if (k === 'weapon') s.gear[k].c = c; } s.daily = { no, room, left: 4 * 60 * 60 }; return s;
+}
+/** Write today's score into your own save. A fall scores nothing, but turning up keeps the run of days going. */
+export function dailyDone(s, no, gold, nerve) { const d = s.days ||= { no: 0, run: 0, best: 0, n: 0 }; d.run = d.no === no - 1 ? d.run + 1 : 1; Object.assign(d, { no, gold, nerve, record: gold > d.best, best: Math.max(d.best, gold), n: d.n + 1 }); const ore = (gold ? 10 : 3) + Math.min(7, d.run); s.ore += ore; return { ...d, ore }; }
 // --- other convicts: split or steal. P is split, S is steal, yours first. ---
 /** How far convicts trust you, from 0 to 1: your last eight choices, and the benefit of the doubt to begin with. */
 export const honour = () => { const r = S.rep || []; return (r.filter(c => c === 'P').length + 1) / (r.length + 1); };
