@@ -86,7 +86,7 @@ export class Play {
     f.gone = 1; const S = H.S, F = f.F; S.n.kills++; S.trip.kills++; S.beasts[f.kind] = (S.beasts[f.kind] || 0) + 1; if (f.minion) { this.emit('beat', { f }); return; } H.addNerve(f.el ? .08 : .012); if (f.el) { S.n.elites++; this.did('elite'); } this.did('kills');
     const A = this.sum.a; if (A.leech) this.heal(A.leech, true); if (H.sk('drain')) this.heal(this.sum.hp * .01 * H.sk('drain'), true);
     const up = H.practise(this.sum.W?.c || 'sword'); if (up) { this.refresh(); this.emit('mastery', { c: this.sum.W?.c || 'sword', l: up }); }
-    this.emit('beat', { f }); this.xp(H.foeXp(f.lv) * (F.xp || 1) * (F.boss ? 14 : f.el ? 3 : 1)); this.coins(f.x, f.y - 8, H.coin(f.lv) * (F.boss ? 24 : f.el === 'rich' ? 9 : f.el ? 3 : 1) + (f.stolen || 0), F.boss ? 14 : f.el ? 6 : 3);
+    this.emit('beat', { f }); this.xp(H.foeXp(f.lv) * (F.xp || 1) * (F.boss ? 14 : f.el ? 3 : 1)); this.coins(f.x, f.y - 8, H.coin(f.lv) * (F.boss ? 24 * (f.pay || 1) : f.el === 'rich' ? 9 : f.el ? 3 : 1) + (f.stolen || 0), F.boss ? 14 : f.el ? 6 : 3);
     const luck = this.sum.find + (S.nerve - 1) * 45; if (F.boss) this.won(f); else if (rnd() < (f.el ? 1 : .12 + (S.nerve - 1) * .02)) { const r = H.rollRarity(luck + (f.el ? 120 : 0)); this.drop(f.x, f.y - 10, r === 4 ? this.special(f.lv) : H.makeItem(f.lv + between(-1, 1.5), { r })); } if (rnd() < .07) this.loot.push({ k: 'heart', x: f.x, y: f.y - 8, vx: 0, vy: -2.4, t: 0 }); if (rnd() < .1 + (f.el ? .5 : 0)) this.loot.push({ k: 'ore', x: f.x, y: f.y - 8, vx: between(-1, 1), vy: -2.6, t: 0 });
   }
   special(lv) { const left = H.unfound(); return left.length && rnd() < .75 ? H.makeUnique(pick(left), lv) : H.makeItem(lv + 1, { r: 4 }); }
@@ -162,6 +162,8 @@ export class Play {
   }
   /** Rest at a fire: foes come back, flasks refill. Once a fire each climb it also raises nerve. */
   rest(t) { const S = H.S, first = !S.trip.fires.includes(t.room); if (first) { S.trip.fires.push(t.room); H.addNerve(.25); } this.hp = this.sum.hp; S.flasks = this.sum.flasks; this.foes = []; this.awake.clear(); const R = this.room; this.room = null; this.enter(); this.emit('rest', { first, R }); return first; }
+  /** How you plead sets how hard the boss hits and what it drops. */
+  plead(f, p) { f.atk0 ||= f.atk; f.atk = f.atk0 * p.atk; f.pay = p.gold; }
   /** The doors stay shut during a boss fight, so a hard knock can never throw you out and give the boss its health back. */
   shut() {
     const h = this.h, R = this.room, a = R.x * RW * T + 20, b = (R.x + 1) * RW * T - 20, top = R.y * RH * T + HH + 2; if (h.x < a || h.x > b) { h.x = clamp(h.x, a, b); h.vx = 0; } if (h.y < top) { h.y = top; h.vy = Math.max(0, h.vy); }

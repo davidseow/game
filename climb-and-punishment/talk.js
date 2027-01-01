@@ -83,3 +83,15 @@ const END = {
 /** Their face gives them away three times in four. A thief looks sly; an honest one looks calm. */
 export const tell = plan => (Math.random() < .75) === (plan === 'S') ? 'sly' : 'calm';
 export const meetLine = (k, n) => MEET[k][n % 2], vow = k => VOW[k], ending = (r, k) => END[r][k];
+
+// --- how do you plead? Each boss asks before the fight, and your answer changes it. ---
+export const PLEAS = { guilty: { atk: .85, gold: .5 }, not: { atk: 1, gold: 1 }, rude: { atk: 1.2, gold: 2 } };
+// What they say; your rude reply; then how they take guilty, not guilty and rude.
+export const TRIAL = {
+  bailiff: ['sly', 'You are in contempt. And in my woods. How do you plead?', 'Who is a good boy, then?', ['happy', 'Guilty! Good. I will only bite you a little.'], ['think', 'They all say that. Then they all run. I like the running.'], ['angry', 'I am NOT a… I am. But that is BESIDE THE POINT.']],
+  mole: ['sly', 'I have dug up EVERYTHING about you. How do you plead?', 'You have something on your face. It is dirt. All of it.', ['happy', 'A clean breast! Rare, down here. I shall dig you a shallow one.'], ['think', 'Not guilty? Then why did I find crumbs at nine metres?'], ['angry', 'This is PROFESSIONAL dirt! It has DEPTH!']],
+  clock: ['think', 'You are late. Everyone is late. Forever. How do you plead?', 'Your moustache says twenty past eight.', ['happy', 'Punctual with the truth, at least. I shall be brief.'], ['angry', 'Denied. Also, overdue. I shall fine you by the second.'], ['shock', 'It is a quarter to FOUR! How DARE you! Oh no. Is it?']],
+  cold: ['calm', 'This case was closed. So is the exit. How do you plead?', 'You have been sitting on this case. I can see the dent.', ['sad', 'Guilty. After forty thousand years, somebody finally said it.'], ['think', 'Not guilty. Hm. I never forget. I wish I could.'], ['angry', 'It is WOOL. It is ALL WOOL.']],
+  prosecutor: ['angry', 'I put it to you that you are ON FIRE. How do you plead?', 'Speak for yourself, matchstick.', ['sly', 'A confession! Then I need only toast you lightly.'], ['angry', 'LIES! My head is a burning bush of EVIDENCE!'], ['shock', 'MATCHST… I am a CANDLE of JUSTICE!']],
+  judge: ['think', 'So. One scone, with raisins. Mine. How do you plead?', 'It was dry, your honour.', ['sad', 'Guilty. You could have just asked. I would have said no.'], ['angry', 'You have CRUMBS on your SCARF. They have been there for SIX LANDS.'], ['shock', 'DRY? I baked that scone MYSELF! Order! ORDER!']],
+};
