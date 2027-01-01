@@ -31,7 +31,8 @@ function title() {
   app.innerHTML = `<section class="stage">${scene('harbour')}
     <div class="title"><h1>The <s>Pen</s> Pun Is Mightier</h1><p>An RPG about being rude to sailors</p></div>
     ${actor('you', 'paige')}${actor('foe', faces[Math.floor(Math.random() * faces.length)])}${crowd()}</section>
-    <section class="panel"><button class="main" id="go">${G.met ? 'Resume the argument' : 'Pick a quarrel'}</button></section>`;
+    <section class="panel"><button class="main" id="go">${G.met ? 'Resume the argument' : 'Pick a quarrel'}</button><button id="games">More games</button></section>`;
+  app.querySelector('#games').onclick = () => { track('more_games'); location.href = '../'; };
   app.querySelector('#go').onclick = () => G.met ? map() : opening();
 }
 
@@ -83,7 +84,7 @@ function map() {
 
 /** Send a burn to a friend, with a link to the game. Falls back to copying it. */
 async function share(id, button) {
-  const text = `"${LINES[id].jab}"\n"${LINES[id].back}"\n\nfrom The Pun Is Mightier`, url = location.origin + location.pathname;
+  const text = `"${LINES[id].jab}"\n"${LINES[id].back}"\n\nfrom The Pun Is Mightier`, url = location.origin + location.pathname + '?utm_source=share';
   try {
     if (navigator.share) { await navigator.share({ text, url }); button.textContent = 'Shared!'; }
     else { await navigator.clipboard.writeText(`${text}\n${url}`); button.textContent = 'Copied!'; }

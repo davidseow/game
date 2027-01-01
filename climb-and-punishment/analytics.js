@@ -8,7 +8,7 @@
 //   Is the gamble working?       cp_bank and cp_press_on by nerve, cp_fall by land and why. Most trips should bank between x1.5 and x3.
 //   Do merchants get read?       cp_deal (who, you, them), cp_read (who, right).
 //   Where do they get stuck?     cp_fall by room and level, cp_boss with tries and minutes.
-const ID = 'G-12LJQZ49KH', VERSION = 'climb-1'; // bump VERSION with each release, to compare one with the next
+const ID = 'G-12LJQZ49KH', VERSION = 'climb-2'; // bump VERSION with each release, to compare one with the next
 const q = new URLSearchParams(location.search), debug = q.has('debug'), on = debug || location.hostname.endsWith('.github.io'), KEY = 'climb-and-punishment.visits';
 const layer = window.dataLayer = window.dataLayer || []; function gtag() { layer.push(arguments); } // GA needs the real arguments object, not an array
 export const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

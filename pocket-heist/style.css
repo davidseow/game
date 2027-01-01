@@ -237,6 +237,17 @@ main {
   font-weight: 700;
 }
 
+.card-games {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: #aaa;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
 /* Endless bust card: "Post bail" is the main button, first in the row. */
 .card.endless #card-close {
   order: -1;

@@ -3,6 +3,7 @@
 const Card = (() => {
   const SIZE = 1080;
   const GAME_LINK = 'https://davidseow.github.io/game/pocket-heist/';
+  const SHARE_LINK = `${GAME_LINK}?utm_source=share`; // so Google Analytics can count who came from a card
   const SHOWN_LINK = GAME_LINK.replace('https://', '');
   const FONT = 'ui-monospace, Menlo, Consolas, monospace';
   // Neon night: deep purple with hot-pink accents.
@@ -228,9 +229,9 @@ const Card = (() => {
   }
 
   function caption(r) {
-    if (r.endless) return `${lines(r).dare} Gator Grab Auto 6 👉 ${GAME_LINK}`;
+    if (r.endless) return `${lines(r).dare} Gator Grab Auto 6 👉 ${SHARE_LINK}`;
     const streak = r.streak >= 2 ? ` (${r.streak}-day streak)` : '';
-    return `${lines(r).dare} Today's Gator Grab Auto 6 Daily${streak} 👉 ${GAME_LINK}`;
+    return `${lines(r).dare} Today's Gator Grab Auto 6 Daily${streak} 👉 ${SHARE_LINK}`;
   }
 
   // Copy image + caption. Must be called straight from a tap. Resolves to

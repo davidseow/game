@@ -81,7 +81,7 @@ const DEMO = { id: 'title', hazards: [{ k: BRIDGE, x: 2.1, w: .55, c: 9, h: 4 },
 function title() {
   mode = 'title'; day = DEMO; s = 0; app.classList.remove('walking'); const done = save.open > DAYS.length, played = save.daily?.stamp === stamp;
   show(`<div><h1>Half Past Here</h1><p>It’s morning on the left and midnight on the right. Bend the day, so Dawn and Dusk can meet.</p></div>
-    <div class="col"><button class="big" data-do="play">${done ? 'Overtime ' + save.over : save.open > 1 ? 'Day ' + save.open : 'Play'}</button><div class="row"><button class="soft" data-do="daily">Today’s day${played ? ' ✓' : ''}</button><button class="soft" data-do="days">All 24</button></div></div>`, 'title'); size();
+    <div class="col"><button class="big" data-do="play">${done ? 'Overtime ' + save.over : save.open > 1 ? 'Day ' + save.open : 'Play'}</button><div class="row"><button class="soft" data-do="daily">Today’s day${played ? ' ✓' : ''}</button><button class="soft" data-do="days">All 24</button></div><button class="soft" data-do="games">More games</button></div>`, 'title'); size();
 }
 function days() {
   const cell = (d, i) => { const t = i + .5, a = sky(t, 1), b = sky(t, 2); return `<button data-day="${i}" ${i < save.open || test ? '' : 'disabled'} aria-label="Day ${i + 1}, ${d.name}" style="background:linear-gradient(rgb(${a}),rgb(${b}))">${i + 1}${save.letters[d.id] ? '<i>💌</i>' : ''}</button>`; };
@@ -94,12 +94,12 @@ function made(want) {
   try { maker ||= new Worker('maker.js', { type: 'module' }); maker.onmessage = e => go(e.data.day); maker.onerror = () => { maker = null; here(); }; maker.postMessage(want); } catch { here(); }
 }
 async function share() {
-  const d = save.daily, text = `Half Past Here, ${today.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}\n🌅🚶${d.letter ? '💌' : '💛'}🚶🌙 ${d.tries === 1 ? 'Met first time' : `Met on try ${d.tries}`}\nhttps://davidseow.github.io/game/half-past-here/`; track('share');
+  const d = save.daily, text = `Half Past Here, ${today.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}\n🌅🚶${d.letter ? '💌' : '💛'}🚶🌙 ${d.tries === 1 ? 'Met first time' : `Met on try ${d.tries}`}\nhttps://davidseow.github.io/game/half-past-here/?utm_source=share`; track('share');
   try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); const b = sheet.querySelector('[data-do=share]'); if (b) b.textContent = 'Copied'; } } catch { /* they changed their mind */ }
 }
 sheet.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; sound.wake(); if (b.dataset.day) return begin(DAYS[+b.dataset.day], +b.dataset.day);
-  ({ play: () => save.open > DAYS.length ? made({ overtime: save.over }) : begin(DAYS[save.open - 1], save.open - 1), daily: () => made({ daily: today.getTime() }), days, title, share, retry: () => { show(''); reset(); },
+  ({ play: () => save.open > DAYS.length ? made({ overtime: save.over }) : begin(DAYS[save.open - 1], save.open - 1), daily: () => made({ daily: today.getTime() }), days, title, share, games: () => { track('more_games'); location.href = '../'; }, retry: () => { show(''); reset(); },
     next: () => day.id === 'overtime' ? made({ overtime: index + 1 }) : index + 1 < DAYS.length ? begin(DAYS[index + 1], index + 1) : made({ overtime: save.over }) })[b.dataset.do]?.();
 });
 $('walk').onclick = walk; $('back').onclick = () => { waiting++; title(); };

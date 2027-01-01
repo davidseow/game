@@ -473,7 +473,7 @@ function beastCard(id) {
   const big = document.createElement('canvas'); big.width = w * 3; big.height = h * 3; const g = big.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, w * 3, h * 3); return big;
 }
 function shareBeast(id) {
-  track('share', { kind: 'beast', beast: id }); const url = location.origin + location.pathname, name = MON[id].name;
+  track('share', { kind: 'beast', beast: id }); const url = location.origin + location.pathname + '?utm_source=share', name = MON[id].name;
   beastCard(id).toBlob(async blob => {
     const file = new File([blob], `${id}.png`, { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text: `${name}, from my Beast Intentions journal. ${url}` }); } catch { /* closed the share sheet */ } return; }
@@ -536,7 +536,7 @@ function dailyStart() {
 const dailyLeave = () => { scene = 'camp'; save(); };
 /** Brag about today's hunt through the phone's share sheet, or copy it where there is none. */
 function shareDaily(gr) {
-  const d = S.daily, { twist } = dailyHunt(d.day, d.open), flames = '\u{1F525}'.repeat(Math.min(d.streak, 7)), msg = `Beast Intentions, Daily Hunt ${d.day}\n${MON[B.id].name} (${TWISTS[twist].n})\nGrade ${GRADES[gr]} in ${B.turns} ${B.turns === 1 ? 'round' : 'rounds'} ${flames}`, url = location.origin + location.pathname;
+  const d = S.daily, { twist } = dailyHunt(d.day, d.open), flames = '\u{1F525}'.repeat(Math.min(d.streak, 7)), msg = `Beast Intentions, Daily Hunt ${d.day}\n${MON[B.id].name} (${TWISTS[twist].n})\nGrade ${GRADES[gr]} in ${B.turns} ${B.turns === 1 ? 'round' : 'rounds'} ${flames}`, url = location.origin + location.pathname + '?utm_source=share';
   track('share', { kind: 'daily', grade: GRADES[gr] }); const done = t => ask(t, ['Your hunt is on the clipboard.'], [['Back to camp', dailyLeave, { gold: 1 }]]);
   if (navigator.share) { navigator.share({ text: msg, url }).catch(() => { /* closed the share sheet */ }); dailyLeave(); } else if (navigator.clipboard) navigator.clipboard.writeText(msg + '\n' + url).then(() => done('Copied!'), dailyLeave); else dailyLeave();
 }
@@ -712,7 +712,7 @@ function drawTitle() {
   ctx.drawImage(monster('dragon', time % 7 > 5 ? 'breathR' : 'idle', f), W - 150, gy - 122); ctx.drawImage(heroSpr('idle', f), 2, gy - 56);
   for (let i = 0; i < 20; i++) { ctx.fillStyle = '#ff9a3c'; ctx.fillRect((hash(i, 1) * W + Math.sin(time + i) * 10) | 0, ((hash(i, 2) * H - time * 18) % H + H) % H | 0, 1 + i % 2, 1 + i % 2); }
   bigText('BEAST', H * .08 | 0, 5, '#ffd85a'); bigText('INTENTIONS', (H * .08 | 0) + 44, 3, '#ffb03c'); text(ctx, 'Know your monster. Then hit it.', W / 2, (H * .08 | 0) + 74, C.txt, { align: 'c' });
-  const y = H - 72; if (S.started) { button(24, y, W - 48, 28, 'Continue   Lv ' + S.lv, () => { track('continue', { level: S.lv, area: AREAS[S.area], total: allMastered() }); enterArea(S.area, S.pos); }, { gold: 1 }); button(24, y + 32, W - 48, 24, 'New game', () => ask('Start again?', ['This wipes your journal and all progress.'], [['Keep my save', null, { gold: 1 }], ['Wipe and start again', newGame]])); } else button(24, y + 8, W - 48, 32, 'Begin the hunt', newGame, { gold: 1 });
+  const y = H - 96; button(24, y + 60, W - 48, 22, 'More games', () => { track('more_games'); location.href = '../'; }); if (S.started) { button(24, y, W - 48, 28, 'Continue   Lv ' + S.lv, () => { track('continue', { level: S.lv, area: AREAS[S.area], total: allMastered() }); enterArea(S.area, S.pos); }, { gold: 1 }); button(24, y + 32, W - 48, 24, 'New game', () => ask('Start again?', ['This wipes your journal and all progress.'], [['Keep my save', null, { gold: 1 }], ['Wipe and start again', newGame]])); } else button(24, y + 22, W - 48, 32, 'Begin the hunt', newGame, { gold: 1 });
 }
 function newGame() { const { muted, music, buzz, fast } = S; S = { ...fresh(), muted, music, buzz, fast }; S.started = true; track('new_game'); map = null; enterArea(0); ask('The Guild needs a new book', ['The old beast journal burned, along with its author.', 'Walk up to monsters, learn how each one works, and write it all down.', { t: 'Tap the ground to walk. Tap a beast to fight it.', col: C.gold }], [['Off I go', null, { gold: 1 }]]); }
 function drawEnding() {
