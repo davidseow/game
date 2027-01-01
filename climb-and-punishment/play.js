@@ -18,7 +18,7 @@ export class Play {
     this.things = this.W.spots.filter(s => s.k !== 'foe').map((s, i) => ({ ...s, id: s.k + i })); this.place('4,6');
   }
   /** Stand next to a campfire, or in the village. */
-  place(room) { const f = this.things.find(t => t.k === 'fire' && t.room === room) || this.things.find(t => t.k === 'fire' && t.room === '4,6'), dx = room === '4,6' ? -40 : 0; this.h = body(f.x + dx, f.y); this.h.on = true; this.room = null; this.foes = []; this.shots = []; this.loot = []; this.awake.clear(); this.boss = null; this.refresh(); this.hp = this.sum.hp; this.spirit = Math.max(50, this.spirit); this.saved = false; this.hurt = 60; this.swing = null; H.setHome(this.W.rooms[f.room].land === 'T'); this.enter(); }
+  place(room) { const f = this.things.find(t => t.k === 'fire' && t.room === room) || this.things.find(t => t.k === 'fire' && t.room === '4,6'), dx = room === '4,6' ? -40 : 0; this.h = body(f.x + dx, f.y); this.h.on = true; this.room = null; this.foes = []; this.shots = []; this.loot = []; this.awake.clear(); this.boss = null; this.refresh(); this.hp = this.sum.hp; this.spirit = Math.max(50, this.spirit); this.saved = false; this.swing = null; H.setHome(this.W.rooms[f.room].land === 'T'); this.hurt = H.atHome() ? 0 : 60; this.enter(); }
   refresh() { const was = this.sum?.hp; this.sum = H.sum(); if (was && this.sum.hp !== was) this.hp = Math.min(this.sum.hp, Math.max(1, Math.round(this.hp * this.sum.hp / was))); this.moves = { run: this.sum.run, climb: 1 + H.sk('rope') * .2, ram: H.has('ram'), spring: H.has('spring'), sticky: H.has('sticky'), cold: H.has('cold'), dashCd: 52 * (1 - H.sk('dash') * .12) }; }
   get land() { return LANDS[this.room?.land || 'T']; }
   /** Called on walking into a room: wake its foes, count it, raise nerve. */
