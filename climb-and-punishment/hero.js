@@ -23,7 +23,8 @@ export function rollRarity(luck = 0, floor = 0) {
   for (let i = 0; i < w.length; i++) { k -= w[i]; if (k <= 0) return i; } return floor;
 }
 export function makeItem(l, o = {}) {
-  l = Math.max(1, Math.round(l)); const s = o.s || pick(['weapon', 'weapon', 'weapon', 'shield', 'head', 'body', 'feet', 'ring', 'charm']), c = s === 'weapon' ? o.c || pick(Object.keys(WEAPONS)) : undefined;
+  // Luck leans your way: a weapon that is falling behind is likelier to drop, and about half of weapons are the type you use.
+  l = Math.max(1, Math.round(l)); const mine = S.gear?.weapon, old = mine && l - mine.l >= 5 && !o.s && rnd() < .3, s = o.s || (old ? 'weapon' : pick(['weapon', 'weapon', 'weapon', 'shield', 'head', 'body', 'feet', 'ring', 'charm'])), c = s === 'weapon' ? o.c || (mine && (old || rnd() < .4) ? mine.c : pick(Object.keys(WEAPONS))) : undefined;
   const r = o.r ?? rollRarity(o.luck), it = { id: S.next++, s, l, r, p: 0, a: {} }; if (c) it.c = c;
   const names = Object.keys(AFFIX).filter(k => !AFFIX[k].w || s === 'weapon'), n = RARITY[r].n + (s === 'ring' || s === 'charm' ? 1 : 0);
   for (let i = 0; i < n; i++) { const k = names.splice(rnd() * names.length | 0, 1)[0], A = AFFIX[k]; it.a[k] = Math.max(1, Math.round(A.v * (.55 + rnd() * .45) * (.8 + r * .16) * (A.g ? 1 + l / 22 : 1))); }
@@ -116,7 +117,7 @@ export function readThem(m, nature) { if (S.reads[m] || (S.tried[m] || 0) > S.da
 export const trust = m => pastOf(m).filter(d => d === 'FF').length;
 export function stockOf(m) {
   if (S.stock[m]) return S.stock[m]; const M = MERCHANTS[m], out = []; if (M.sells[0] === 'brew') return S.stock[m] = [];
-  const t = Math.min(12, trust(m)), deep = Math.max(S.lv, ...Object.values(S.gear).filter(Boolean).map(i => i.l)); for (let i = 0; i < 5 + (t > 3) + (t > 8); i++) out.push(makeItem(Math.max(1, deep * .6 + S.lv * .4 + rnd() * 4 - 2), { s: pick(M.sells), r: rollRarity(t * 7 + sum().find * .4, i === 0 && t >= 3 ? 2 : i < 2 ? 1 : 0) })); return S.stock[m] = out;
+  const t = Math.min(12, trust(m)), deep = Math.max(S.lv, ...Object.values(S.gear).filter(Boolean).map(i => i.l)); for (let i = 0; i < 5 + (t > 3) + (t > 8); i++) out.push(makeItem(Math.max(1, deep * .6 + S.lv * .4 + rnd() * 4 - 2), { s: pick(M.sells), c: i === 0 ? S.gear.weapon?.c : undefined, r: rollRarity(t * 7 + sum().find * .4, i === 0 && t >= 3 ? 2 : i < 2 ? 1 : 0) })); return S.stock[m] = out;
 }
 export const askPrice = (it, m) => buyPrice(valueOf(it) * 3.2, m);
 export function buy(it, m) { const c = askPrice(it, m), L = stockOf(m), i = L.indexOf(it); if (i < 0 || S.gold < c || S.stash.length >= STASH) return false; S.gold -= c; L.splice(i, 1); S.stash.push(it); return true; }
@@ -142,6 +143,6 @@ export const jobPay = () => Math.round(coin(S.lv) * 14);
 export const featNow = f => ({ lv: S.lv, read: Object.keys(S.reads).length, rooms: S.seen.length, uniques: S.found.length }[f.of] ?? S.n[f.of] ?? 0);
 export const has = r => S.relics.includes(r), nextGoal = () => S.n.wins && !S.retrial && S.bosses.includes('judge') ? 'done' : ['bailiff', 'mole', 'clock', 'cold', 'prosecutor', 'judge'].find(b => !S.bosses.includes(b)) || 'done';
 /** Start again on a fresh, harder mountain with everything you own. */
-export function retrial() { S.retrial++; Object.assign(S, { bosses: [], relics: [], camps: [], seen: [], opened: [], smashed: [], grave: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
+export function retrial() { S.retrial++; Object.assign(S, { bosses: [], lost: {}, relics: [], camps: [], seen: [], opened: [], smashed: [], grave: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
 export const foeLevel = l => l + S.retrial * 50;
 void RELICS; void FOES;

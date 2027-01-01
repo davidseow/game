@@ -35,12 +35,12 @@ export const FOES = {
   juror: { name: 'Hung Juror', w: 14, h: 15, hp: 1, atk: 1, xp: 1.2, ai: 'hover', shot: 'bolt' },
   guard: { name: 'Court Guard', w: 14, h: 21, hp: 1.7, atk: 1.3, xp: 1.5, ai: 'walk', sp: .8, guard: 1 },
   axeman: { name: 'Bear Chopper', w: 16, h: 22, hp: 1.9, atk: 1.6, xp: 1.8, ai: 'slam', sp: .9 },
-  bailiff: { name: 'The Bailiff', w: 30, h: 36, boss: 1, lv: 8, hp: .6, atk: .75, moves: ['leap', 'charge', 'lob'], shot: 'key', relic: 'ram', say: 'You are in contempt. And in my woods.' },
-  mole: { name: 'The Digger of Dirt', w: 32, h: 28, boss: 1, lv: 17, hp: .7, atk: .85, moves: ['burrow', 'rain', 'charge'], shot: 'rock', relic: 'spring', say: 'I have dug up EVERYTHING about you.' },
-  clock: { name: 'The Clerk of the Clock', w: 28, h: 38, boss: 1, lv: 27, hp: 1, atk: 1, moves: ['blink', 'fan', 'rain'], shot: 'paper', relic: 'sticky', say: 'You are late. Everyone is late. Forever.' },
-  cold: { name: 'Cold Case', w: 36, h: 38, boss: 1, lv: 37, hp: 1, atk: 1.05, moves: ['leap', 'rain', 'fan', 'charge'], shot: 'ice', relic: 'cold', say: 'This case was closed. So is the exit.' },
-  prosecutor: { name: 'The Hot-Headed Prosecutor', w: 34, h: 38, boss: 1, lv: 47, hp: 1.3, atk: 1.2, moves: ['hoverfan', 'leap', 'blink', 'rain'], shot: 'fire', relic: 'appeal', say: 'I put it to you that you are ON FIRE.' },
-  judge: { name: 'The Judge', w: 40, h: 46, boss: 1, lv: 55, hp: 1.6, atk: 1.25, moves: ['leap', 'fan', 'blink', 'rain', 'charge', 'summon'], shot: 'bolt', say: 'Order! I will have order. And a scone.' },
+  bailiff: { name: 'The Bailiff', w: 30, h: 36, boss: 1, lv: 8, hp: .95, atk: .8, moves: ['leap', 'charge', 'lob'], shot: 'key', relic: 'ram', say: 'You are in contempt. And in my woods.' },
+  mole: { name: 'The Digger of Dirt', w: 32, h: 28, boss: 1, lv: 17, hp: .95, atk: .9, moves: ['burrow', 'rain', 'charge'], shot: 'rock', relic: 'spring', say: 'I have dug up EVERYTHING about you.' },
+  clock: { name: 'The Clerk of the Clock', w: 28, h: 38, boss: 1, lv: 27, hp: 1.25, atk: 1.05, moves: ['blink', 'fan', 'rain'], shot: 'paper', relic: 'sticky', say: 'You are late. Everyone is late. Forever.' },
+  cold: { name: 'Cold Case', w: 36, h: 38, boss: 1, lv: 37, hp: 1.4, atk: 1.1, moves: ['leap', 'rain', 'fan', 'charge'], shot: 'ice', relic: 'cold', say: 'This case was closed. So is the exit.' },
+  prosecutor: { name: 'The Hot-Headed Prosecutor', w: 34, h: 38, boss: 1, lv: 47, hp: 1.8, atk: 1.2, moves: ['hoverfan', 'leap', 'blink', 'rain'], shot: 'fire', relic: 'appeal', say: 'I put it to you that you are ON FIRE.' },
+  judge: { name: 'The Judge', w: 40, h: 46, boss: 1, lv: 55, hp: 1.7, atk: 1.25, moves: ['leap', 'fan', 'blink', 'rain', 'charge', 'summon'], shot: 'bolt', say: 'Order! I will have order. And a scone.' },
 };
 
 export const RELICS = {
@@ -64,10 +64,10 @@ export const RARITY = [
 export const WEAPONS = {
   sword: { name: 'Sword', forms: ['Shortsword', 'Sword', 'Broadsword'], m: 1, rate: 20, reach: 24, kb: 2, stat: 'might', art: 'Whirl', say: 'A good all-rounder', does: 'Spin and hit everything around you' },
   axe: { name: 'Axe', forms: ['Hatchet', 'Axe', 'Great Axe'], m: 1.65, rate: 32, reach: 23, kb: 3.6, stat: 'might', art: 'Earthsplit', say: 'Slow, and it hurts', does: 'Slam the ground and send out shockwaves' },
-  spear: { name: 'Spear', forms: ['Pike', 'Spear', 'Halberd'], m: .95, rate: 23, reach: 38, kb: 2.2, stat: 'might', art: 'Skewer', say: 'Keeps trouble at arm’s length', does: 'Lunge a long way through everything' },
+  spear: { name: 'Spear', forms: ['Pike', 'Spear', 'Halberd'], m: 1.3, rate: 23, reach: 38, kb: 2.2, stat: 'might', art: 'Skewer', say: 'Keeps trouble at arm’s length', does: 'Lunge a long way through everything' },
   dagger: { name: 'Dagger', forms: ['Shiv', 'Dagger', 'Stiletto'], m: .62, rate: 12, reach: 17, kb: .9, stat: 'nimble', crit: .12, art: 'Flurry', say: 'Fast, close and often critical', does: 'Six stabs in a blink' },
-  bow: { name: 'Bow', forms: ['Short Bow', 'Bow', 'Longbow'], m: .72, rate: 25, reach: 0, kb: 1, stat: 'nimble', shot: 'arrow', art: 'Volley', say: 'Hits from far away', does: 'Loose a fan of five arrows' },
-  staff: { name: 'Staff', forms: ['Wand', 'Staff', 'Sceptre'], m: .8, rate: 29, reach: 0, kb: 1.4, stat: 'wit', shot: 'orb', art: 'Nova', say: 'Slow orbs that pass through foes', does: 'Orbs burst out in every direction' },
+  bow: { name: 'Bow', forms: ['Short Bow', 'Bow', 'Longbow'], m: 1.35, rate: 25, reach: 0, kb: 1, stat: 'nimble', shot: 'arrow', art: 'Volley', say: 'Hits from far away', does: 'Loose a fan of five arrows' },
+  staff: { name: 'Staff', forms: ['Wand', 'Staff', 'Sceptre'], m: 1.25, rate: 29, reach: 0, kb: 1.4, stat: 'wit', shot: 'orb', art: 'Nova', say: 'Slow orbs that pass through foes', does: 'Orbs burst out in every direction' },
 };
 export const SLOTS = {
   weapon: { name: 'Weapon' }, weapon2: { name: 'Spare weapon' }, shield: { name: 'Shield', forms: ['Buckler', 'Shield', 'Bulwark'], def: .8 }, head: { name: 'Hat', forms: ['Cap', 'Helm', 'Great Helm'], def: .7 },
