@@ -6,6 +6,8 @@ import * as H from './hero.js';
 const rnd = Math.random, pick = a => a[rnd() * a.length | 0], between = (a, b) => a + rnd() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SHOTS = { spore: { g: .06, r: 5 }, paper: { g: .09, r: 5 }, ice: { g: 0, r: 5 }, fire: { g: 0, r: 5 }, bolt: { g: 0, r: 5 }, key: { g: .12, r: 7 }, rock: { g: .14, r: 7 } };
 
+/** A boss you have lost to is tired: you hit it 6% harder for each loss, up to 48%. */
+export const tired = k => 1 + Math.min(8, H.S.lost?.[k] || 0) * .06;
 export class Play {
   constructor(emit) { this.emit = emit; this.t = 0; this.rebuild(); }
   get S() { return H.S; }
@@ -42,6 +44,7 @@ export class Play {
     this.spirit = Math.min(100, this.spirit + .045 * (1 + H.sk('focus') * .1)); if (this.flaskCd) this.flaskCd--;
     const slow = this.swing && h.on && this.sum.w.reach ? .45 : 1, ix = this.daze ? 0 : i.x * slow; if (this.daze) this.daze--;
     const ev = this.swing?.lunge ? this.lunge() : step(h, { ...i, x: ix }, this.W, this.moves); for (const e of ev) this.emit('move', { e });
+    if (this.boss && !this.boss.gone) this.shut();
     if (ev.includes('land') && h.drop_ > 4.5 && H.sk('quake')) { this.emit('quake', { x: h.x, y: h.y }); this.blast(h.x, h.y, 46, H.sk('quake') * .4); }
     if (this.swing && i.x && !this.swing.turned && this.swing.t < 4) { h.face = Math.sign(i.x); this.swing.turned = 1; }
     const sealX = h.x + (i.x || h.face) * 12; if (H.has('appeal') && this.W.at(Math.floor(sealX / T), Math.floor((h.y - 6) / T)) === SEAL) { this.W.smash(Math.floor(sealX / T), Math.floor((h.y - 6) / T)); this.emit('unseal'); } else if (i.x && this.W.at(Math.floor(sealX / T), Math.floor((h.y - 6) / T)) === SEAL) this.emit('sealed');
@@ -72,7 +75,7 @@ export class Play {
   hitFoe(f, m, fromX, art = false, el = true) {
     const s = this.sum, h = this.h; let d = s.dmg * m * between(.9, 1.1), crit = rnd() < s.crit; if (art) d *= s.art; if (crit) d *= s.critd; const behind = Math.sign(f.x - h.x) === f.face;
     if (behind) d *= 1 + H.sk('back') * .12; if (!h.on && !h.climb) d *= 1 + H.sk('air') * .07; if (this.hp < s.hp / 3) d *= 1 + H.sk('rage') * .1; if ((H.S.beasts[f.kind] || 0) >= 10) d *= 1 + H.sk('know') * .05;
-    const guarded = f.F.guard && !behind && !art && !f.chill && f.mode !== 'open' && s.W?.c !== 'axe' && fromX !== null; if (guarded) d *= .3; d *= 1 + (f.soft || 0);
+    const guarded = f.F.guard && !behind && !art && !f.chill && f.mode !== 'open' && s.W?.c !== 'axe' && fromX !== null; if (guarded) d *= .3; d *= 1 + (f.soft || 0); if (f.F.boss) d *= tired(f.kind);
     d = Math.max(1, Math.round(d)); f.hp -= d; f.flash = 7; f.hang = false; const kb = (s.w.kb || 1) * (f.F.boss ? .12 : f.F.ai === 'slam' ? .4 : 1) * (guarded ? .5 : 1); if (fromX !== null) { f.vx = (Math.sign(f.x - fromX) || 1) * kb; if (!f.F.boss && f.on) f.vy = -1.4; if (!f.F.boss && !f.poise) { f.stun = 9; f.poise = 34; } }
     if (!art) this.spirit = Math.min(100, this.spirit + 6); this.emit('hit', { f, d, crit, guarded }); if (fromX !== null) this.stop = Math.max(this.stop, crit ? 5 : art ? 2 : 3);
     if (f.el === 'thorny' && el && !art && !this.hurt && s.w.reach) this.damage(f.atk * .25, f.x, 'thorns');
@@ -96,7 +99,7 @@ export class Play {
   damage(raw, fromX, why, lv = null) {
     if (this.dead || this.hurt) return; const h = this.h, s = this.sum; let d = lv === null ? raw : H.soften(raw * between(.9, 1.1), s.def, lv); if (lv !== null && H.S.gear.shield && rnd() < .12) { d *= .35; this.emit('block'); }
     d = Math.max(1, Math.round(d)); this.hp -= d; this.hurt = Math.round(52 * (1 + H.sk('steady') * .12)); this.why = why; if (lv !== null || why === 'thorns') { h.vx = (Math.sign(h.x - fromX) || 1) * 2.3; h.vy = -2.4; h.climb = false; h.lock = 10; this.daze = 9; } this.combo = 0; this.emit('ouch', { d, why, big: d > s.hp * .25 });
-    if (this.hp <= 0) { if (H.sk('last') && !this.saved) { this.saved = true; this.hp = Math.round(s.hp * .35); this.hurt = 120; this.emit('saved'); return; } this.hp = 0; this.dead = true; this.emit('dead', { why, room: this.room, land: this.room.land }); }
+    if (this.hp <= 0) { if (H.sk('last') && !this.saved) { this.saved = true; this.hp = Math.round(s.hp * .35); this.hurt = 120; this.emit('saved'); return; } this.hp = 0; this.dead = true; if (this.boss) { const q = H.S.lost ||= {}; q[this.boss.kind] = (q[this.boss.kind] || 0) + 1; } this.emit('dead', { why, room: this.room, land: this.room.land }); }
   }
   /** After a fall: the sack drops where you stood, and you wake up in the village. */
   revive() { const h = this.h, out = H.fall(h.x, h.y - 2, this.room.id); this.dead = false; this.place('4,6'); return out; }
@@ -148,6 +151,10 @@ export class Play {
   isOpen(t) { return H.S.opened.includes(this.chestId(t)); }
   /** Rest at a fire: foes come back, flasks refill. Once a fire each climb it also raises nerve. */
   rest(t) { const S = H.S, first = !S.trip.fires.includes(t.room); if (first) { S.trip.fires.push(t.room); H.addNerve(.25); } this.hp = this.sum.hp; S.flasks = this.sum.flasks; this.foes = []; this.awake.clear(); const R = this.room; this.room = null; this.enter(); this.emit('rest', { first, R }); return first; }
+  /** The doors stay shut during a boss fight, so a hard knock can never throw you out and give the boss its health back. */
+  shut() {
+    const h = this.h, R = this.room, a = R.x * RW * T + 20, b = (R.x + 1) * RW * T - 20, top = R.y * RH * T + HH + 2; if (h.x < a || h.x > b) { h.x = clamp(h.x, a, b); h.vx = 0; } if (h.y < top) { h.y = top; h.vy = Math.max(0, h.vy); }
+  }
   bossroom() {
     const R = this.room; if (this.boss && (this.boss.gone || R.id !== this.boss.room)) { if (!this.boss.gone) { this.boss.hp = this.boss.max; this.boss.up = 0; this.boss.mode = ''; this.boss.x = this.boss.x0; this.boss.y = this.boss.y0; this.boss.under = 0; this.foes = this.foes.filter(f => !f.minion); this.shots = []; } this.boss = null; this.emit('bossgone'); }
     if (!this.boss && R.boss && !H.S.bosses.includes(R.boss)) { const f = this.foes.find(f => f.kind === R.boss), x = this.h.x / T - R.x * RW; if (f && x > 1.5 && x < RW - 1.5) { this.boss = f; f.up = 1; f.mode = 'roar'; f.mt = 90; this.emit('boss', { f }); } }
