@@ -170,6 +170,13 @@ export const BREWS = {
   hide: { name: 'Thick Gravy', does: '-15% damage taken until you come home', cost: 40 }, bond: { name: 'Bail Bond', does: 'If you fall, keep half your sack', cost: 60 },
 };
 export const ELITES = { swift: { name: 'Hasty', c: '#7fe6ff' }, tough: { name: 'Stubborn', c: '#9fe06a' }, angry: { name: 'Furious', c: '#ff6a4a' }, rich: { name: 'Wealthy', c: '#ffc42e' }, thorny: { name: 'Prickly', c: '#c77bff' } };
+// Today's Climb has one twist for each day of the week, Sunday first, so people can learn the week and have a favourite.
+export const TWISTS = [
+  { k: 'sharp', name: 'Sharp-Tongue Sunday', does: 'Objections do triple damage' }, { k: 'money', name: 'Money Monday', does: 'Double gold, but foes hit a third harder' },
+  { k: 'glass', name: 'Two-for Tuesday', does: 'You deal double damage and have two thirds of your health' }, { k: 'wanted', name: 'Wanted Wednesday', does: 'Named foes everywhere, with better loot' },
+  { k: 'dry', name: 'Thirsty Thursday', does: 'No flasks, but foes often drop hearts' }, { k: 'furry', name: 'Furry Friday', does: 'A level 7 companion comes with you' },
+  { k: 'steel', name: 'Steely Saturday', does: 'Your nerve grows twice as fast' },
+];
 // Companions. One walks with you at a time; v is the strength of its trick at level 1 and level 10.
 export const PETS = {
   cat: { name: 'Purr-jury', say: 'Was never there. Would do it again.', does: 'Pounces on a nearby foe every 3 seconds for #% of your damage', v: [40, 110] },
