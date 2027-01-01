@@ -63,8 +63,9 @@ function bars() {
 // --- the loop ---
 const STEP = 1000 / 60; let last = 0, acc = 0; function frame(now) {
   requestAnimationFrame(frame); let dt = Math.min(100, now - last || 16); last = now; for (const hz of [60, 90, 120]) if (Math.abs(dt - 1000 / hz) < 1.2) dt = 1000 / hz; // screens wobble by a millisecond; the game should not
-  if (document.hidden) return; if (mode === 'play' || mode === 'dead') { acc += dt; let k = 0; while (acc >= STEP - .01 && k++ < 5) { acc -= STEP; tick(); if (mode !== 'play' && mode !== 'dead') { acc = 0; break; } } if (acc > 50) acc = 0; } view.dark = H.S.daily ? Math.max(0, 1 - H.S.daily.left / 7200) : 0; if (mode !== 'sheet' || $('sheet').classList.contains('over')) view.draw(P, { pan: mode === 'title' }); if (mode !== 'title') bars();
-  if (mode !== 'sheet') view.ahead(P, mode === 'title' ? 8 : 3, mode === 'title');
+  if (document.hidden) return; let steps = 0; if (mode === 'play' || mode === 'dead') { acc += dt; while (acc >= STEP - 3 && steps < 5) { steps++; // up to 3 ms early: one step a frame, even when frames arrive unevenly
+     acc -= STEP; tick(); if (mode !== 'play' && mode !== 'dead') { acc = 0; break; } } if (acc > 50) acc = 0; } view.dark = H.S.daily ? Math.max(0, 1 - H.S.daily.left / 7200) : 0; if (mode !== 'sheet' || $('sheet').classList.contains('over')) view.draw(P, { pan: mode === 'title', n: steps }); if (mode !== 'title') bars();
+  if (mode !== 'sheet') view.ahead(P, mode === 'title' ? 8 : dt > 20 ? 1.5 : 3, mode === 'title');
 }
 const d0 = () => mine && mine.n.time < 60; // a newcomer, sent here by a friend's dare, still needs the lessons
 function tick() {

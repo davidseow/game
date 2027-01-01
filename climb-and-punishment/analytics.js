@@ -9,7 +9,7 @@
 //   Do merchants get read?       cp_deal (who, you, them), cp_read (who, right).
 //   Do secrets get found?        cp_secret (land, piece, count, level), cp_set_done. cp_help: how many open the keyboard help.
 //   Where do they get stuck?     cp_fall by room and level, cp_boss with tries and minutes.
-const ID = 'G-12LJQZ49KH', VERSION = 'climb-4'; // bump VERSION with each release, to compare one with the next
+const ID = 'G-12LJQZ49KH', VERSION = 'climb-5'; // bump VERSION with each release, to compare one with the next
 const q = new URLSearchParams(location.search), debug = q.has('debug'), on = debug || location.hostname.endsWith('.github.io'), KEY = 'climb-and-punishment.visits';
 const layer = window.dataLayer = window.dataLayer || []; function gtag() { layer.push(arguments); } // GA needs the real arguments object, not an array
 export const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
