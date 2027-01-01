@@ -143,6 +143,6 @@ export const jobPay = () => Math.round(coin(S.lv) * 14);
 export const featNow = f => ({ lv: S.lv, read: Object.keys(S.reads).length, rooms: S.seen.length, uniques: S.found.length }[f.of] ?? S.n[f.of] ?? 0);
 export const has = r => S.relics.includes(r), nextGoal = () => S.n.wins && !S.retrial && S.bosses.includes('judge') ? 'done' : ['bailiff', 'mole', 'clock', 'cold', 'prosecutor', 'judge'].find(b => !S.bosses.includes(b)) || 'done';
 /** Start again on a fresh, harder mountain with everything you own. */
-export function retrial() { S.retrial++; Object.assign(S, { bosses: [], lost: {}, relics: [], camps: [], seen: [], opened: [], smashed: [], grave: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
+export function retrial() { S.retrial++; Object.assign(S, { bosses: [], lost: {}, relics: [], camps: ['4,6'], seen: [], opened: [], smashed: [], grave: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
 export const foeLevel = l => l + S.retrial * 50;
 void RELICS; void FOES;
