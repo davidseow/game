@@ -94,6 +94,9 @@ export function gainXp(n) { S.xp = (S.xp || 0) + Math.round(n || 0); let up = 0;
 export const MAXNERVE = 5;
 export const addNerve = n => { S.nerve = Math.min(MAXNERVE, Math.round((S.nerve + n * (1 + sk('nerve') * .1)) * 100) / 100); };
 export const sackWorth = () => Math.round(S.sackGold * S.nerve);
+/** Insurance: half your gold home now, without your nerve. Once a climb, so it is a real decision. */
+export const canPigeon = () => !S.daily && !S.trip.pigeon && S.sackGold >= 20;
+export function pigeon() { if (!canPigeon()) return 0; const g = S.sackGold >> 1; S.sackGold -= g; S.gold += g; S.n.earned += g; S.trip.pigeon = 1; return g; }
 export function bankSack() {
   const worth = sackWorth(), out = { gold: worth, raw: S.sackGold, items: S.sack.length, nerve: S.nerve, list: [...S.sack] }; S.gold += worth; S.n.earned += worth; S.n.bestHaul = Math.max(S.n.bestHaul, worth); if (worth > 0) S.n.bestNerve = Math.max(S.n.bestNerve, S.nerve);
   while (S.stash.length + S.sack.length > STASH && S.sack.length) S.gold += valueOf(S.sack.pop()) >> 1; S.stash.push(...S.sack); S.sack = []; S.sackGold = 0; endTrip(); S.n.trips++; return out;
