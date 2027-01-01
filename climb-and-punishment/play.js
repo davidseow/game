@@ -34,7 +34,7 @@ export class Play {
   wake(id) { const R = this.W.rooms[id]; if (!R || R.land === 'T') return; for (const s of this.W.spots) if (s.k === 'foe' && s.room === id) { const key = id + ':' + (s.n ?? 'b'); if (this.awake.has(key)) continue; if (s.boss && H.S.bosses.includes(s.foe)) continue; this.awake.add(key); this.spawn(s.foe, s.x, s.y, R, key); } }
   spawn(kind, x, y, R, key = '', o = {}) {
     const F = FOES[kind], lv = H.foeLevel(F.lv || Math.max(1, R.lv + (rnd() < .3 ? 1 : 0))), brave = 1 + (H.S.nerve - 1) * .12, el = !F.boss && !o.plain && lv > 2 && rnd() < .045 + (H.S.nerve - 1) * .03 ? pick(Object.keys(ELITES)) : null;
-    const hp = H.foeHp(lv) * F.hp * (F.boss ? 17 : 1) * (el ? 2.2 : 1) * (el === 'tough' ? 1.6 : 1); const f = { ...body(x, y), kind, F, lv, w: F.w, hgt: F.h, hp, max: hp, atk: H.menace(lv) * F.atk * brave * (F.boss ? 1.45 : 1) * (el === 'angry' ? 1.5 : 1), el, key, room: R.id, x0: x, y0: y, t: rnd() * 100 | 0, mode: '', mt: 0, sp: (F.sp || 1) * (el === 'swift' ? 1.5 : 1), face: x > this.h.x ? -1 : 1, flash: 0, burn: 0, chill: 0, hue: 0, hw: F.w / 2 - 1, ...o };
+    const hp = H.foeHp(lv) * F.hp * (F.boss ? 17 : 1) * (el ? 2.2 : 1) * (el === 'tough' ? 1.6 : 1); const f = { ...body(x, y), kind, F, lv, w: F.w, hgt: F.h, hp, max: hp, atk: H.menace(lv) * Math.min(1, .5 + lv * .07) * F.atk * brave * (F.boss ? 1.45 : 1) * (el === 'angry' ? 1.5 : 1), el, key, room: R.id, x0: x, y0: y, t: rnd() * 100 | 0, mode: '', mt: 0, sp: (F.sp || 1) * (el === 'swift' ? 1.5 : 1), face: x > this.h.x ? -1 : 1, flash: 0, burn: 0, chill: 0, hue: 0, hw: F.w / 2 - 1, ...o };
     if (F.ai === 'drop') { f.hang = true; } this.foes.push(f); return f;
   }
   // --- the frame ---
