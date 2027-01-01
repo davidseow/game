@@ -78,7 +78,7 @@ const bdayEl = document.getElementById('bday');
 // Analytics: a no-op if the GA tag is blocked or offline. Every event carries
 // APP_VERSION, so a slice can be compared with the one before. Bump it each slice,
 // along with the ?v= on the script and CSS links in index.html (stops stale caches).
-const APP_VERSION = 'heist-24';
+const APP_VERSION = 'heist-25';
 const RUNS_KEY = 'pocket-heist.runs'; // runs started on this phone, both modes
 // Vibrate the phone (Android; iPhones ignore it). Muted along with sound.
 function buzz(pattern) {
@@ -463,6 +463,12 @@ function hideCard() {
     track('retry', { floor });
     reset();
   }
+}
+
+// The front page lists every game.
+function moreGames() {
+  track('more_games');
+  location.href = '../';
 }
 
 async function copyCard() {
@@ -1251,8 +1257,9 @@ document.addEventListener('touchend', (e) => {
   e.preventDefault(); // stop the synthetic click and double-tap zoom
   const isTap = Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN;
   if (!cardEl.hidden) { // result card open: only its buttons respond
-    const btn = isTap && e.target.closest && e.target.closest('#card-copy, #card-close');
+    const btn = isTap && e.target.closest && e.target.closest('#card-copy, #card-close, #card-games');
     if (btn && btn.id === 'card-copy') copyCard();
+    else if (btn && btn.id === 'card-games') moreGames();
     else if (btn) hideCard();
     return;
   }
