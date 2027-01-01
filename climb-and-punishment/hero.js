@@ -3,7 +3,7 @@ import { TIERS, RARITY, WEAPONS, SLOTS, AFFIX, UNIQUES, TREES, MERCHANTS, PAY, B
 export const KEY = 'climb-and-punishment.save';
 const rnd = Math.random, pick = a => a[rnd() * a.length | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Curves that everything hangs on: damage a fair weapon does, health a hero has, and damage a foe does, all by level. */
-export const power = l => 6 + 2.1 * l + .055 * l * l, vigour = l => 48 + 8 * l + .16 * l * l, menace = l => 1.25 * (7 + 1.75 * l + .034 * l * l) * (1 + .065 * Math.max(0, l - 2)), xpNeed = l => Math.round(16 + 11 * l ** 1.75);
+export const power = l => 6 + 2.1 * l + .055 * l * l, vigour = l => 48 + 8 * l + .16 * l * l, menace = l => 1.25 * (7 + 1.75 * l + .034 * l * l) * (1 + .065 * Math.max(0, l - 2)), xpNeed = l => Math.round(16 + 12 * l ** 1.6);
 export const foeHp = l => power(l) * 3.5 * (1 + .18 * Math.max(0, l - 3)), foeXp = l => 5 + 2.3 * l ** 1.2, coin = l => 2 + .9 * l + .02 * l * l;
 
 export const fresh = () => ({
@@ -78,7 +78,7 @@ export function sum() {
 }
 /** Defence counts for less the stronger the foe is. */
 export const soften = (dmg, def, lv) => Math.max(1, dmg * (1 - def / (def + 30 + 7.5 * lv)) * (1 - sk('shrug') * .04) * (S.brews.hide ? .85 : 1) * (S.hard === 'gentle' ? .6 : 1));
-export function gainXp(n) { S.xp += Math.round(n); let up = 0; while (S.lv < 99 && S.xp >= xpNeed(S.lv)) { S.xp -= xpNeed(S.lv); S.lv++; S.pts += 3; S.skillPts++; up++; } return up; }
+export function gainXp(n) { S.xp = (S.xp || 0) + Math.round(n || 0); let up = 0; while (S.lv < 99 && S.xp >= xpNeed(S.lv)) { S.xp -= xpNeed(S.lv); S.lv++; S.pts += 3; S.skillPts++; up++; } return up; }
 
 // --- bank or climb ---
 export const MAXNERVE = 5;
