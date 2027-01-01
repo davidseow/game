@@ -162,6 +162,9 @@ export const petNeed = l => 12 + l * 9, petOf = (k = S.pet) => S.pets?.[k], petV
 export function newPet() { const left = Object.keys(PETS).filter(k => !S.pets?.[k]); if (!left.length) return null; const k = pick(left); (S.pets ||= {})[k] = { l: 1, x: 0 }; S.pet = k; return k; }
 export const petDue = () => PET_AT.includes(S.n.bounties) && Object.keys(S.pets || {}).length < PET_AT.indexOf(S.n.bounties) + 1;
 export function petXp(n = 1) { const q = S.pet && petOf(); if (!q || q.l >= 10) return 0; q.x += n; if (q.x < petNeed(q.l)) return 0; q.x = 0; return ++q.l; }
+// --- reopened cases: a beaten boss comes back at your level, a little tougher each time. One a climb. ---
+export const beaten = k => S.bosses.includes(k) && S.again?.k !== k, rematchLv = k => Math.max(foeLevel(FOES[k].lv), S.lv + 1) + Math.min(5, S.reopened?.[k] || 0), canReopen = () => !S.again && S.againDay !== S.day;
+export function reopen(k) { if (!S.bosses.includes(k) || S.againDay === S.day) return; S.again = { k, lv: rematchLv(k) }; if (S.lost) delete S.lost[k]; }
 // --- wanted posters: three outlaws a day, hiding in rooms you already know. Chase one at a time. ---
 export function posters({ rooms, spots }) {
   if (S.posters?.day === S.day) return S.posters.list; const known = S.seen.map(id => rooms[id]).filter(R => R && !R.boss && R.land !== 'T' && spots.some(s => s.k === 'foe' && s.room === R.id && !s.boss) && foeLevel(R.lv) <= S.lv + 3); let list = [];
@@ -184,6 +187,6 @@ export const honour = () => { const r = S.rep || []; return (r.filter(c => c ===
 export const planOf = who => rnd() < ({ robin: .1 + .6 * honour(), justin: .9 * honour(), faye: .25 + .6 * honour() })[who] ? 'P' : 'S';
 export function splitOrSteal(plan, you) { (S.rep ||= []).push(you); if (S.rep.length > 8) S.rep.shift(); const r = you + plan; if (r === 'PP') S.n.splits = (S.n.splits || 0) + 1; if (r === 'SP') S.n.steals = (S.n.steals || 0) + 1; return r; }
 /** Start again on a fresh, harder mountain with everything you own. */
-export function retrial() { S.retrial++; Object.assign(S, { bosses: [], lost: {}, relics: [], camps: ['4,6'], seen: [], opened: [], smashed: [], grave: null, bounty: null, posters: null, lot: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
+export function retrial() { S.retrial++; Object.assign(S, { bosses: [], lost: {}, relics: [], camps: ['4,6'], seen: [], opened: [], smashed: [], grave: null, bounty: null, posters: null, again: null, lot: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
 export const foeLevel = l => l + S.retrial * 50;
 void RELICS; void FOES;

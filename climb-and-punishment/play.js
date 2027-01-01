@@ -10,6 +10,8 @@ const SHOTS = { spore: { g: .06, r: 5 }, paper: { g: .09, r: 5 }, ice: { g: 0, r
 export const tired = k => 1 + Math.min(8, H.S.lost?.[k] || 0) * .06;
 // How long foes show a yellow ! before they strike. People need about a quarter of a second just to see it, so bots cannot judge this.
 const WARN = 1.45;
+// Reopened bosses have less health than the first time, so a rematch is a fair fight and not a wall. Checked with bots at levels 15 to 60.
+const EASE = { clock: .75, cold: .65, prosecutor: .5, judge: .55 };
 /** The last quarter of a second of a warning, when the ! turns red. Hit now and it counts for more, but the blow is still coming. */
 export const late = f => (f.mode === 'wind' || f.mode?.startsWith?.('w_')) && f.mt <= 16;
 export class Play {
@@ -35,11 +37,11 @@ export class Play {
     for (const k of [R.id, `${R.x - 1},${R.y}`, `${R.x + 1},${R.y}`, `${R.x},${R.y - 1}`, `${R.x},${R.y + 1}`]) this.wake(k);
     this.foes = this.foes.filter(f => Math.abs(f.x / T / RW - R.x - .5) < 2.2 && Math.abs(f.y / T / RH - R.y - .5) < 2.2 || (this.awake.delete(f.key), false));
   }
-  wake(id) { const R = this.W.rooms[id]; if (!R || R.land === 'T') return; for (const s of this.W.spots) if (s.k === 'foe' && s.room === id) { const key = id + ':' + (s.n ?? 'b'); if (this.awake.has(key)) continue; if (s.boss && H.S.bosses.includes(s.foe)) continue; this.awake.add(key); this.spawn(s.foe, s.x, s.y, R, key); }
+  wake(id) { const R = this.W.rooms[id]; if (!R || R.land === 'T') return; for (const s of this.W.spots) if (s.k === 'foe' && s.room === id) { const key = id + ':' + (s.n ?? 'b'); if (this.awake.has(key)) continue; if (s.boss && H.beaten(s.foe)) continue; this.awake.add(key); this.spawn(s.foe, s.x, s.y, R, key, s.boss && H.S.again?.k === s.foe ? { lv: H.S.again.lv, again: 1, more: EASE[s.foe] || 1 } : {}); }
     const b = H.S.bounty; if (b?.room === id && !this.awake.has('wanted')) { const s = this.W.spots.find(s => s.k === 'foe' && s.room === id && !s.boss); if (s) { this.awake.add('wanted'); this.spawn(b.kind, s.x, s.y - 2, R, 'wanted', { plain: 1, el: b.el, lv: b.lv, more: BOUNTY[b.t].hp, title: b.name, wanted: b.t }); } } }
   spawn(kind, x, y, R, key = '', o = {}) {
     const F = FOES[kind], lv = o.lv || H.foeLevel(F.lv || Math.max(1, R.lv + (rnd() < .3 ? 1 : 0))), brave = 1 + (H.S.nerve - 1) * .12, el = !F.boss && !o.plain && lv > 2 && rnd() < (H.twist() === 'wanted' ? .5 : .045) + (H.S.nerve - 1) * .03 ? pick(Object.keys(ELITES)) : o.el || null;
-    const hp = H.foeHp(lv) * F.hp * (F.boss ? 17 : 1) * (el ? 2.2 : 1) * (el === 'tough' ? 1.6 : 1) * (o.more || 1); const f = { ...body(x, y), kind, F, lv, w: F.w, hgt: F.h, hp, max: hp, atk: (H.twist() === 'money' ? 1.17 : .88) * H.menace(lv) * Math.min(1, .5 + lv * .07) * F.atk * brave * (F.boss ? 1.45 : 1) * (el === 'angry' ? 1.5 : 1), el, key, room: R.id, x0: x, y0: y, t: rnd() * 100 | 0, mode: '', mt: 0, sp: (F.sp || 1) * (el === 'swift' ? 1.5 : 1), face: x > this.h.x ? -1 : 1, flash: 0, burn: 0, chill: 0, hue: 0, hw: F.w / 2 - 1, ...o };
+    const hp = H.foeHp(lv) * F.hp * (F.boss ? 17 : 1) * (el ? 2.2 : 1) * (el === 'tough' ? 1.6 : 1) * (o.more || 1); const f = { ...body(x, y), kind, F, lv, w: F.w, hgt: F.h, hp, max: hp, atk: (H.twist() === 'money' ? 1.17 : .88) * H.menace(lv) * Math.min(1, .5 + lv * .07) * F.atk * brave * (F.boss ? 1.45 : 1) * (o.again && EASE[kind] ? .72 : 1) * (el === 'angry' ? 1.5 : 1), el, key, room: R.id, x0: x, y0: y, t: rnd() * 100 | 0, mode: '', mt: 0, sp: (F.sp || 1) * (el === 'swift' ? 1.5 : 1), face: x > this.h.x ? -1 : 1, flash: 0, burn: 0, chill: 0, hue: 0, hw: F.w / 2 - 1, ...o };
     if (F.ai === 'drop') { f.hang = true; } this.foes.push(f); return f;
   }
   // --- the frame ---
@@ -99,9 +101,9 @@ export class Play {
   }
   special(lv) { const left = H.unfound(); return left.length && rnd() < .75 ? H.makeUnique(pick(left), lv) : H.makeItem(lv + 1, { r: 4 }); }
   won(f) {
-    const S = H.S, k = f.kind; S.bosses.push(k); this.boss = null; this.shots = this.shots.filter(s => s.mine); H.addNerve(.4); this.foes = this.foes.filter(o => !o.minion); const left = H.unfound();
-    this.drop(f.x - 12, f.y - 16, k === 'judge' ? H.makeUnique(S.found.includes('gavel') ? 'scone' : 'gavel', f.lv) : left.length ? H.makeUnique(pick(left), f.lv) : H.makeItem(f.lv + 2, { r: 4 })); this.drop(f.x + 12, f.y - 16, H.makeItem(f.lv + 1, { r: 3 })); for (let i = 0; i < 5; i++) this.loot.push({ k: 'ore', x: f.x, y: f.y - 20, vx: between(-2, 2), vy: -3, t: 0 });
-    if (k === 'judge') { S.n.wins++; } const r = f.F.relic; if (r && !S.relics.includes(r)) { S.relics.push(r); this.refresh(); } this.hp = this.sum.hp; this.emit('bossdown', { k, relic: r });
+    const S = H.S, k = f.kind; if (f.again) { S.again = null; S.againDay = S.day; (S.reopened ||= {})[k] = (S.reopened[k] || 0) + 1; S.n.rematches = (S.n.rematches || 0) + 1; } else S.bosses.push(k); this.boss = null; this.shots = this.shots.filter(s => s.mine); H.addNerve(.4); this.foes = this.foes.filter(o => !o.minion); const left = H.unfound();
+    this.drop(f.x - 12, f.y - 16, f.again ? this.special(f.lv) : k === 'judge' ? H.makeUnique(S.found.includes('gavel') ? 'scone' : 'gavel', f.lv) : left.length ? H.makeUnique(pick(left), f.lv) : H.makeItem(f.lv + 2, { r: 4 })); this.drop(f.x + 12, f.y - 16, H.makeItem(f.lv + 1, { r: 3 })); for (let i = 0; i < 5; i++) this.loot.push({ k: 'ore', x: f.x, y: f.y - 20, vx: between(-2, 2), vy: -3, t: 0 });
+    if (k === 'judge' && !f.again) { S.n.wins++; } const r = f.F.relic; if (r && !S.relics.includes(r)) { S.relics.push(r); this.refresh(); } this.hp = this.sum.hp; this.emit('bossdown', { k, relic: r, again: f.again });
   }
   // --- getting hit ---
   /** Your companion walks in your footsteps, so it can go anywhere you can. */
@@ -184,7 +186,7 @@ export class Play {
   }
   bossroom() {
     const R = this.room; if (this.boss && (this.boss.gone || R.id !== this.boss.room)) { if (!this.boss.gone) { this.boss.hp = this.boss.max; this.boss.up = 0; this.boss.mode = ''; this.boss.x = this.boss.x0; this.boss.y = this.boss.y0; this.boss.under = 0; this.foes = this.foes.filter(f => !f.minion); this.shots = []; } this.boss = null; this.emit('bossgone'); }
-    if (!this.boss && R.boss && !H.S.bosses.includes(R.boss)) { const f = this.foes.find(f => f.kind === R.boss), x = this.h.x / T - R.x * RW; if (f && x > 1.5 && x < RW - 1.5) { this.boss = f; f.up = 1; f.mode = 'roar'; f.mt = 90; this.emit('boss', { f }); } }
+    if (!this.boss && R.boss && !H.beaten(R.boss)) { const f = this.foes.find(f => f.kind === R.boss), x = this.h.x / T - R.x * RW; if (f && x > 1.5 && x < RW - 1.5) { this.boss = f; f.up = 1; f.mode = 'roar'; f.mt = 90; this.emit('boss', { f }); } }
   }
   // --- how foes think ---
   think(f) {
