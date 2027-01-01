@@ -10,6 +10,8 @@ const SHOTS = { spore: { g: .06, r: 5 }, paper: { g: .09, r: 5 }, ice: { g: 0, r
 export const tired = k => 1 + Math.min(8, H.S.lost?.[k] || 0) * .06;
 // How long foes show a yellow ! before they strike. People need about a quarter of a second just to see it, so bots cannot judge this.
 const WARN = 1.45;
+/** The last quarter of a second of a warning, when the ! turns red. Hit now and it counts for more, but the blow is still coming. */
+export const late = f => (f.mode === 'wind' || f.mode?.startsWith?.('w_')) && f.mt <= 16;
 export class Play {
   constructor(emit) { this.emit = emit; this.t = 0; this.rebuild(); }
   get S() { return H.S; }
@@ -78,8 +80,9 @@ export class Play {
     const s = this.sum, h = this.h; let d = s.dmg * m * between(.9, 1.1), crit = rnd() < s.crit; if (art) d *= s.art; if (crit) d *= s.critd; const behind = Math.sign(f.x - h.x) === f.face;
     if (behind) d *= 1 + H.sk('back') * .12; if (!h.on && !h.climb) d *= 1 + H.sk('air') * .07; if (this.hp < s.hp / 3) d *= 1 + H.sk('rage') * .1; if ((H.S.beasts[f.kind] || 0) >= 10) d *= 1 + H.sk('know') * .05;
     const guarded = f.F.guard && !behind && !art && !f.chill && f.mode !== 'open' && s.W?.c !== 'axe' && fromX !== null; if (guarded) d *= .3; d *= 1 + (f.soft || 0); if (f.F.boss) d *= tired(f.kind);
+    const objects = fromX !== null && !guarded && late(f) && !f.said && Math.abs(f.x - h.x) < 46 + f.hw; if (objects) { f.said = 1; d *= f.F.boss ? 1.5 : 1.8; H.S.n.objections = (H.S.n.objections || 0) + 1; H.addNerve(.03); this.spirit = Math.min(100, this.spirit + 10); }
     d = Math.max(1, Math.round(d)); f.hp -= d; f.flash = 7; f.hang = false; const kb = (s.w.kb || 1) * (f.F.boss ? .12 : f.F.ai === 'slam' ? .4 : 1) * (guarded ? .5 : 1); if (fromX !== null) { f.vx = (Math.sign(f.x - fromX) || 1) * kb; if (!f.F.boss && f.on) f.vy = -1.4; if (!f.F.boss && !f.poise) { f.stun = 9; f.poise = 34; } }
-    if (!art) this.spirit = Math.min(100, this.spirit + 6); this.emit('hit', { f, d, crit, guarded }); if (fromX !== null) this.stop = Math.max(this.stop, crit ? 5 : art ? 2 : 3);
+    if (!art) this.spirit = Math.min(100, this.spirit + 6); if (objects) this.emit('objection', { f }); this.emit('hit', { f, d, crit: crit || objects, guarded }); if (fromX !== null) this.stop = Math.max(this.stop, crit || objects ? 6 : art ? 2 : 3);
     if (f.el === 'thorny' && el && !art && !this.hurt && s.w.reach) this.damage(f.atk * .25, f.x, 'thorns');
     if (el) { const e = H.sk('elem') * 3, A = s.a; if (A.burn && rnd() * 100 < A.burn + e) f.burn = 180; if (A.chill && rnd() * 100 < A.chill + e) f.chill = f.F.boss ? 40 : 110; if (A.zap && rnd() * 100 < A.zap + e) { const near = this.foes.filter(o => o !== f && !o.under && Math.hypot(o.x - f.x, o.y - f.y) < 90).slice(0, 3); this.emit('zap', { f, near }); for (const o of near) this.hitFoe(o, .5, null, false, false); } }
     if (f.hp <= 0 && !f.gone) this.beat(f);
@@ -180,7 +183,7 @@ export class Play {
     if (f.burn) { f.burn--; if (f.burn % 30 === 0) { const d = Math.max(1, Math.round(this.sum.dmg * .16)); f.hp -= d; this.emit('hit', { f, d, soft: 1 }); if (f.hp <= 0 && !f.gone) { this.beat(f); return; } } }
     if (f.chill) { f.chill--; if (!F.boss) { f.vx = 0; if (!this.fly(F)) this.fallBy(f); return; } } const see = far < 130 && Math.abs(dy) < 70;
     if (f.stun) { f.stun--; f.vx *= .86; if (this.fly(F)) slide(f, W, f.hw, f.hgt, {}); else this.fallBy(f); this.touch(f); return; }
-    if (F.boss) { if (this.boss === f) this.bossMind(f, dx, dy); this.touch(f); return; } const say = (m, n) => { f.mode = m; f.mt = /^wind|^w_/.test(m) ? Math.round(n * WARN) : n; };
+    if (F.boss) { if (this.boss === f) this.bossMind(f, dx, dy); this.touch(f); return; } const say = (m, n) => { f.said = 0; f.mode = m; f.mt = /^wind|^w_/.test(m) ? Math.round(n * WARN) : n; };
     switch (F.ai) {
       case 'hop': if (f.on) { f.vx = 0; if (f.mt <= 0) { f.face = see ? Math.sign(dx) || 1 : rnd() < .5 ? 1 : -1; if (!this.edge(f, 24)) { f.vx = f.face * 1.25 * f.sp; f.vy = see ? -4.1 : -3; f.on = false; } f.mt = see ? 34 : 70; } } this.fallBy(f); break;
       case 'walk': this.patrol(f, f.sp * (see ? 1.25 : 1), see && Math.abs(dy) < 24 ? dx : 0); if (F.guard && see && Math.abs(dx) < 30 && f.mt < -50) { say('wind', 20); } if (f.mode === 'wind' && f.mt <= 0) { say('open', 34); f.vx = f.face * 3.2; } if (f.mode === 'open' && f.mt <= 0) say('', 0); break;
@@ -210,7 +213,7 @@ export class Play {
     }
   }
   bossMind(f, dx, dy) {
-    const F = f.F, h = this.h, R = this.W.rooms[f.room], left = R.x * RW * T + 30, right = left + RW * T - 60, mad = f.hp < f.max * .45; if (mad && !f.mad) { f.mad = 1; this.emit('mad', { f }); } const say = (m, n) => { f.mode = m; f.mt = Math.round(n * (m.startsWith('w_') ? 1.35 * (mad ? .85 : 1) : mad ? .78 : 1)); }; f.soft = f.mode === 'rest' ? .25 : 0; let fall = true;
+    const F = f.F, h = this.h, R = this.W.rooms[f.room], left = R.x * RW * T + 30, right = left + RW * T - 60, mad = f.hp < f.max * .45; if (mad && !f.mad) { f.mad = 1; this.emit('mad', { f }); } const say = (m, n) => { f.said = 0; f.mode = m; f.mt = Math.round(n * (m.startsWith('w_') ? 1.35 * (mad ? .85 : 1) : mad ? .78 : 1)); }; f.soft = f.mode === 'rest' ? .25 : 0; let fall = true;
     const aim = n => { for (let k = 0; k < n; k++) { const g = Math.atan2(h.y - 10 - f.y + f.hgt * .6, h.x - f.x) + (k - (n - 1) / 2) * .3; this.fire(f, F.shot, Math.cos(g), Math.sin(g) - (SHOTS[F.shot].g ? .5 : 0), 2.3 + (SHOTS[F.shot].g ? 1 : 0), .75); this.shots.at(-1).ghost = 1; } this.emit('spit', f); };
     switch (f.mode) {
       case 'roar': f.vx = 0; f.face = Math.sign(dx) || 1; if (f.mt <= 0) say('rest', 20); break;
