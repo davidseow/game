@@ -43,3 +43,10 @@ h2 { font-size: 21px; line-height: 1.2; } h3 { font-size: 14px; } small, .s { fo
 @media (prefers-reduced-motion: reduce) { #toast div, #sack .up { animation-duration: .01s; animation-fill-mode: none; } }
 
 .fit { margin-top: 8px; } .fit.on { border-color: var(--gold); } .fit .yes { color: #8fe36a; } .fit .s { color: #d8c8b8; }
+/* Comfort: bigger buttons, and the whole pad mirrored for left-handers (each button is flipped back so its words read the right way) */
+@media (orientation: portrait) {
+.bigpad { --bot: 304px; } .bigpad #stick { width: 192px; height: 192px; bottom: calc(34px + var(--sb)); } .bigpad #stick i { width: 64px; height: 64px; } .bigpad #stick .u, .bigpad #stick .d { left: 64px; } .bigpad #stick .l, .bigpad #stick .r { top: 64px; }
+.bigpad #bJump { width: 94px; height: 108px; } .bigpad #bHit { width: 90px; height: 108px; right: calc(108px + var(--sr)); } .bigpad #bDash, .bigpad #bArt, .bigpad #bFlask { height: 70px; bottom: calc(138px + var(--sb)); } .bigpad #bSwap { height: 42px; bottom: calc(214px + var(--sb)); }
+}
+.lefty #pad, .lefty #pad button, .lefty #stick { transform: scaleX(-1); } .lefty #pad button.on { transform: scaleX(-1) translateY(2px); }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; align-items: end; height: 76px; } .week div { display: grid; justify-items: center; align-content: end; height: 100%; font-size: 12px; } .week i { width: 100%; background: var(--paper2); border: 2px solid var(--ink); min-height: 6px; } .week .now i { background: var(--gold); } .week .none i { background: none; border-style: dotted; }

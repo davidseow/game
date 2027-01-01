@@ -1,6 +1,6 @@
 // Puts the mountain on screen. Rooms are painted once into bitmaps; everything that moves is stamped on top each frame.
 import { RW, RH } from './world.js'; import { T, ROCK, LEDGE, LADDER, SPIKE, LAVA, CRACK, SEAL, SPRING, CRUMB, BELTL, BELTR } from './move.js';
-import * as A from './art.js'; import { ramp, px, pack, noise, hash, bayer, clamp, text, textWidth } from './pixel.js'; import { S } from './hero.js'; import { late } from './play.js'; import { ELITES, RARITY } from './data.js';
+import * as A from './art.js'; import { ramp, px, pack, noise, hash, bayer, clamp, text, textWidth } from './pixel.js'; import { S, raining } from './hero.js'; import { late } from './play.js'; import { ELITES, RARITY } from './data.js';
 const PW = RW * T, PH = RH * T, sin = Math.sin, PI = Math.PI;
 // A land is a sky, two lines of mountains, two rows of trees, and ground made of cobbles with a strip of growth on top. cave: you see the sky only through holes.
 const LOOK = {
@@ -104,7 +104,7 @@ export class View {
     const cx = Math.round(clamp(this.cam.x - this.w / 2, 0, W.w * T - this.w) + (Math.random() - .5) * q), cy = Math.round(clamp(this.cam.y - this.h / 2, -40, Math.max(-40, W.h * T - this.h + (this.h > PH * 1.3 ? 90 : 0))) + (Math.random() - .5) * q); this.cx = cx; this.cy = cy; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = L.rock; c.fillRect(0, 0, this.w, this.h);
     for (let y = Math.floor(cy / PH); y <= (cy + this.h) / PH; y++) for (let x = Math.floor(cx / PW); x <= (cx + this.w) / PW; x++) { const Q = W.rooms[x + ',' + y]; if (Q) this.back(LOOK[Q.land], Q, cx, cy, t); } c.translate(-cx, -cy);
     for (let y = Math.floor(cy / PH); y <= (cy + this.h) / PH; y++) for (let x = Math.floor(cx / PW); x <= (cx + this.w) / PW; x++) { const Q = W.rooms[x + ',' + y]; if (Q) c.drawImage(this.bake(W, Q), x * PW, y * PH); else { c.fillStyle = L.rock; c.fillRect(x * PW, y * PH, PW, PH); } }
-    this.live(W, cx, cy, t); this.gates(P); this.air(L, R, cx, cy, t); this.stuff(P, t); for (const f of P.foes) this.foe(f, P, t); this.hero(P, t, o); for (const s of P.shots) this.shot(s, t); this.fx(c, t);
+    this.live(W, cx, cy, t); this.gates(P); this.air(L, R, cx, cy, t); if (raining()) this.rain(W, R, cx, cy, t); this.stuff(P, t); for (const f of P.foes) this.foe(f, P, t); this.hero(P, t, o); for (const s of P.shots) this.shot(s, t); this.fx(c, t);
     if (this.dark > 0) this.dusk(h.x - cx, h.y - 14 - cy);
     if (this.flash > 0) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = Math.min(.5, this.flash); c.fillStyle = this.flashC || '#ffffff'; c.fillRect(0, 0, this.w, this.h); c.globalAlpha = 1; this.flash -= .04; }
     if (P.hp < P.sum.hp * .28 && !P.dead && !o.pan) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#ff2038'; c.globalAlpha = .12 + sin(t / 9) * .07; for (const [x, y, w, n] of [[0, 0, this.w, 5], [0, this.h - 5, this.w, 5], [0, 0, 5, this.h], [this.w - 5, 0, 5, this.h]]) c.fillRect(x, y, w, n); c.globalAlpha = 1; }
@@ -126,6 +126,10 @@ export class View {
       else if (k === CRUMB) { const s = W.crumbs.get(y * W.w + x); if (s > 34) { if (s > 185 && t % 8 < 4) { c.globalAlpha = .4; c.fillStyle = '#c8a87a'; c.fillRect(X, Y, 16, 4); c.globalAlpha = 1; } continue; } const j = s ? (t & 1) : 0; c.fillStyle = '#8a6a4a'; c.fillRect(X, Y + j, 16, 6); c.fillStyle = '#e0c08a'; c.fillRect(X, Y + j, 16, 1); c.fillStyle = '#4a3424'; c.fillRect(X + 4, Y + 1 + j, 1, 5); c.fillRect(X + 11, Y + 2 + j, 1, 4); c.fillRect(X, Y + 6 + j, 16, 1); }
       else if (k === BELTL || k === BELTR) { c.fillStyle = '#23202e'; c.fillRect(X, Y, 16, 10); c.fillStyle = '#6a7088'; c.fillRect(X, Y, 16, 2); c.fillStyle = '#ffc42e'; const d = k === BELTR ? 1 : -1, e = ((t >> 1) * d % 8 + 8) % 8; for (const a of [0, 8]) { const u = (a + e) % 16; c.fillRect(X + u, Y + 4, 2, 1); c.fillRect(X + ((u + d + 16) % 16), Y + 5, 2, 1); c.fillRect(X + u, Y + 6, 2, 1); } c.fillStyle = '#3a3a4a'; c.fillRect(X, Y + 9, 16, 1); }
     }
+  }
+  /** Rain falls in front of the hills and bounces off whatever it lands on. Never in caves or indoors. */
+  rain(W, R, cx, cy, t) {
+    const c = this.c; for (let i = 0; i < 64; i++) { const v = 5 + hash(i, 5) * 3, H2 = this.h + 30, n = Math.floor((t * v + hash(i, 6) * 999) / H2), y = (t * v + hash(i, 6) * 999) % H2 - 20 + cy, x = ((hash(i, n & 63) * (this.w + 60) - (y - cy) * .22 - cx * .15) % this.w + this.w) % this.w + cx, Q = W.rooms[(x / PW | 0) + ',' + (y / PH | 0)]; if (!Q || LOOK[Q.land].cave || LOOK[Q.land].castle || Q.land === 'F') continue; const k = W.at(x / T | 0, y / T | 0); if (k === ROCK) { if (W.at(x / T | 0, (y / T | 0) - 1) === 0 && y % T < 9) { const g = Math.floor(y / T) * T; c.fillStyle = '#e8ffff'; c.fillRect(x - 2 | 0, g - 2, 1, 1); c.fillRect(x + 2 | 0, g - 3, 1, 1); } continue; } c.globalAlpha = .7; c.fillStyle = '#e0fbff'; c.fillRect(x | 0, y | 0, 1, 4); c.fillRect((x | 0) - 1, (y | 0) + 4, 1, 4); c.globalAlpha = 1; }
   }
   air(L, R, cx, cy, t) { const c = this.c; c.fillStyle = L.mote; for (const m of this.motes) { const fall = R.land === 'F' ? t * m.s * .7 : R.land === 'E' ? -t * m.s * .8 : sin(t / 60 + m.x) * 8, sway = R.land === 'F' ? sin(t / 40 + m.y) * 10 + t * .2 : sin(t / 90 + m.y) * 16, x = ((m.x + sway - cx * .9) % this.w + this.w) % this.w + cx, y = ((m.y + fall - cy * .9) % this.h + this.h) % this.h + cy; c.globalAlpha = R.land === 'F' ? .85 : .25 + .45 * Math.abs(sin(t / 50 + m.x)); c.fillRect(x | 0, y | 0, m.s > 1.1 ? 2 : 1, m.s > 1.1 && R.land !== 'E' ? 2 : 1); } c.globalAlpha = 1; }
   stuff(P, t) {
