@@ -158,6 +158,7 @@ export const BREWS = {
 };
 export const ELITES = { swift: { name: 'Hasty', c: '#7fe6ff' }, tough: { name: 'Stubborn', c: '#9fe06a' }, angry: { name: 'Furious', c: '#ff6a4a' }, rich: { name: 'Wealthy', c: '#ffc42e' }, thorny: { name: 'Prickly', c: '#c77bff' } };
 export const FEATS = {
+  honour: { name: 'Honour Among Thieves', does: 'Split a chest fairly with 5 convicts', need: 5, of: 'splits' }, rat: { name: 'No Honour At All', does: 'Steal a chest from 5 trusting convicts', need: 5, of: 'steals' },
   first: { name: 'First Offence', does: 'Beat a foe', need: 1, of: 'kills' }, k100: { name: 'Serial Offender', does: 'Beat 100 foes', need: 100, of: 'kills' }, k1000: { name: 'Menace to Society', does: 'Beat 1,000 foes', need: 1000, of: 'kills' },
   nerve2: { name: 'Bold as Brass', does: 'Bring a sack home at x2 nerve', need: 2, of: 'bestNerve' }, nerve4: { name: 'Nerves of Steel Wool', does: 'Bring a sack home at x4 nerve', need: 4, of: 'bestNerve' },
   haul1: { name: 'Nice Little Earner', does: 'Bank 1,000 gold in one trip', need: 1000, of: 'bestHaul' }, haul2: { name: 'Daylight Robbery', does: 'Bank 25,000 gold in one trip', need: 25000, of: 'bestHaul' },

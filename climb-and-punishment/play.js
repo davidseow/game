@@ -24,9 +24,9 @@ export class Play {
   /** Called on walking into a room: wake its foes, count it, raise nerve. */
   enter() {
     const R = this.W.roomAt(this.h.x, this.h.y - 4); if (!R || R === this.room) return; const S = H.S, old = this.room; this.room = R; const town = R.land === 'T';
-    if (town && !H.atHome()) { H.setHome(true); this.emit('home'); } else if (!town && H.atHome()) { H.setHome(false); this.emit('leave'); this.foes = []; this.awake.clear(); }
+    if (town) this.things = this.things.filter(t => t.k !== 'con'); if (town && !H.atHome()) { H.setHome(true); this.emit('home'); } else if (!town && H.atHome()) { H.setHome(false); this.emit('leave'); this.foes = []; this.awake.clear(); }
     if (!S.seen.includes(R.id)) { S.seen.push(R.id); if (!town) { this.xp(4 + H.foeXp(R.lv) * .8); this.emit('newroom', { R }); } }
-    if (!town && !S.trip.rooms.includes(R.id)) { S.trip.rooms.push(R.id); H.addNerve(.05); if (H.sk('second')) this.heal(this.sum.hp * .01 * H.sk('second'), true); this.did('rooms', S.trip.rooms.length, true); }
+    if (!town && !S.trip.rooms.includes(R.id)) { S.trip.rooms.push(R.id); H.addNerve(.05); if (H.sk('second')) this.heal(this.sum.hp * .01 * H.sk('second'), true); this.did('rooms', S.trip.rooms.length, true); this.convict(R); }
     if (!old || old.land !== R.land) this.emit('land', { land: R.land }); this.emit('room', { R });
     for (const k of [R.id, `${R.x - 1},${R.y}`, `${R.x + 1},${R.y}`, `${R.x},${R.y - 1}`, `${R.x},${R.y + 1}`]) this.wake(k);
     this.foes = this.foes.filter(f => Math.abs(f.x / T / RW - R.x - .5) < 2.2 && Math.abs(f.y / T / RH - R.y - .5) < 2.2 || (this.awake.delete(f.key), false));
@@ -149,6 +149,17 @@ export class Play {
   chestId(t) { return t.room + '/' + t.id; }
   openChest(t) { const S = H.S, id = this.chestId(t); if (S.opened.includes(id)) return; S.opened.push(id); const lv = H.foeLevel(this.room.lv), luck = this.sum.find + (S.nerve - 1) * 45; this.coins(t.x, t.y - 10, H.coin(lv) * (t.rare ? 9 : 4), t.rare ? 9 : 5); this.drop(t.x, t.y - 12, t.rare ? (rnd() < .45 ? this.special(lv + 1) : H.makeItem(lv + 2, { r: Math.max(2, H.rollRarity(luck, 2)) })) : H.makeItem(lv + 1, { r: H.rollRarity(luck + 40, 1) })); this.emit('chest', { t }); }
   isOpen(t) { return H.S.opened.includes(this.chestId(t)); }
+  /** Now and then another convict waits by a chest. At least one in seven new rooms, never two in a row. */
+  convict(R) {
+    const S = H.S, T_ = S.trip, n = T_.rooms.length, since = n - (T_.met || 0); if (R.boss || R.kind || since < 3 || (since < 7 && rnd() > .22)) return; const x = this.W.clear(R), y = R.y * RH + 9;
+    for (let d = -1; d < 2; d++) if (this.W.at(x + d, y) !== 0 || this.W.at(x + d, y - 1) !== 0 || this.W.at(x + d, y + 1) !== ROCK) return; if (this.things.some(t => t.room === R.id && Math.abs(t.x - x * T - 8) < 26)) return;
+    T_.met = n; this.things = this.things.filter(t => t.k !== 'con'); this.things.push({ k: 'con', who: ['robin', 'justin', 'faye'][rnd() * 3 | 0], x: x * T + 8, y: (y + 1) * T, room: R.id, id: 'con' + n });
+  }
+  /** Split or steal. Both split: half each, and a little nerve. One steals: they take it all. Both steal: it breaks. */
+  splitOrSteal(t, you) {
+    const r = H.splitOrSteal(t.plan, you), lv = H.foeLevel(this.room.lv), pot = H.coin(lv) * 12; if (r === 'PP') { this.coins(t.x, t.y - 10, pot / 2, 6); H.addNerve(.1); } if (r === 'SP') { this.coins(t.x, t.y - 10, pot, 9); this.drop(t.x, t.y - 12, H.makeItem(lv + 1, { r: H.rollRarity(60, 1) })); }
+    this.things = this.things.filter(o => o !== t); this.by = null; return r;
+  }
   /** Rest at a fire: foes come back, flasks refill. Once a fire each climb it also raises nerve. */
   rest(t) { const S = H.S, first = !S.trip.fires.includes(t.room); if (first) { S.trip.fires.push(t.room); H.addNerve(.25); } this.hp = this.sum.hp; S.flasks = this.sum.flasks; this.foes = []; this.awake.clear(); const R = this.room; this.room = null; this.enter(); this.emit('rest', { first, R }); return first; }
   /** The doors stay shut during a boss fight, so a hard knock can never throw you out and give the boss its health back. */

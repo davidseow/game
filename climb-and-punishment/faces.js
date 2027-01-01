@@ -1,4 +1,4 @@
-// Close-up portraits: five villagers, seven expressions, blinking and talking. All drawn in code, 84 by 66 pixels.
+// Close-up portraits: five villagers and three convicts, seven expressions, blinking and talking. All drawn in code, 84 by 66 pixels.
 import { G, ramp as R, flat, hash, noise } from './pixel.js';
 export const FW = 84, FH = 66, MOODS = ['calm', 'happy', 'angry', 'sad', 'sly', 'shock', 'think'];
 // Skin is shaded more softly than cloth, or cheeks look bruised.
@@ -30,6 +30,7 @@ function looks(g, o, mood, talk, blink) {
   if (mood === 'sad') { g.d(o.x - o.ex - 2, y + 4, '#77ccff', 2, 4); g.d(o.x - o.ex - 2, y + 4, '#ffffff', 1, 1); } if (mood === 'shock') { for (const [a, b] of [[25, y - 8], [30, y - 2]]) { g.d(a + 1, b, '#77ccff', 2, 2); g.d(a, b + 2, '#77ccff', 4, 3); g.d(a + 1, b + 2, '#ffffff', 1, 1); } }
 }
 const coat = (g, c, o = {}) => { g.p([[-34, 40], [-30, 24], [-16, 18], [16, 18], [30, 24], [34, 40]], R(c)); if (o.neck) g.p([[-7, 8], [7, 8], [9, 21], [0, 26], [-9, 21]], K(o.neck)); };
+const stripes = (g, neck) => { coat(g, '#f0e8e0', { neck }); for (let y = 20; y < 40; y += 6) g.part(-36, y, 36, y + 3, R('#3a3550'), (x, Y) => g.c[(Y + g.oy | 0) * g.w + (x + g.ox | 0)] && Math.abs(x) > (y < 26 ? 9 : 0) && Math.abs(x) < 30 + (y - 20) * .2 && y + 3 > Y ? .55 : null, { j: 1 }); };
 const WHO = {
   hob(g, m, t, b) {
     coat(g, '#6a4a3a', { neck: '#c8825a' }); g.p([[-17, 22], [17, 22], [20, 40], [-20, 40]], R('#a8602e')); for (const s of [-1, 1]) { g.l([[s * 17, 17, 2.4], [s * 19, 34, 2.4]], R('#884422')); g.e(s * 18, 25, 2.2, 2.2, R('#ffcc44')); g.e(s * 18, -2, 4, 5, K('#d8946a')); }
@@ -65,6 +66,20 @@ const WHO = {
     for (const s of [-1, 1]) { g.l([[s * 15, 8, 1], [s * 15, 12, 1.6]], R('#77ddff')); g.d(s * 9 - 2, 6, '#ff9ab0', 4, 3); } g.l([[0, 1, .8], [1, 5, 1.2]], R('#f0b898')); g.d(-5, 9, INK, 1, 1);
     looks(g, { x: 0, ex: 6, ey: -1, my: 12, brow: '#c87a98', iris: '#3399cc', shade: '#d89a80', lip: '#dd2266', lash: 1, lid: '#77ccee', blush: '#ff8aa0' }, m, t, b);
   },
+  robin(g, m, t, b) {
+    stripes(g, '#c88a60'); for (const s of [-1, 1]) g.e(s * 16, 0, 3.4, 5, K('#d8a078')); g.p([[-16, -12], [16, -12], [17, 4], [11, 17], [0, 20], [-11, 17], [-17, 4]], K('#d8a078')); g.part(-12, 8, 12, 19, flat('#b88464'), (x, y) => hash(x + 40 | 0, y + 40 | 0) > .62 && Math.abs(x) < 13 - (y - 8) * .5 ? .5 : null, { j: 1 });
+    g.p([[-18, -10], [18, -10], [17, -24], [9, -30], [-9, -30], [-17, -24]], R('#4a5568')); g.p([[-19, -8], [19, -8], [19, -14], [-19, -14]], R('#667799')); g.p([[-17, -7], [17, -7], [16, 2], [5, 2], [0, -1], [-5, 2], [-16, 2]], R('#3a3550')); g.e(0, 5, 4, 3, K('#e0906a'));
+    looks(g, { x: 0, ex: 8, ey: -2, my: 12, brow: '#20101c', iris: '#886633', shade: '#a87050', blush: '#f09070' }, m, t, b);
+  },
+  justin(g, m, t, b) {
+    stripes(g, '#e0b088'); for (const s of [-1, 1]) g.e(s * 14, 1, 3, 5, K('#f0c8a0')); g.e(0, 1, 13, 18, K('#f0c8a0')); g.e(0, -12, 19, 15, R('#339955'), { c: (x, y) => y < -9 }); g.p([[-19, -9], [19, -9], [18, -13], [-18, -13]], R('#ffcc44')); for (const x of [-9, 0, 9]) g.l([[x, -24 + Math.abs(x) * .3, 1.2], [x * 1.2, -15, 1.2]], R('#116644')); g.l([[-14, -6, 1], [-10, 16, 1], [0, 21, 1], [10, 16, 1], [14, -6, 1]], R('#3a3550'));
+    g.l([[0, 0, .8], [1, 6, 1.6]], K('#e8b088')); looks(g, { x: 0, ex: 7, ey: -1, my: 13, brow: '#8a5a33', iris: '#447799', shade: '#c89070', blush: '#f09a80' }, m, t, b);
+    for (const s of [-1, 1]) { const x = s * 7; g.d(x - 5, -7, '#3a3550', 11, 1); g.d(x - 5, 5, '#3a3550', 11, 1); g.d(x - 6, -6, '#3a3550', 1, 11); g.d(x + 6, -6, '#3a3550', 1, 11); g.d(x - 4, -5, '#ffffff', 2, 1); } g.d(-1, -2, '#3a3550', 3, 1);
+  },
+  faye(g, m, t, b) {
+    const Y = R('#ffcc55'); for (const s of [-1, 1]) { g.e(s * 15, 4, 7, 20, Y); g.e(s * 17, 18, 6, 9, Y); } g.e(0, -10, 18, 16, Y); stripes(g, '#d8a078'); g.e(0, 1, 14, 18, K('#e8b890')); g.p([[-14, -4], [-14, -17], [2, -19], [-4, -10]], Y); g.p([[14, -2], [14, -17], [0, -19], [7, -10]], Y); g.l([[0, 0, .8], [1, 5, 1.6]], K('#d8a078'));
+    looks(g, { x: 0, ex: 6, ey: -2, my: 14, brow: '#b8862e', iris: '#339977', shade: '#b88060', lash: 1, blush: '#f09a80' }, m, t, b); const q = m === 'happy' || m === 'shock' ? -1 : 0; for (const s of [-1, 1]) g.l([[s, 9 + q, 2], [s * 6, 9 + q, 1.8], [s * 10, 7 + q, .8]], R('#5a3020')); g.ln(9, 11 + q, 11, 14 + q, '#fff6e8'); // it is a very good moustache
+  },
 };
 const AWN = { hob: '#d8642a', dolores: '#8a4ab0', bless: '#339955', slick: '#e0a82a', pavlova: '#e0689a' };
 /** Morning on the village street: sky, peaks, pines and the edge of their shop awning. */
@@ -72,7 +87,7 @@ function street(who) {
   const c = document.createElement('canvas'); c.width = FW; c.height = FH; const g = c.getContext('2d'), put = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); }; put(0, 0, FW, FH, '#99ffff'); const q = who.length * 7;
   for (let x = 0; x < FW; x++) { const a = 18 + Math.abs((x + q) % 52 - 26) * .8 + noise(x / 5, 2) * 4 | 0, b = 30 + Math.abs((x + q + 20) % 38 - 19) * .7 + noise(x / 4, 7) * 4 | 0; for (let y = a; y < FH; y++) put(x, y, 1, 1, y < a + 9 && hash(x >> 1, y) > .55 ? '#33ccff' : '#0099dd'); for (let y = b; y < FH; y++) put(x, y, 1, 1, hash(x, y >> 1) > .86 && y < b + 10 ? '#0099cc' : '#0066aa'); }
   for (let k = 0; k < 8; k++) { const x = k * 12 - 2 + hash(k, q) * 6 | 0, top = 30 + hash(q, k) * 12 | 0; for (let y = top; y < FH; y++) { const w = ((y - top) % 7) * .7 + (y - top) * .16 | 0; put(x - w, y, w * 2 + 1, 1, k & 1 ? '#115555' : '#0a4050'); } }
-  for (let i = 0; i < 12; i++) { const x = i * 8 - 4; put(x, 0, 8, 6, i & 1 ? '#fff6e8' : AWN[who]); put(x + 1, 6, 6, 1, i & 1 ? '#fff6e8' : AWN[who]); put(x, 5, 8, 1, '#20101c44'); } return c;
+  if (AWN[who]) for (let i = 0; i < 12; i++) { const x = i * 8 - 4; put(x, 0, 8, 6, i & 1 ? '#fff6e8' : AWN[who]); put(x + 1, 6, 6, 1, i & 1 ? '#fff6e8' : AWN[who]); put(x, 5, 8, 1, '#20101c44'); } return c;
 }
 /** One frame of a face. */
 export function face(who, mood = 'calm', talk = false, blink = false) {

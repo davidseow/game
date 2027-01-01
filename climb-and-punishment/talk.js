@@ -69,3 +69,17 @@ export const AFTER = { // their face once both hands are on the table
   FC: { hob: ['sly', 'You had this coming since last time.'], dolores: ['sly', 'Did that hurt? Good. Now we are still not even.'], bless: ['think', 'Fool me twice, love. I do have bills.'], slick: ['happy', 'Lovely doing business! No refunds!'], pavlova: ['sly', 'It worked last time, darling. So, again!'] },
   CC: { hob: ['think', 'Both crooked. We deserve each other.'], dolores: ['angry', 'I expected nothing, and you delivered it.'], bless: ['sad', 'Look at the pair of us. Shameful.'], slick: ['sly', 'Ha! Two sets of crossed fingers. Respect.'], pavlova: ['think', 'We both lose? No, no. Next time I change!'] },
 };
+
+// --- other convicts, met on the mountain by a chest neither of you can open alone ---
+export const CONS = { robin: { name: 'Robin Banks' }, justin: { name: 'Justin Case' }, faye: { name: 'Faye Kname' } };
+const MEET = {
+  robin: ['Two locks, two thieves. We open it together. Then we see who is quicker.', 'I did four banks and a bakery. What are you in for?'], justin: ['I brought a helmet. For the chest. And for afterwards, in case you hit me.', 'I asked about you. People talk, up here.'], faye: ['Hello. I am a completely different person from last time.', 'Do not look at the moustache. The moustache is real.'],
+};
+const VOW = { robin: 'Split it, course I will. On my mother’s life. She is in here too.', justin: 'I will split. Probably. I wrote it down. Is that a crossed finger?', faye: 'I would never steal from you. My name is on it. Well, a name is.' };
+const END = {
+  PP: { robin: ['shock', 'You… split it? Nobody ever splits it. I feel strange.'], justin: ['happy', 'We both did it! I can take the helmet off! I will not, though.'], faye: ['happy', 'Half each. I shall tell people about you. Several of me will.'] }, SP: { robin: ['angry', 'I was being NICE! That was my one nice thing this year!'], justin: ['sad', 'I knew it. I knew it. Why did I not listen to the helmet?'], faye: ['shock', 'You robbed me! And I was wearing my good moustache!'] },
+  PS: { robin: ['happy', 'Ha! All mine! Nothing personal. Well. A bit personal.'], justin: ['sly', 'Sorry. Better safe than sorry. So, sorry.'], faye: ['sly', 'If anyone asks, it was somebody else. It usually is.'] }, SS: { robin: ['sly', 'Both grabbed it. Both broke it. Beautiful work, colleague.'], justin: ['think', 'I assumed the worst, and the worst was both of us.'], faye: ['think', 'Well. Now it is a box of bits. We could each have half the bits.'] },
+};
+/** Their face gives them away three times in four. A thief looks sly; an honest one looks calm. */
+export const tell = plan => (Math.random() < .75) === (plan === 'S') ? 'sly' : 'calm';
+export const meetLine = (k, n) => MEET[k][n % 2], vow = k => VOW[k], ending = (r, k) => END[r][k];

@@ -11,7 +11,7 @@ export const fresh = () => ({
   gold: 0, ore: 0, stash: [], sack: [], sackGold: 0, nerve: 1, gear: {}, relics: [], flasks: 3, brews: {}, grave: null,
   day: 1, camps: [], seen: [], opened: [], bosses: [], trip: { rooms: [], fires: [], kills: 0, t: 0 }, smashed: [],
   deals: {}, reads: {}, tried: {}, stock: {}, hand: {}, beasts: {}, found: [], feats: [], jobs: null, jobStreak: 0,
-  n: { kills: 0, sold: 0, falls: 0, bestNerve: 1, bestHaul: 0, elites: 0, bestPlus: 0, jobs: 0, wins: 0, earned: 0, trips: 0, time: 0 }, retrial: 0, tips: {}, next: 1, at: null, hard: 'fair', born: Date.now(),
+  n: { kills: 0, sold: 0, falls: 0, bestNerve: 1, bestHaul: 0, elites: 0, bestPlus: 0, jobs: 0, wins: 0, earned: 0, trips: 0, time: 0, splits: 0, steals: 0 }, retrial: 0, tips: {}, next: 1, at: null, hard: 'fair', born: Date.now(),
 });
 export let S = fresh();
 export const setS = s => { S = { ...fresh(), ...s, n: { ...fresh().n, ...s.n }, stats: { ...fresh().stats, ...s.stats } }; return S; };
@@ -142,6 +142,12 @@ export function work(k, n = 1, set = false) { const out = []; for (const j of jo
 export const jobPay = () => Math.round(coin(S.lv) * 14);
 export const featNow = f => ({ lv: S.lv, read: Object.keys(S.reads).length, rooms: S.seen.length, uniques: S.found.length }[f.of] ?? S.n[f.of] ?? 0);
 export const has = r => S.relics.includes(r), nextGoal = () => S.n.wins && !S.retrial && S.bosses.includes('judge') ? 'done' : ['bailiff', 'mole', 'clock', 'cold', 'prosecutor', 'judge'].find(b => !S.bosses.includes(b)) || 'done';
+// --- other convicts: split or steal. P is split, S is steal, yours first. ---
+/** How far convicts trust you, from 0 to 1: your last eight choices, and the benefit of the doubt to begin with. */
+export const honour = () => { const r = S.rep || []; return (r.filter(c => c === 'P').length + 1) / (r.length + 1); };
+/** What they mean to do, settled before you say a word. Robin is greedy, Justin goes by your record alone, Faye is in between. */
+export const planOf = who => rnd() < ({ robin: .1 + .6 * honour(), justin: .9 * honour(), faye: .25 + .6 * honour() })[who] ? 'P' : 'S';
+export function splitOrSteal(plan, you) { (S.rep ||= []).push(you); if (S.rep.length > 8) S.rep.shift(); const r = you + plan; if (r === 'PP') S.n.splits = (S.n.splits || 0) + 1; if (r === 'SP') S.n.steals = (S.n.steals || 0) + 1; return r; }
 /** Start again on a fresh, harder mountain with everything you own. */
 export function retrial() { S.retrial++; Object.assign(S, { bosses: [], lost: {}, relics: [], camps: ['4,6'], seen: [], opened: [], smashed: [], grave: null, at: null, sack: [], sackGold: 0 }); endTrip(); }
 export const foeLevel = l => l + S.retrial * 50;
