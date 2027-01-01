@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#20101c">
+  <title>Climb and Punishment</title>
+  <meta name="description" content="You stole a scone. Your sentence: climb the mountain. A platform RPG where your loot is worth more the longer you dare to stay out.">
+  <meta property="og:title" content="Climb and Punishment">
+  <meta property="og:description" content="You stole a scone. Your sentence: climb the mountain. Go home rich, or climb on and risk the lot.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="view" aria-label="The mountain"></canvas>
+  <div id="hud" hidden>
+    <button id="me" aria-label="Open your pack"><b id="lv">1</b><span class="bars"><span class="bar hp"><i id="hpF"></i><em id="hpT"></em></span><span class="bar sp"><i id="spF"></i></span><span class="bar xp"><i id="xpF"></i></span></span><u id="dot" hidden></u></button>
+    <div id="sack"><span id="sackG"></span><span id="nerve"></span></div>
+    <button id="menu" aria-label="Pack">Pack</button>
+    <div id="boss" hidden><b id="bossN"></b><span class="bar"><i id="bossF"></i></span></div>
+    <p id="tip"></p>
+  </div>
+  <div id="pad" hidden>
+    <div id="stick"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
+    <button id="bJump">Jump</button><button id="bHit">Hit</button><button id="bArt"></button><button id="bDash" hidden></button><button id="bFlask"></button><button id="bSwap" hidden>Swap</button>
+  </div>
+  <div id="toast" aria-live="polite"></div>
+  <section id="sheet" hidden></section>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
