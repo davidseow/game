@@ -1,0 +1,80 @@
+// Close-up portraits: five villagers, seven expressions, blinking and talking. All drawn in code, 84 by 66 pixels.
+import { G, ramp as R, flat, hash, noise } from './pixel.js';
+export const FW = 84, FH = 66, MOODS = ['calm', 'happy', 'angry', 'sad', 'sly', 'shock', 'think'];
+// Skin is shaded more softly than cloth, or cheeks look bruised.
+const mixHex = (h, t, k) => '#' + [1, 3, 5].map((i, j) => Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - k) + t[j] * k).toString(16).padStart(2, '0')).join(''), K = h => [mixHex(h, [120, 40, 50], .24), h, mixHex(h, [255, 244, 214], .26)].flatMap(flat);
+const INK = '#20101c', cache = new Map();
+// Brows: how far the inner and outer ends move. Eyes: how tall. Look: where the pupils point.
+const M = { calm: [-1, 0, 5, 0, 0], happy: [-2, -1, 0, 0, 0], angry: [3, -2, 4, 0, 0], sad: [-3, 2, 4, 0, 1], sly: [2, -2, 3, 2, 0], shock: [-4, -4, 7, 0, 0], think: [-1, 0, 5, 2, -1] };
+/** Eyes, brows and mouth. o says where this face keeps them. */
+function looks(g, o, mood, talk, blink) {
+  const [inn, out, tall, lx, ly] = M[mood], y = o.ey, up = mood === 'shock' ? 1 : 0;
+  for (const s of [-1, 1]) {
+    const x = s * o.ex + o.x, h = blink ? 0 : mood === 'think' && s < 0 ? 3 : tall;
+    if (!h) { if (mood === 'happy' && !blink) { g.d(x - 3, y, INK, 1, 2); g.d(x - 2, y - 1, INK, 5, 1); g.d(x + 3, y, INK, 1, 2); } else g.d(x - 3, y, INK, 7, 1); }
+    else { const t = y - (h >> 1) - up; g.d(x - 3, t, '#fff6e8', 7, h); g.d(x - 3, t, o.shade, 1, 1); g.d(x + 3, t, o.shade, 1, 1); g.d(x - 3, t - 1, INK, 7, 1); g.d(x - 1 + lx, t + Math.max(0, (h - 4 >> 1) + ly + up), o.iris, 3, Math.min(h, 4)); g.d(x + lx, t + Math.max(0, (h - 4 >> 1) + ly + up), INK, 1, Math.min(h, 3)); g.d(x + 1 + lx, t + Math.max(0, (h - 4 >> 1) + ly + up), '#ffffff', 1, 1); g.d(x - 2, t + h, o.shade, 5, 1); }
+    if (o.lash) { g.d(x + s * 4, y - 2 - up, INK, 1, 2); g.d(x + s * 5, y - 4 - up, INK, 1, 2); if (o.lid) g.d(x - 3, y - (h >> 1) - 3 - up, o.lid, 7, 2); }
+    const b = y - 7 - (o.lid ? 1 : 0), solo = mood === 'think' && s > 0 ? -3 : 0; for (let k = 0; k < (o.thick || 2); k++) g.ln(x - s * 4, b + inn + k + solo, x + s * 4, b + out + k + solo, o.brow);
+  }
+  const m = o.my, x = o.x, lip = o.lip || o.shade, open = talk || mood === 'shock' || mood === 'happy';
+  if (mood === 'shock') { g.d(x - 2, m - 2, INK, 5, 7); g.d(x - 3, m - 1, INK, 7, 5); g.d(x - 1, m + 2, '#bb3344', 3, 2); }
+  else if (mood === 'happy') { g.d(x - 6, m - 1, INK, 13, 2); g.d(x - 5, m + 1, INK, 11, 2); g.d(x - 3, m + 3, INK, 7, talk ? 2 : 1); g.d(x - 5, m - 1, '#fff6e8', 11, 2); g.d(x - 2, m + 2, '#dd5566', 5, talk ? 2 : 1); g.d(x - 7, m - 2, o.shade, 1, 2); g.d(x + 7, m - 2, o.shade, 1, 2); }
+  else if (mood === 'angry') { g.d(x - 5, m, INK, 11, talk ? 4 : 3); g.d(x - 4, m + 1, '#fff6e8', 9, 1); if (talk) g.d(x - 4, m + 2, '#bb3344', 9, 1); g.d(x - 6, m + 2, INK, 1, 2); g.d(x + 6, m + 2, INK, 1, 2); }
+  else if (mood === 'sly') { g.ln(x - 4, m + 1, x + 3, m + 1, INK); g.ln(x + 3, m + 1, x + 7, m - 2, INK); if (talk) { g.d(x - 1, m + 2, INK, 6, 2); g.d(x, m + 2, '#fff6e8', 4, 1); } g.d(x - 2, m + (talk ? 4 : 2), lip, 5, 1); }
+  else if (mood === 'sad') { g.d(x - 3, m, INK, 7, talk ? 3 : 1); g.d(x - 5, m + 1, INK, 2, 1); g.d(x + 4, m + 1, INK, 2, 1); g.d(x - 2, m + (talk ? 4 : 2), lip, 5, 1); }
+  else { g.d(x - 4, m, INK, 9, 1); if (open) { g.d(x - 3, m, INK, 7, 4); g.d(x - 2, m + 2, '#bb3344', 5, 1); } else if (mood === 'calm') { g.d(x - 5, m - 1, INK, 1, 1); g.d(x + 5, m - 1, INK, 1, 1); } g.d(x - 2, m + (open ? 4 : 1), lip, 5, 1); }
+  if (o.lip && !open) g.d(x - 2, m - 1, o.lip, 5, 1);
+  // little extras that read from across the room
+  const cx = o.ex + o.x; if (mood === 'happy' || mood === 'sly' && o.lash) for (const s of [-1, 1]) g.d(o.x + s * (o.ex + 2) - 2, y + 5, o.blush, 5, 2);
+  if (mood === 'angry') for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const a = 26 + i * 6, c = y - 13 + j * 6; g.d(a, c + (j ? 0 : 2), '#dd3344', 4, 2); g.d(a + (i ? 0 : 2), c, '#dd3344', 2, 4); }
+  if (mood === 'sad') { g.d(o.x - o.ex - 2, y + 4, '#77ccff', 2, 4); g.d(o.x - o.ex - 2, y + 4, '#ffffff', 1, 1); } if (mood === 'shock') { for (const [a, b] of [[25, y - 8], [30, y - 2]]) { g.d(a + 1, b, '#77ccff', 2, 2); g.d(a, b + 2, '#77ccff', 4, 3); g.d(a + 1, b + 2, '#ffffff', 1, 1); } }
+}
+const coat = (g, c, o = {}) => { g.p([[-34, 40], [-30, 24], [-16, 18], [16, 18], [30, 24], [34, 40]], R(c)); if (o.neck) g.p([[-7, 8], [7, 8], [9, 21], [0, 26], [-9, 21]], K(o.neck)); };
+const WHO = {
+  hob(g, m, t, b) {
+    coat(g, '#6a4a3a', { neck: '#c8825a' }); g.p([[-17, 22], [17, 22], [20, 40], [-20, 40]], R('#a8602e')); for (const s of [-1, 1]) { g.l([[s * 17, 17, 2.4], [s * 19, 34, 2.4]], R('#884422')); g.e(s * 18, 25, 2.2, 2.2, R('#ffcc44')); g.e(s * 18, -2, 4, 5, K('#d8946a')); }
+    g.e(0, -5, 18, 19, K('#d8946a')); g.e(0, 12, 19, 14, R('#d8642a')); for (const [x, y, r] of [[-15, 6, 6], [15, 6, 6], [-11, 18, 7], [11, 18, 7], [0, 23, 7]]) g.e(x, y, r, r, R('#d8642a')); g.e(0, 2, 13, 8, K('#d8946a'));
+    g.p([[-19, -13], [19, -13], [17, -19], [-17, -19]], R('#884422')); g.e(0, -20, 15, 8, R('#a8602e'), { c: (x, y) => y < -17 }); g.d(-2, -17, '#ffcc44', 4, 3);
+    g.e(0, 3, 5, 4, R('#e07a5a')); for (const s of [-1, 1]) g.e(s * 6, 8.5, 7.5, 3.4, R('#e8783a')); g.dots(0, 18, 26, 14, 22, 5, ['#ff9a55', '#a84418']); g.d(9, -2, '#7a4a3a', 4, 1); g.d(10, 0, '#7a4a3a', 2, 1);
+    looks(g, { x: 0, ex: 8, ey: -5, my: 13, brow: '#a84418', thick: 3, iris: '#3377aa', shade: '#a8643f', blush: '#f09070' }, m, t, b); if (m === 'happy') g.d(1, 12, INK, 2, 2);
+  },
+  dolores(g, m, t, b) {
+    g.e(0, -12, 20, 18, R('#4a3a5a')); g.e(0, -28, 9, 7, R('#4a3a5a')); g.l([[-7, -29, .8], [9, -26, .8]], R('#ffcc44')); g.e(-17, 2, 6, 14, R('#4a3a5a')); g.e(17, 2, 6, 14, R('#4a3a5a'));
+    coat(g, '#7a3a9a', { neck: '#e0a888' }); for (const s of [-1, 1]) { g.e(s * 27, 27, 10, 8, R('#a8b4c8')); g.l([[s * 20, 28, .8], [s * 34, 26, .8]], R('#667799')); } g.p([[-12, 17], [-5, 23], [0, 27], [5, 23], [12, 17], [14, 24], [0, 34], [-14, 24]], R('#a8b4c8')); g.e(0, 30, 3, 3, R('#dd3344'));
+    g.e(0, 0, 14, 19, K('#f0c0a0')); g.p([[-14, -6], [-13, -17], [0, -21], [2, -14], [-8, -11]], R('#5a466e')); g.p([[14, -4], [13, -17], [0, -21], [1, -15], [9, -11]], R('#5a466e')); g.l([[-4, -19, 1], [-11, -14, 1]], flat('#a890c8'));
+    for (const s of [-1, 1]) { g.e(s * 15, 8, 2, 2, R('#fff6e8')); g.d(s * 15, 5, '#ffcc44'); } g.l([[0, -2, .8], [1.4, 5, 1.2]], K('#e0a888')); g.d(7, 10, '#5a2a3a', 1, 1); g.d(-9, 6, '#d89a80', 1, 3); g.d(9, 5, '#d89a80', 1, 3);
+    looks(g, { x: 0, ex: 6, ey: -2, my: 12, brow: '#3a2a4a', iris: '#7744aa', shade: '#c88a70', lip: '#cc2244', lash: 1, lid: '#a878c8', blush: '#f09a90' }, m, t, b);
+  },
+  bless(g, m, t, b) {
+    coat(g, '#3f9a5a', { neck: '#9a5e3e' }); g.p([[-15, 21], [15, 21], [18, 40], [-18, 40]], R('#f0e8d8')); for (let i = -2; i < 3; i++) { const x = i * 6; g.e(x, 22 + (4 - i * i) * .7, 2, 2, R(i & 1 ? '#dd3344' : '#ffcc44')); }
+    for (const s of [-1, 1]) { g.e(s * 18, 1, 3.4, 4.6, K('#a86a46')); g.e(s * 19, 10, 4, 5, R('#ffcc44')); g.e(s * 19, 10, 1.6, 2.4, R('#3f9a5a')); }
+    g.e(0, 1, 18, 18, K('#b87850')); g.e(-9, 8, 8, 7, K('#b87850'), { j: 1 }); g.e(0, -14, 19, 11, R('#f2b632')); g.p([[-19, -12], [19, -12], [17, -7], [0, -12], [-17, -7]], R('#dd8822')); g.e(9, -26, 8, 5, R('#f2b632')); g.e(-4, -26, 7, 5, R('#f2b632')); g.e(3, -23, 4, 4, R('#dd8822'));
+    for (const [x, y] of [[-12, -17], [-4, -19], [5, -17], [12, -15]]) { g.d(x, y, '#dd3344', 2, 2); g.d(x + 2, y + 2, '#339955', 1, 1); } g.e(0, 5, 4.4, 3.2, R('#c88860')); g.d(-13, 1, '#8a5234', 2, 1); g.d(12, 1, '#8a5234', 2, 1);
+    looks(g, { x: 0, ex: 8, ey: -1, my: 12, brow: '#4a2a22', iris: '#6a3a1a', shade: '#8a5234', lip: '#a83a4a', blush: '#dd7a5a' }, m, t, b);
+  },
+  slick(g, m, t, b) {
+    coat(g, '#e0a82a', { neck: '#d89a70' }); g.p([[-9, 18], [9, 18], [5, 40], [-5, 40]], R('#8a3a9a')); g.p([[-10, 17], [-3, 22], [-8, 40], [-20, 40], [-17, 20]], R('#ffcc55')); g.p([[10, 17], [3, 22], [8, 40], [20, 40], [17, 20]], R('#ffcc55')); g.l([[-5, 20, 1], [0, 30, 1], [5, 20, 1]], R('#ffee88')); g.e(0, 31, 3, 3, R('#ffee88'));
+    for (const s of [-1, 1]) g.e(s * 14, 0, 3, 4.6, K('#e8b48a')); g.p([[-14, -12], [14, -12], [14, 4], [9, 15], [0, 20], [-9, 15], [-14, 4]], K('#e8b48a')); g.p([[-14, -12], [-11, -12], [-12, 3], [-15, 1]], R('#3a2018')); g.p([[14, -12], [11, -12], [12, 3], [15, 1]], R('#3a2018'));
+    g.p([[-15, -14], [15, -14], [12, -31], [3, -28], [-11, -32]], R('#4a3a7a')); g.p([[-15, -14], [15, -14], [14.4, -18], [-14.4, -18]], R('#ff5fa0')); g.e(0, -13, 27, 4, R('#4a3a7a')); g.l([[14, -17, 1], [22, -30, 2]], R('#33bb77'));
+    g.l([[1, -3, 1], [3, 5, 1.8]], K('#d89a70')); looks(g, { x: 0, ex: 6, ey: -4, my: 12, brow: '#3a2018', iris: '#447733', shade: '#b87a58', blush: '#f09a80' }, m, t, b); g.ln(0, 8, -6, 8, '#3a2018'); g.ln(-6, 8, -9, 6, '#3a2018'); g.ln(1, 8, 7, 8, '#3a2018'); g.ln(7, 8, 10, 6, '#3a2018'); g.d(-4, 9, '#3a2018', 9, 1); if (m === 'happy' || m === 'sly' && t) g.d(2, m === 'happy' ? 11 : 14, '#ffcc22', 2, 2);
+  },
+  pavlova(g, m, t, b) {
+    const W = R('#fff0e8'); for (const [x, y, r] of [[-16, -8, 9], [16, -8, 9], [-18, 5, 7], [18, 5, 7], [-11, -19, 9], [11, -19, 9], [0, -22, 10]]) g.e(x, y, r, r * .9, W);
+    coat(g, '#e0689a', { neck: '#f0c0a0' }); for (let i = -3; i < 4; i++) g.e(i * 7, 23 - i * i * .5 + 3, 5, 4, W); g.e(0, 30, 3.4, 4, R('#77ddff'));
+    g.e(0, 1, 14, 17, K('#f8d0b0')); for (const [x, y, r] of [[-9, -15, 7], [1, -17, 7], [10, -14, 6]]) g.e(x, y, r, r * .75, W); g.e(0, -28, 6, 4, W); g.e(1, -31, 3.4, 3.4, R('#dd3344')); g.ln(2, -34, 5, -36, '#339955'); g.dots(0, -18, 34, 16, 12, 8, ['#ff88bb', '#77ddff', '#ffcc44']);
+    for (const s of [-1, 1]) { g.l([[s * 15, 8, 1], [s * 15, 12, 1.6]], R('#77ddff')); g.d(s * 9 - 2, 6, '#ff9ab0', 4, 3); } g.l([[0, 1, .8], [1, 5, 1.2]], R('#f0b898')); g.d(-5, 9, INK, 1, 1);
+    looks(g, { x: 0, ex: 6, ey: -1, my: 12, brow: '#c87a98', iris: '#3399cc', shade: '#d89a80', lip: '#dd2266', lash: 1, lid: '#77ccee', blush: '#ff8aa0' }, m, t, b);
+  },
+};
+const AWN = { hob: '#d8642a', dolores: '#8a4ab0', bless: '#339955', slick: '#e0a82a', pavlova: '#e0689a' };
+/** Morning on the village street: sky, peaks, pines and the edge of their shop awning. */
+function street(who) {
+  const c = document.createElement('canvas'); c.width = FW; c.height = FH; const g = c.getContext('2d'), put = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); }; put(0, 0, FW, FH, '#99ffff'); const q = who.length * 7;
+  for (let x = 0; x < FW; x++) { const a = 18 + Math.abs((x + q) % 52 - 26) * .8 + noise(x / 5, 2) * 4 | 0, b = 30 + Math.abs((x + q + 20) % 38 - 19) * .7 + noise(x / 4, 7) * 4 | 0; for (let y = a; y < FH; y++) put(x, y, 1, 1, y < a + 9 && hash(x >> 1, y) > .55 ? '#33ccff' : '#0099dd'); for (let y = b; y < FH; y++) put(x, y, 1, 1, hash(x, y >> 1) > .86 && y < b + 10 ? '#0099cc' : '#0066aa'); }
+  for (let k = 0; k < 8; k++) { const x = k * 12 - 2 + hash(k, q) * 6 | 0, top = 30 + hash(q, k) * 12 | 0; for (let y = top; y < FH; y++) { const w = ((y - top) % 7) * .7 + (y - top) * .16 | 0; put(x - w, y, w * 2 + 1, 1, k & 1 ? '#115555' : '#0a4050'); } }
+  for (let i = 0; i < 12; i++) { const x = i * 8 - 4; put(x, 0, 8, 6, i & 1 ? '#fff6e8' : AWN[who]); put(x + 1, 6, 6, 1, i & 1 ? '#fff6e8' : AWN[who]); put(x, 5, 8, 1, '#20101c44'); } return c;
+}
+/** One frame of a face. */
+export function face(who, mood = 'calm', talk = false, blink = false) {
+  const k = [who, mood, talk, blink].join(); let c = cache.get(k); if (c) return c; const g = new G(FW, FH, 1, FW / 2, 38); WHO[who](g, mood, talk, blink); const f = g.finish().canvas(); let bg = cache.get(who); if (!bg) cache.set(who, bg = street(who)); c = document.createElement('canvas'); c.width = FW; c.height = FH; const x = c.getContext('2d'); x.drawImage(bg, 0, 0); x.drawImage(f, 0, 0); cache.set(k, c); return c;
+}
