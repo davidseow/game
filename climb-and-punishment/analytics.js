@@ -12,7 +12,7 @@
 //   Does it run well?            cp_smoothness, once a sitting: kind is smooth, some stutter or choppy. cp_error: why is the message, kind is the file and line.
 //
 // Your own phone: open the game once with ?me=1 and its visits are marked internal, so GA's filter can leave them out. ?me=0 undoes it.
-const ID = 'G-12LJQZ49KH', VERSION = 'climb-6'; // bump VERSION with each release, to compare one with the next
+const ID = 'G-12LJQZ49KH', VERSION = 'climb-7'; // bump VERSION with each release, to compare one with the next
 const q = new URLSearchParams(location.search), debug = q.has('debug'), on = debug || location.hostname.endsWith('.github.io'), KEY = 'climb-and-punishment.visits';
 const layer = window.dataLayer = window.dataLayer || []; function gtag() { layer.push(arguments); } // GA needs the real arguments object, not an array
 export const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
